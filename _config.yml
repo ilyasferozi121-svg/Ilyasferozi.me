@@ -10,7 +10,12 @@ permalink: /blogs/:title/
 kramdown:
   input: GFM
   hard_wrap: false
+collections:
+  authors:
+    output: true
+    permalink: /authors/:name/
 exclude:
+  - worker
   - README.md
   - docs
   - Gemfile

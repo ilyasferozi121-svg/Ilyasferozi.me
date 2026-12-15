@@ -1,0 +1,7 @@
+{%- assign author_path = '/about/' -%}
+{%- assign author_name = 'Mohammad Ilyas' -%}
+{%- if include.post.author_handle -%}
+  {%- assign contributor = site.authors | where: 'handle', include.post.author_handle | first -%}
+  {%- assign author_path = contributor.url | default: '/authors/' -%}
+  {%- assign author_name = contributor.title | default: include.post.author_handle -%}
+{%- endif -%}

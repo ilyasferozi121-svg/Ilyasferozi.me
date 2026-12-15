@@ -85,7 +85,7 @@ Choose a clear, descriptive title and slug, write an accurate description, use a
 
 Publish creates `_posts/YYYY-MM-DD-slug.md` on `main`; updates modify the existing path with conflict protection. The editor verifies GitHub’s returned commit before reporting success. GitHub Pages then builds the website. A confirmation from GitHub means the file was committed, not that deployment has finished. If a response is lost, inspect the repository before retrying.
 
-Published articles automatically receive canonical and social metadata, cover-based sharing images when supplied, `BlogPosting` structured data, and sitemap entries. The author links to About. The original publication date stays intact. An actual update supplies `last_modified_at`; merely rebuilding the website does not make an article appear newly updated.
+Published articles automatically receive canonical and social metadata, cover-based sharing images when supplied, `BlogPosting` structured data, and sitemap entries. Owner posts link to About. Guest bylines link to the approved profile. See the [contributor guide](CONTRIBUTORS.md) for guest submissions. The original publication date stays intact. An actual update supplies `last_modified_at`; merely rebuilding the website does not make an article appear newly updated.
 
 Article publishing, deletion, and image commits explicitly use **Mohammad Ilyas** and GitHub’s noreply identity for both author and committer. For edits made with other tools, also enable **Keep my email addresses private** and **Block command line pushes that expose my email** in [GitHub email settings](https://github.com/settings/emails).
 

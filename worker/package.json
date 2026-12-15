@@ -1,0 +1,10 @@
+{
+  "name": "ilyas-contributors",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test desk.test.mjs" },
+  "devDependencies": {
+    "miniflare": "5.20261208.1",
+    "wrangler": "4.173.1"
+  }
+}

@@ -13,6 +13,9 @@ permalink: /sitemap.xml
   </url>
   {%- endif -%}
 {%- endfor -%}
+{%- for author in site.authors -%}
+  <url><loc>{{ author.url | absolute_url | xml_escape }}</loc></url>
+{%- endfor -%}
 {%- for item in site.posts -%}
   {%- unless item.noindex -%}
   <url>

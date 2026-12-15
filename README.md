@@ -7,6 +7,8 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 - `/` — home, with separate bordered section cards and More links
 - `/about/`, `/research/`, `/education/`, `/experience/`, `/training/`, `/skills/`
 - `/blogs/` — published articles
+- `/authors/` — author directory and individual public homepages
+- `/contribute/` — personal GitHub sign-in, private drafts and owner review
 - `/write/` — administrator sign-in, article editor, reading preview, and authenticated publishing
 - `/contact/` — Web3Forms enquiry form and LinkedIn
 
@@ -20,11 +22,17 @@ The Contact page and homepage Contact section include a compact directory of wri
 
 The transparent portrait favicon is available at `/favicon.ico` and `/favicon.png`, with matching head tags on every page. These reuse the existing portrait assets unchanged. Search engines refresh their cached search-result icons independently of website deployments.
 
-## Admin-only blog publishing
+## Guest authors and editorial review
+
+The contributor desk uses a Cloudflare Worker and D1 for private drafts and decisions. Each contributor signs in with their own GitHub token. Mohammad Ilyas approves profiles before authors can write, then reviews each article. Only the owner can publish. Author profiles and articles render as static Jekyll pages with linked bylines.
+
+Follow the [Cloudflare setup and editorial guide](docs/CONTRIBUTORS.md) before enabling sign-in. It covers the database, token permissions, author subdomains and local tests.
+
+## Administrator writing desk
 
 The writing desk at `/write/` requires administrator sign-in before revealing the article editor or restoring a saved draft. Use a fine-grained GitHub access token restricted to `ilyasferozi121-svg/Ilyasferozi.me`, with **Contents: Read and write** permission. The website verifies the exact owner account `ilyasferozi121-svg` and its repository administrator role. GitHub separately enforces write permissions when the editor publishes a post.
 
-The token is entered only in the website’s masked sign-in field, held in page memory, and sent only to `https://api.github.com`. It is never stored in browser storage, drafts, files, or URLs. Signing out clears the credential and hides the editor; reloading requires a new sign-in. The session uses the existing static hosting and needs no additional OAuth service or backend.
+The token is entered only in the website’s masked sign-in field, held in page memory, and sent only to `https://api.github.com`. It is never stored in browser storage, drafts, files, or URLs. Signing out clears the credential and hides the editor; reloading requires a new sign-in. This sign-in applies to the existing `/write/` editor. Guest review has a separate sign-in at `/contribute/`.
 
 The editor includes a browser draft library, up to 20 revision snapshots per draft, Markdown import/export, and full draft-library backups. The article library opens existing repository posts for editing. New publishing creates `_posts/YYYY-MM-DD-slug.md` on `main`; updating retains the original path, URL, and publication timestamp and checks the exact loaded blob SHA to prevent overwriting concurrent changes. Success requires a valid GitHub commit and content confirmation. The dashboard’s **Delete selected article** action loads the chosen post and opens a nearby confirmation; removal requires the exact filename and fresh SHA confirmation. Opening the panel does not delete anything, and local writing remains as a recovery draft. GitHub Pages publishes the changes after its build finishes. **Delete draft** only removes a browser draft. Published revisions remain in GitHub history, and image files are retained.
 
