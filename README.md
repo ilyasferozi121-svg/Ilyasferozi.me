@@ -24,9 +24,9 @@ The transparent portrait favicon is available at `/favicon.ico` and `/favicon.pn
 
 ## Guest authors and editorial review
 
-The contributor desk uses a Cloudflare Worker and D1 for private drafts and decisions. Each contributor signs in with their own GitHub token. Mohammad Ilyas approves profiles before authors can write, then reviews each article. Only the owner can publish. Author profiles and articles render as static Jekyll pages with linked bylines.
+The contributor desk runs on GitHub Pages. Authors sign in with their own read-only GitHub tokens, save encrypted drafts in their browser and submit encrypted messages through GitHub Issues. The site owner approves profiles before authors can submit essays, then reviews each article. Profiles at `/authors/<username>/` link to their approved articles.
 
-Follow the [Cloudflare setup and editorial guide](docs/CONTRIBUTORS.md) before enabling sign-in. It covers the database, token permissions, author subdomains and local tests.
+Follow the [GitHub contributor guide](docs/CONTRIBUTORS.md) to create the owner's review key, send a submission, review feedback and run tests.
 
 ## Administrator writing desk
 

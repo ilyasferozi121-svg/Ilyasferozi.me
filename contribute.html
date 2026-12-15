@@ -16,18 +16,18 @@ noindex: true
       <h1>Write with us.</h1>
       <p class="page-lead">Share your perspective on international relations, diplomacy, and the environment.</p>
       <ol class="desk-steps">
-        <li><strong>Introduce yourself.</strong> Send your profile to Mohammad Ilyas for approval.</li>
-        <li><strong>Write your essay.</strong> Once approved, save private drafts and send your work for review.</li>
+        <li><strong>Introduce yourself.</strong> Prepare your profile and submit it for approval through GitHub.</li>
+        <li><strong>Write your essay.</strong> Once approved, save encrypted drafts in this browser and send your work for review.</li>
         <li><strong>Follow the decision.</strong> Check back for feedback. Only approved pieces appear on your author page.</li>
       </ol>
     </div>
     <form class="desk-panel" id="desk-login" method="post">
       <h2>Sign in with GitHub</h2>
-      <p>Use your own fine-grained personal access token. Authors need only public read access. No repository write access is needed.</p>
+      <p>Use your own fine-grained personal access token. Authors only need public read access.</p>
       <label>Personal access token<input type="password" id="desk-token" required disabled autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="key-privacy"></label>
-      <p id="key-privacy" class="desk-note">Your key stays in tab memory and goes through the site’s Cloudflare service to GitHub for each request. It is never saved in the database. Sign out when finished.</p>
-      <div class="actions"><button class="btn" disabled>Sign in</button><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a key ↗</a></div>
-      <details><summary>Site owner review</summary><p>Sign in with the repository owner’s account. Approving a profile or article commits it to the site. Use a token limited to this repository with Contents read and write access.</p></details>
+      <p id="key-privacy" class="desk-note">Your token stays in this tab and goes directly to GitHub. You’ll need the same token and browser to reopen saved drafts. Sign out when finished.</p>
+      <div class="actions"><button class="btn" disabled>Sign in</button><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token</a></div>
+      <details><summary>Site owner review</summary><p>Sign in with the repository owner’s account. Approving a profile or article commits it to the site. Use a token limited to this repository with Contents and Issues read and write access. Keep your separate review key file private.</p></details>
       <noscript>JavaScript is required for the contributor desk.</noscript>
     </form>
   </div>
@@ -44,5 +44,5 @@ noindex: true
       <div class="desk-panel" id="desk-work"></div>
     </div>
   </div>
-  <p id="desk-status" role="status" aria-live="polite">Connecting to the contributor desk…</p>
+  <p id="desk-status" role="status" aria-live="polite">Preparing the contributor desk…</p>
 </section>

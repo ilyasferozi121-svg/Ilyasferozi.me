@@ -15,7 +15,6 @@ collections:
     output: true
     permalink: /authors/:name/
 exclude:
-  - worker
   - README.md
   - docs
   - Gemfile
