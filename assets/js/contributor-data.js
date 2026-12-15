@@ -1,5 +1,8 @@
-// Only these fields cross from the reviewed submission to Jekyll. Never accept raw
-// front matter, Markdown, HTML, Git paths or author IDs from the submitter.
+import { articleBody } from './writing/markdown.js';
+
+// Only approved fields cross from the reviewed submission to Jekyll. The
+// renderer handles article formatting. Authors cannot set front matter, HTML,
+// Git paths or author IDs.
 export class Problem extends Error {
   constructor(status, message) {
     super(message);
@@ -84,17 +87,6 @@ function frontMatter(fields) {
   const lines = Object.entries(fields).map(([key, value]) =>
     key + ': ' + JSON.stringify(value).replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029'));
   return ['---', ...lines, '---', ''].join('\n');
-}
-
-function articleBody(text) {
-  // These are .html posts. Escape Liquid delimiters as well as HTML.
-  return text.split(/\n\s*\n/).map(part => {
-    const tag = part.startsWith('## ') ? 'h2' : 'p';
-    const plain = tag === 'h2' ? part.slice(3) : part;
-    const safe = plain.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-      .replaceAll('{', '&#123;').replaceAll('}', '&#125;').replaceAll('\n', '<br>');
-    return '<' + tag + '>' + safe + '</' + tag + '>';
-  }).join('\n') + '\n';
 }
 
 export const validHandle = value => typeof value === 'string' && /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/.test(value);

@@ -1,7 +1,7 @@
-import { AuthorDirectory } from './author-directory.js?v=4';
-import { portrait } from './contributor-photo.js';
-import { rulesForOwner } from './contributor-firebase.js?v=4';
-import { Problem } from './contributor-data.js?v=4';
+import { AuthorDirectory } from './author-directory.js?v=5';
+import { portrait } from './contributor-photo.js?v=5';
+import { rulesForOwner } from './contributor-firebase.js?v=5';
+import { Problem } from './contributor-data.js?v=5';
 
 const statusName = entry => {
   if (!entry.github_id && !entry.account) return 'View only';

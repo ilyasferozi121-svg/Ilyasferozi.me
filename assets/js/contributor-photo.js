@@ -1,4 +1,4 @@
-import { photoLimit, validPhoto } from './contributor-data.js?v=4';
+import { photoLimit, validPhoto } from './contributor-data.js?v=5';
 
 const jpeg = 'data:image/jpeg;base64,';
 const maxBytes = 12 * 1024 * 1024;

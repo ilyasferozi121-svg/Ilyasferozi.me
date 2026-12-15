@@ -17,7 +17,18 @@ Google sign-in is optional. The button appears after you connect a Firebase proj
 
 ### Write with Google
 
-Select **Continue with Google** and choose a verified account. Fill out your public profile. Select **Save draft** to resume on another device or **Submit for review** to send the current version to the editor. Use **Refresh** to check for feedback. After your profile is approved, choose **New article**. Separate paragraphs with blank lines and start a separate paragraph with `## ` for a heading. Authors using Google never need a GitHub account, repository or access token.
+Select **Continue with Google** and choose a verified account. Fill out your public profile. Select **Save draft** to resume on another device or **Submit for review** to send the current version to the editor. Use **Refresh** to check for feedback. After your profile is approved, choose **New article**. Authors using Google never need a GitHub account, repository or access token.
+
+### Write an article in full screen
+
+Once your profile is approved, select **New article** or reopen an editable draft, then tap **Full-screen editor**. The same editor works for Google and GitHub authors.
+
+1. Enter the article title and start writing. Highlight words to make them bold or italic, or add a link. Choose **Heading** or **Subheading** from the paragraph menu. On a phone, open **More tools** (•••) for lists and quotations.
+2. Open **Details** to add a required summary and optional topics. Choose **Preview** to read the formatted article. The pen icon returns to editing.
+3. Choose **Save draft** or press Ctrl/Command+S. Check the status at the bottom. Google saves to your account. GitHub keeps an encrypted draft in this browser.
+4. **Done** returns your text to the form. Save or submit before leaving the desk. When ready, use **Details** and **Continue to submission**, then **Submit for review** with Google or **Prepare submission** with GitHub. The editor reviews your submission before it appears on the site.
+
+You can also edit Markdown directly in the article field. Pasting into the visual editor inserts plain text. The review and published page use the same formatting rules. External images, raw HTML and Liquid directives cannot run in guest articles.
 
 ### Add or change your profile picture
 
@@ -83,7 +94,7 @@ Losing the private key makes past submissions unreadable. If this happens, remov
 2. Choose **Save draft**. Encrypted drafts and the information needed to read feedback stay in this browser on this device. Only the same valid token can reopen them. Before replacing the token, clearing site data or changing devices, use **Download readable copy** and protect that unencrypted copy. The desk does not upload an author's saved drafts.
 3. Select **Prepare submission**, then **Copy encrypted text** and **Open GitHub issue**. On GitHub, use the same account, keep the generic title, paste only the encrypted text into the description and create the issue. The sender's username, time, issue activity, ciphertext and approximate message size are public. Never put the original writing, a token, a review key or private feedback in a public issue.
 4. Return to the desk and select **Refresh** to see the status or read encrypted feedback. For requested changes, revise the draft and create a new issue using the new encrypted text.
-5. After profile approval, select **New article**. Use blank lines for paragraphs and start a separate paragraph with `## ` for a heading. Other text is escaped and published literally. Large submissions must fit GitHub’s issue size limit after encryption.
+5. After profile approval, select **New article**. Choose **Full-screen editor** to format your article. Large submissions must fit GitHub’s issue size limit after encryption.
 
 ### Review and publish GitHub submissions
 
@@ -102,7 +113,7 @@ Tokens go directly to `api.github.com` and are held only in memory. Sign out aft
 Run these commands at the repository root with Node.js 24.12 or newer, Ruby and the locked gems.
 
 ```sh
-node --test scripts/check-contributors.mjs scripts/check-author-management.mjs
+node --test scripts/check-contributors.mjs scripts/check-author-management.mjs scripts/check-writing.mjs
 node scripts/check-authoring.cjs
 npm ci --prefix scripts/firebase
 npm test --prefix scripts/firebase

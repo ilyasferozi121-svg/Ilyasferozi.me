@@ -30,6 +30,12 @@ Use [Manage authors](https://ilyasferozi.me/contribute/#authors) to edit approve
 
 The [contributor guide](docs/CONTRIBUTORS.md) explains Firebase setup, the separate GitHub inbox, editorial review, privacy and tests.
 
+## Full-screen article editor
+
+Both writing desks offer **Full-screen editor** for composing and formatting articles on desktop and mobile. The main toolbar keeps common actions in reach. **More tools** holds extra formatting and a Markdown view. **Details** opens article settings. The existing draft storage, review and publication steps still apply.
+
+The visual editor uses ProseMirror and the guest renderer uses markdown-it. GitHub Pages serves the compiled modules and dependency licenses from `assets/js/writing/`. To update them after editing `scripts/writing/`, run `npm ci --prefix scripts/writing` and `npm run build --prefix scripts/writing`. Commit the generated files with the source. Run `node --test scripts/check-writing.mjs` to verify the deployed modules, formatted publication and Markdown fallback.
+
 ## Administrator writing desk
 
 The writing desk at `/write/` requires administrator sign-in before revealing the article editor or restoring a saved draft. Use a fine-grained GitHub access token restricted to `ilyasferozi121-svg/Ilyasferozi.me`, with **Contents: Read and write** permission. The website verifies the exact owner account `ilyasferozi121-svg` and its repository administrator role. GitHub separately enforces write permissions when the editor publishes a post.

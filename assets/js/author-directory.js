@@ -1,5 +1,5 @@
-import { digest, Problem, profileFile, validHandle, validate } from './contributor-data.js?v=4';
-import { restrictionPath } from './contributor-github.js?v=4';
+import { digest, Problem, profileFile, validHandle, validate } from './contributor-data.js?v=5';
+import { restrictionPath } from './contributor-github.js?v=5';
 
 const unsupported = path => new Problem(409, 'Cannot safely manage ' + path + '. Check its front matter on GitHub.');
 

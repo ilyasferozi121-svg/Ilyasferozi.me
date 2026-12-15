@@ -1,9 +1,10 @@
-import { Desk, issueForm, issueLink } from './contributor-github.js?v=4';
-import { makeReviewKey, Problem, validate, validPhoto } from './contributor-data.js?v=4';
-import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js?v=4';
-import { setupPanel } from './contributor-setup.js?v=4';
-import { manageAuthors } from './author-management.js?v=4';
-import { pictureField, portrait } from './contributor-photo.js';
+import { Desk, issueForm, issueLink } from './contributor-github.js?v=5';
+import { makeReviewKey, Problem, validate, validPhoto } from './contributor-data.js?v=5';
+import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js?v=5';
+import { setupPanel } from './contributor-setup.js?v=5';
+import { manageAuthors } from './author-management.js?v=5';
+import { pictureField, portrait } from './contributor-photo.js?v=5';
+import { articleBody } from './writing/markdown.js';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -193,7 +194,12 @@ function fieldForm(fields, data, editable) {
   }
   for (const [name, label, max, rows] of fields) {
     if (!editable) {
-      if (data[name]) work.append(node('h3', label), node('p', data[name], 'desk-reading'));
+      if (name === 'body' && data.body) {
+        const preview = node('article', '', 'room-prose guest-reading');
+        preview.innerHTML = articleBody(data.body);
+        for (const a of preview.querySelectorAll('a')) { a.rel = 'noopener noreferrer'; a.target = '_blank'; }
+        work.append(node('h3', label), preview);
+      } else if (data[name]) work.append(node('h3', label), node('p', data[name], 'desk-reading'));
       continue;
     }
     const required = ['name', 'headline', 'bio', 'title', 'summary', 'body'].includes(name);
@@ -208,7 +214,7 @@ function fieldForm(fields, data, editable) {
       input.type = 'url';
       input.placeholder = 'https://';
     }
-    if (name === 'body') field.append(node('span', 'Use a blank line between paragraphs. Start a separate paragraph with ## for a section heading. Other text is published literally.', 'desk-note'));
+    if (name === 'body') field.append(node('span', 'Use the full-screen editor for visual formatting, or write Markdown here.', 'desk-note'));
     field.append(input);
     form.append(field);
   }
@@ -237,6 +243,55 @@ function show(item) {
   const actions = node('div', '', 'actions');
   if (editable) {
     form.addEventListener('input', () => { dirty = true; });
+    const saveItem = async submit => {
+      const current = desk;
+      const data = validate(item.kind, Object.fromEntries(new FormData(form)), submit);
+      const saved = await current.prepare(item, data, submit);
+      if (desk !== current) return;
+      dirty = false;
+      // Keep the new ID and Firestore version when saving repeatedly without
+      // leaving the editor. Subsequent edits must update the same draft.
+      item = saved;
+      state.items = [saved, ...state.items.filter(row => row.id !== saved.id)];
+    };
+    if (!profile) {
+      const launcher = button('Full-screen editor', async () => {
+        if (busy || !desk) return;
+        const current = desk;
+        try {
+          const { openWritingRoom } = await import('./writing-room.js?v=1');
+          if (desk !== current || !form.isConnected || busy) return;
+          const savedLabel = desk.google ? 'Saved to your account' : 'Saved in this browser';
+          let saved = false;
+          openWritingRoom({
+            fields: Object.fromEntries(['title','summary','topics','body'].map(name => [name, form.elements.namedItem(name)])),
+            savedLabel, initialDirty: dirty,
+            async save() {
+              try { await saveItem(false); }
+              catch (error) {
+                throw new Error(current.google ? friendlyGoogleError(error) :
+                  error instanceof Problem ? error.message : 'Save failed. Check your connection and try again.');
+              }
+              saved = true;
+              renderItems();
+            },
+            onClose(next) {
+              if (dirty) notify('Changes are in this form. Save a draft or send it for review before leaving.');
+              else if (saved) notify(savedLabel + '.');
+              if (next) {
+                const missing = form.querySelector(':invalid');
+                (missing || actions).scrollIntoView({ block: 'center' });
+                missing?.focus({ preventScroll:true });
+              }
+            }
+          });
+        } catch { notify('Could not open the full-screen editor. You can still write in the form below.', true); }
+      }, 'btn open-room');
+      const heading = work.querySelector('h2');
+      const row = node('div', '', 'desk-article-head');
+      heading.replaceWith(row);
+      row.append(heading, launcher);
+    }
     const send = submit => {
       if (form.hasAttribute('aria-busy')) return notify('Wait for your picture to finish processing.', true);
       if (submit && profile && !form.elements.photo.value) {
@@ -245,10 +300,8 @@ function show(item) {
       }
       if (submit && !form.reportValidity()) return;
       run(async () => {
-        const data = validate(item.kind, Object.fromEntries(new FormData(form)), submit);
-        const saved = await desk.prepare(item, data, submit);
-        dirty = false;
-        state.items = [saved, ...state.items.filter(row => row.id !== saved.id)];
+        await saveItem(submit);
+        if (!state) return '';
         render();
         work.scrollIntoView({ block: 'start' });
         if (desk.google) return submit ? 'Sent to the editor. Refresh the desk to see feedback.' : 'Private draft saved to your account.';
@@ -300,7 +353,7 @@ function show(item) {
   } else if (item.status === 'prepared') {
     actions.append(button('Edit a copy', () => show({ kind: item.kind, data: item.data })));
   }
-  if (!admin && item.id) actions.append(button('Download readable copy', () => {
+  if (!admin && (item.id || !profile)) actions.append(button('Download readable copy', () => {
     const data = editable ? Object.fromEntries(new FormData(form)) : item.data;
     download('my-' + item.kind + '.json', data);
   }));
@@ -394,7 +447,9 @@ function render() {
     return;
   }
   if (!user.admin) {
-    if (profile) tools.append(button('New article', () => show({ kind: 'post', data: {} }), 'btn'),
+    if (profile) tools.append(button('New article', () => {
+      if (show({ kind: 'post', data: {} })) work.scrollIntoView({block:'start'});
+    }, 'btn'),
       link('View your profile', '/authors/' + profile.handle + '/'));
     const application = desk.google && items.find(row => row.kind === 'profile');
     const locked = application && ['pending', 'publishing'].includes(application.status);
@@ -416,7 +471,15 @@ function render() {
     if (desk.google) tools.append(node('p', 'Your saved drafts are private to your account. The editor can read submitted versions.', 'desk-note'));
     else tools.append(node('p', 'Drafts and feedback need this browser and the same token. Download a copy before clearing site data or replacing your key.', 'desk-note'));
   }
-  for (const item of items) {
+  renderItems();
+  if (items.length) show(items[0]);
+  else if (user.admin) work.replaceChildren(node('h2', 'All caught up.'), node('p', 'New submissions will appear here for review.'));
+  else editProfile();
+}
+
+function renderItems() {
+  list.replaceChildren();
+  for (const item of state.items) {
     const title = item.data.title || item.data.name || 'Untitled ' + item.kind;
     const choice = button('', () => show(item), 'desk-item');
     choice.append(node('span', (labels[item.status] || 'In review') + ' · ' + item.kind), node('strong', title));
@@ -424,9 +487,6 @@ function render() {
     if (item.handle) choice.append(node('span', '@' + item.handle));
     list.append(choice);
   }
-  if (items.length) show(items[0]);
-  else if (user.admin) work.replaceChildren(node('h2', 'All caught up.'), node('p', 'New submissions will appear here for review.'));
-  else editProfile();
 }
 
 async function refresh() {

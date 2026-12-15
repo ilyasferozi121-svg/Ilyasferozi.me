@@ -28,10 +28,20 @@ noindex: true
   </section>
   <div id="administrator-workspace" hidden>
   <div class="administrator-session"><p id="administrator-identity"></p><button class="writer-text-button" id="administrator-logout" type="button">Sign out</button></div>
+  <div class="writer-launch">
+    <h1>Writing desk</h1>
+    <div class="actions">
+      <button class="writer-text-button" id="new-draft" type="button">Start a new draft</button>
+      <button class="btn open-room" id="open-writing-room" type="button" disabled>Full-screen editor</button>
+    </div>
+  </div>
+  <details class="writer-drawer" id="writer-library"><summary>Articles, drafts &amp; backups</summary>
+  <p><a href="{{ '/contribute/' | relative_url }}">Review guest profiles and submissions →</a></p>
   <section class="writer-dashboard" aria-label="Articles and drafts">
     <div class="writer-library"><h2>Published articles</h2><p class="field-hint">Open an article to update it while keeping its web address.</p><label for="published-articles">Choose an article</label><select id="published-articles"><option value="">Refresh to load articles</option></select><div class="actions"><button class="writer-text-button" id="refresh-articles" type="button">Refresh articles</button><button class="btn secondary" id="open-article" type="button" disabled>Open article</button><button class="writer-delete-button" id="delete-selected-article" type="button" aria-controls="delete-article-panel" aria-expanded="false" aria-describedby="delete-selection-help" disabled>Delete selected article</button></div><p class="field-hint" id="delete-selection-help">Delete selected article opens a confirmation. Nothing is removed until you type its filename and confirm.</p><p class="media-status" id="article-library-status" role="status"></p></div>
     <div class="draft-library"><h2>Your draft library</h2><label for="saved-drafts">Saved in this browser</label><select id="saved-drafts"><option value="">No saved drafts</option></select><div class="actions"><button class="writer-text-button" id="open-draft" type="button">Open draft</button><button class="writer-text-button" id="duplicate-draft" type="button">Duplicate</button><button class="writer-text-button" id="delete-draft" type="button">Delete draft</button></div><details class="draft-tools"><summary>Snapshots and backups</summary><p class="field-hint">Up to 20 snapshots are kept per draft.</p><label for="draft-revisions">Revision snapshots</label><select id="draft-revisions"><option value="">No snapshots yet</option></select><div class="actions"><button class="writer-text-button" id="snapshot-draft" type="button">Save snapshot</button><button class="writer-text-button" id="restore-revision" type="button">Restore snapshot</button></div><label for="import-post">Import Markdown or a draft backup</label><input id="import-post" type="file" accept=".md,.markdown,.json,text/markdown,application/json"><button class="writer-text-button" id="export-drafts" type="button">Download all drafts</button></details></div>
   </section>
+  </details>
       <section class="delete-article-panel" id="delete-article-panel" aria-labelledby="delete-article-heading" hidden>
         <h2 id="delete-article-heading">Delete this published article?</h2>
         <p class="delete-article-title" id="delete-article-title"></p>
@@ -43,13 +53,9 @@ noindex: true
         <div class="actions"><button class="writer-delete-button" id="confirm-delete-article" type="button" disabled>Delete published article</button><button class="writer-text-button" id="cancel-delete-article" type="button">Cancel</button></div>
         <p class="media-status" id="delete-article-status" role="status" aria-live="polite"></p>
       </section>
-  <div class="writer-intro">
-    <p>Your draft stays in this browser. Publish when your article is ready; your GitHub repository keeps the published version.</p>
-    <button class="writer-text-button" id="new-draft" type="button">Start a new draft</button>
-  </div>
   <p class="draft-status" id="draft-status" role="status" aria-live="polite">Drafts are saved in this browser as you write.</p>
   <p class="editor-mode" id="editor-mode" role="status">New article draft</p>
-  <div class="writer-layout-controls"><label for="writer-view">Writing view</label><select id="writer-view"><option value="split">Editor and preview</option><option value="write">Focus on writing</option><option value="preview">Read the preview</option></select><span id="writing-stats">0 words · 0 min read</span></div>
+  <div class="writer-layout-controls"><label for="writer-view">Writing view</label><select id="writer-view"><option value="split">Markdown and preview</option><option value="fullscreen">Full-screen editor</option><option value="write">Focus on writing</option><option value="preview">Read the preview</option></select><span id="writing-stats">0 words · 0 min read</span></div>
 
   <div class="writer-grid" id="writer-grid" data-view="split">
     <form class="writer-form" id="blog-writer" method="post" inert>
@@ -57,6 +63,7 @@ noindex: true
         <label for="post-title">Article title</label>
         <input id="post-title" name="title" type="text" maxlength="180" placeholder="Give your idea a clear title" required autocomplete="off">
       </div>
+      <details class="writer-drawer" id="writer-details"><summary>Summary, topics &amp; date</summary>
       <div class="writer-field">
         <label for="post-date">Publication date</label>
         <input id="post-date" name="date" type="date" required aria-describedby="date-hint">
@@ -72,8 +79,9 @@ noindex: true
         <input id="post-tags" name="tags" type="text" maxlength="300" placeholder="Diplomacy, Climate policy" aria-describedby="tags-hint" autocomplete="off">
         <p class="field-hint" id="tags-hint">Separate topics with commas.</p>
       </div>
+      </details>
       <div class="writer-field">
-        <label for="post-body">Your article</label>
+        <label for="post-body">Article Markdown</label>
         <div class="editor-toolbar" role="group" aria-label="Article formatting">
           <button type="button" data-editor-command="bold" title="Bold (Ctrl or Command+B)"><strong>B</strong><span class="sr-only">Bold</span></button>
           <button type="button" data-editor-command="italic" title="Italic (Ctrl or Command+I)"><em>I</em><span class="sr-only">Italic</span></button>
@@ -82,6 +90,7 @@ noindex: true
           <button type="button" data-editor-command="bullets" title="Bullet list">• List</button>
           <button type="button" data-editor-command="numbers" title="Numbered list">1. List</button>
           <button type="button" data-editor-command="quote" title="Quotation">Quote</button>
+          <details class="writer-extra"><summary>More tools</summary>
           <button type="button" data-editor-command="code" title="Code block">Code</button>
           <button type="button" data-editor-command="divider" title="Section divider">Divider</button>
           <button type="button" data-editor-command="link" title="Insert a link (Ctrl or Command+K)">Link</button>
@@ -91,6 +100,7 @@ noindex: true
           <button type="button" data-editor-command="table">Table</button>
           <button type="button" data-editor-command="caption">Caption</button>
           <button type="button" data-editor-command="internal">Internal link</button>
+          </details>
         </div>
         <div class="writer-academic-panel writer-insert-panel" id="academic-tools" hidden><h3>Add a source</h3><label for="citation-title">Source title</label><input id="citation-title" type="text" maxlength="300"><label for="citation-url">Source URL</label><input id="citation-url" type="text" inputmode="url" maxlength="2000" placeholder="https://…"><label for="citation-author">Author or organisation</label><input id="citation-author" type="text" maxlength="200"><label for="citation-year">Year or publication date</label><input id="citation-year" type="text" maxlength="60"><div class="actions"><button class="btn secondary" id="citation-insert" type="button">Insert source</button><button class="writer-text-button" id="citation-cancel" type="button">Cancel</button></div><p class="media-status" id="citation-status" role="status"></p></div>
         <div class="writer-insert-panel" id="internal-link-panel" hidden><h3>Link to your website</h3><label for="internal-link-select">Page or article</label><select id="internal-link-select">{% for target in site.html_pages %}{% unless target.noindex or target.url == '/404.html' or target.url == '/sitemap.xml' %}<option value="{{ target.url | relative_url }}">{{ target.title | default: site.title | escape }}</option>{% endunless %}{% endfor %}{% for target in site.posts %}<option value="{{ target.url | relative_url }}">{{ target.title | escape }}</option>{% endfor %}</select><button class="btn secondary" id="insert-internal-link" type="button">Insert internal link</button><button class="writer-text-button" id="cancel-internal-link" type="button">Cancel</button></div>

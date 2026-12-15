@@ -10,7 +10,20 @@ Open the [writing desk](https://ilyasferozi.me/write/). The editor verifies the 
 
 The token stays in page memory and is sent only to `https://api.github.com`. It is excluded from drafts, downloads, browser storage, and URLs. A read-only token can verify the account but cannot publish; a 403 response can indicate missing repository write permission.
 
+## Write in full screen
+
+After signing in, choose **Full-screen editor** to work on the current draft. For a separate article, select **Start a new draft** first. The editor fills the window on phones and computers. Type the title, then press Enter to begin your article.
+
+- Select text and tap **Bold**, **Italic** or **Link**. Use the paragraph menu for headings and subheadings. On phones, **More tools** (•••) also holds lists and quotations.
+- Use **Details** for the introduction, topics and publication date. **Preview** shows the article. Select the pen icon to return to writing.
+- The desk saves changes in this browser as you write. **Save draft** or Ctrl/Command+S saves immediately. The footer shows the save status, word count and reading time.
+- **Done** returns to the desk. To check your settings before publishing, choose **Details** and **Continue to publishing**. Only **Publish article** or **Update article** sends the article to GitHub.
+
+**More tools** includes **Edit Markdown** and, where supported, **Browser full screen** to hide the browser controls. Advanced drafts with footnotes, images, tables or custom markup open in Markdown view so the source stays intact. Select **Done** to use the citation, media and search tools on the main desk.
+
 ## Article library and drafts
+
+Open **Articles, drafts & backups** to see your published articles and saved drafts.
 
 The writing desk separates browser drafts from published repository articles. Start a new draft for each article, switch between saved drafts, and use saved versions to recover earlier writing. The old single browser draft is migrated when available. Autosave and revision snapshots are browser-local, not a cloud backup. Use Markdown downloads and draft-library backup export to keep independent copies; import creates recoverable writing without publishing it.
 
@@ -37,7 +50,7 @@ If a response is interrupted or cannot be confirmed, check the `_posts` folder o
 
 Add an article title, Pakistan-time publication date, short introduction, topics, and body. New publication dates must be today or earlier. The introduction appears to readers and in article listings. Topics are comma-separated and help select related reading.
 
-Use the toolbar for headings, emphasis, links, lists, quotations, code, dividers, pictures, tables, citations, and references. Ctrl/Command+B, I, and K format selected text. The internal-link picker offers public pages and published articles. The writing view can show both editor and preview, focus on writing, or show just the preview.
+On the main desk, use the Markdown toolbar and its **More tools** menu for headings, emphasis, links, lists, quotations, code, dividers, pictures, tables, citations, and references. Ctrl/Command+B, I, and K format selected text. The internal-link picker offers public pages and published articles. The writing view can show both editor and preview, focus on writing, or show just the preview.
 
 The editor writes portable Markdown. The safe preview covers the supported formatting; it does not execute pasted HTML or Liquid. Review publishing checks and the deployed article, especially when importing advanced Markdown. A word count and estimated reading time describe the draft; they are not ranking targets.
 

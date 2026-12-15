@@ -439,6 +439,7 @@
     for (const control of form.querySelectorAll('input, textarea, select, button')) control.disabled = busy || !authenticated;
     document.querySelector('#new-draft').disabled = busy || !authenticated;
     document.querySelector('#writer-view').disabled = busy || !authenticated;
+    document.querySelector('#open-writing-room').disabled = busy || !authenticated;
     document.querySelector('#download-post').disabled = busy || !authenticated;
     publishButton.disabled = busy || !authenticated || publishedCurrentDraft;
     publishButton.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Committed to GitHub' : 'Publish article';
@@ -804,7 +805,8 @@
       setPublishingBusy(false);
       restoreDraft();
       renderPreview();
-      fields.title.focus();
+      workspace.scrollIntoView({ block: 'start', behavior: 'instant' });
+      document.querySelector('#open-writing-room').focus({ preventScroll: true });
     } catch (error) {
       if (generation !== sessionGeneration) return;
       administratorToken = '';
@@ -1145,10 +1147,48 @@
     if (event.key === 'Enter' && event.target.matches('input')) { event.preventDefault(); document.querySelector('#insert-confirm').click(); }
     if (event.key === 'Escape') { event.preventDefault(); document.querySelector('#insert-cancel').click(); }
   });
-  document.querySelector('#writer-view').addEventListener('change', event => {
-    if (!authenticated || publishBusy || uploadBusy) return;
-    document.querySelector('#writer-grid').dataset.view = event.target.value;
+  const roomButton = document.querySelector('#open-writing-room');
+  const viewPicker = document.querySelector('#writer-view');
+  const grid = document.querySelector('#writer-grid');
+  async function openRoom() {
+    if (!canChangeDraft()) return;
+    const generation = sessionGeneration;
+    const id = draftGeneration;
+    try {
+      const { openWritingRoom } = await import('./writing-room.js?v=1');
+      if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
+      openWritingRoom({
+        fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
+        savedLabel: 'Saved in this browser',
+        save() {
+          if (!canChangeDraft() || !saveDraft()) throw new Error(status.textContent);
+        },
+        onClose(next) {
+          renderPreview();
+          if (next) {
+            if (grid.dataset.view === 'preview') grid.dataset.view = viewPicker.value = 'write';
+            document.querySelector('#writer-details').open = true;
+            runPublishChecks();
+            document.querySelector('#publish-checks').scrollIntoView({block:'center'});
+          }
+        }
+      });
+    } catch {
+      setStatus('The full-screen editor could not load. You can keep writing in Markdown below.', true);
+    }
+  }
+  roomButton.addEventListener('click', openRoom);
+  viewPicker.addEventListener('change', event => {
+    if (!canChangeDraft()) return;
+    if (event.target.value === 'fullscreen') {
+      viewPicker.value = grid.dataset.view;
+      openRoom();
+    } else grid.dataset.view = event.target.value;
   });
+  form.addEventListener('invalid', event => {
+    const drawer = event.target.closest('details');
+    if (drawer) drawer.open = true;
+  }, true);
 
   function escapeMarkdownText(value) {
     return String(value).trim().replace(/[\r\n]+/g, ' ').replace(/[\\`*_\[\]<>]/g, '\\$&');
@@ -1395,7 +1435,7 @@
     publishButton.disabled = false;
     publishButton.textContent = currentSource ? 'Update article' : 'Publish article';
     publishNotice.hidden = true;
-    renderPreview();
+    if (!document.querySelector('.writing-room[open]')) renderPreview();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveDraft, 400);
   });

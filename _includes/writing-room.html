@@ -1,0 +1,66 @@
+<template id="writing-room-template">
+  <dialog class="writing-room" aria-label="Full-screen article editor">
+    <header class="room-header">
+      <div class="room-identity"><span class="room-quill" data-icon="pen"></span><strong>Writing desk</strong></div>
+      <div class="room-controls">
+        <button type="button" data-action="details" data-icon="details" aria-label="Article details" title="Article details" aria-expanded="false" aria-controls="room-details"><span>Details</span></button>
+        <button type="button" data-action="preview" data-icon="preview" aria-label="Preview" title="Preview" aria-pressed="false"><span>Preview</span></button>
+        <button type="button" class="room-save" data-action="save" data-icon="save" title="Save draft (Ctrl or Command + S)">Save draft</button>
+        <button type="button" data-action="done" title="Return to the writing desk (Esc)">Done</button>
+      </div>
+    </header>
+    <div class="room-bar">
+      <div class="room-tools" role="group" aria-label="Article formatting">
+        <button data-command="undo" data-icon="undo" title="Undo (Ctrl or Command + Z)" aria-label="Undo"></button>
+        <button data-command="redo" data-icon="redo" title="Redo (Ctrl or Command + Shift + Z)" aria-label="Redo"></button>
+        <span class="room-divider"></span>
+        <select aria-label="Text style" title="Text style">
+          <option value="paragraph">Paragraph</option>
+          <option value="heading">Heading</option>
+          <option value="subheading">Subheading</option>
+        </select>
+        <span class="room-divider"></span>
+        <button data-command="bold" title="Bold (Ctrl or Command + B)" aria-label="Bold" aria-pressed="false" data-icon="bold"></button>
+        <button data-command="italic" title="Italic (Ctrl or Command + I)" aria-label="Italic" aria-pressed="false" data-icon="italic"></button>
+        <button data-command="link" title="Add or edit link (Ctrl or Command + K)" aria-label="Link" aria-pressed="false" data-icon="link"></button>
+        <span class="room-divider room-wide"></span>
+        <div class="room-wide" data-group="lists"></div>
+        <button data-action="more" data-icon="more" title="More tools" aria-label="More tools" aria-controls="room-more" aria-expanded="false"></button>
+      </div>
+      <div id="room-more" class="room-more room-float" hidden>
+        <div data-group="compact"></div>
+        <button data-command="code" data-icon="code" aria-pressed="false">Inline code</button>
+        <button data-command="divider" data-icon="divider">Section divider</button>
+        <button data-command="clear" data-icon="clear">Clear inline formatting</button>
+        <button data-action="source" data-icon="source"><span>Edit Markdown</span></button>
+        <button data-action="fullscreen" data-icon="expand"><span>Browser full screen</span></button>
+      </div>
+      <form class="room-link room-float" aria-label="Insert a link" hidden>
+        <label>Link text<input name="label" required autocomplete="off"></label>
+        <label>Address<input name="href" required inputmode="url" placeholder="https://example.com" autocomplete="off"></label>
+        <div><button type="submit" class="room-save">Apply link</button><button type="button" data-action="unlink">Remove link</button><button type="button" data-action="cancel">Cancel</button></div>
+      </form>
+    </div>
+    <div class="room-scroller">
+      <div class="room-page">
+        <textarea rows="1" class="room-title" aria-label="Article title" placeholder="Article title" spellcheck="true"></textarea>
+        <div class="room-document room-prose"></div>
+        <textarea class="room-source" aria-label="Article Markdown" placeholder="Start writing here…" spellcheck="true" hidden></textarea>
+        <article class="room-reader room-prose" aria-label="Article preview" hidden></article>
+      </div>
+    </div>
+    <aside id="room-details" class="room-details room-float" aria-label="Article details" hidden>
+      <div class="room-aside-title"><h2>Article details</h2><button data-action="close-details" data-icon="close" title="Close details" aria-label="Close details"></button></div>
+      <label>Summary<textarea rows="5" data-field="summary" placeholder="Introduce your article in a few sentences."></textarea></label>
+      <label>Topics<input data-field="topics" placeholder="Diplomacy, climate, research"></label>
+      <p>Separate topics with commas.</p>
+      <label>Publication date<input type="date" data-field="date"></label>
+      <button data-action="next" class="room-save"></button>
+      <p class="room-next-note"></p>
+    </aside>
+    <footer class="room-footer">
+      <span class="room-count"></span>
+      <span class="room-state" role="status"></span>
+    </footer>
+  </dialog>
+</template>
