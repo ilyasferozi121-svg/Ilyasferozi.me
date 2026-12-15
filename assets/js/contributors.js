@@ -1,7 +1,9 @@
-import { Desk, issueForm, issueLink } from './contributor-github.js?v=2';
-import { makeReviewKey, Problem, validate } from './contributor-data.js?v=2';
-import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js';
-import { setupPanel } from './contributor-setup.js';
+import { Desk, issueForm, issueLink } from './contributor-github.js?v=3';
+import { makeReviewKey, Problem, validate } from './contributor-data.js?v=3';
+import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js?v=3';
+import { setupPanel } from './contributor-setup.js?v=3';
+
+import { manageAuthors } from './author-management.js';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -29,6 +31,8 @@ const postFields = [
   ['topics', 'Topics, separated by commas', 150], ['body', 'Article', 40000, 16]
 ];
 
+const management = byId('desk-manage');
+let managing = false;
 const tools = byId('desk-tools');
 const list = byId('desk-items');
 let desk;
@@ -67,6 +71,8 @@ function logout() {
   closeSetup?.();
   closeSetup = null;
   desk?.close();
+  managing = false;
+  management.hidden = true;
   desk = state = generatedKey = setupName = null;
   key.value = '';
   dirty = false;
@@ -88,7 +94,7 @@ async function run(fn) {
   notify('Working…');
   try {
     const message = await fn();
-    if (current === desk) notify(message + (desk.unreadable ? ' Some entries could not be opened with this key.' : ''));
+    if (current === desk && current) notify(message + (desk.unreadable ? ' Some entries could not be opened with this key.' : ''));
   } catch (error) {
     if (current !== desk) return;
     if (!state) logout();
@@ -174,6 +180,34 @@ function ticketPanel(item) {
   work.append(panel);
 }
 
+function fieldForm(fields, data, editable) {
+  const form = node('form', '', 'desk-form');
+  form.method = 'post';
+  form.addEventListener('submit', e => e.preventDefault());
+  for (const [name, label, max, rows] of fields) {
+    if (!editable) {
+      if (data[name]) work.append(node('h3', label), node('p', data[name], 'desk-reading'));
+      continue;
+    }
+    const required = ['name', 'headline', 'bio', 'title', 'summary', 'body'].includes(name);
+    const field = node('label', label + (required ? ' *' : ''));
+    const input = node(rows ? 'textarea' : 'input');
+    input.name = name;
+    input.maxLength = max;
+    input.required = required;
+    input.value = data[name] || '';
+    if (rows) input.rows = rows;
+    if (['linkedin', 'website', 'orcid'].includes(name)) {
+      input.type = 'url';
+      input.placeholder = 'https://';
+    }
+    if (name === 'body') field.append(node('span', 'Use a blank line between paragraphs. Start a separate paragraph with ## for a section heading. Other text is published literally.', 'desk-note'));
+    field.append(input);
+    form.append(field);
+  }
+  return form;
+}
+
 function show(item) {
   if (!discard()) return;
   dirty = false;
@@ -191,30 +225,7 @@ function show(item) {
   if (!admin && item.status === 'prepared') ticketPanel(item);
   if (profile && desk.google) work.append(node('p', 'Only approved profile details are published. Leave out private information.', 'desk-note'));
   if (profile && !desk.google) work.append(node('p', 'Approved details and the GitHub avatar will be public at /authors/' + (item.handle || state.user.login) + '/.', 'desk-note'));
-  const form = node('form', '', 'desk-form');
-  form.method = 'post';
-  form.addEventListener('submit', e => e.preventDefault());
-  for (const [name, label, max, rows] of fields) {
-    if (!editable) {
-      if (item.data[name]) work.append(node('h3', label), node('p', item.data[name], 'desk-reading'));
-      continue;
-    }
-    const required = ['name', 'headline', 'bio', 'title', 'summary', 'body'].includes(name);
-    const field = node('label', label + (required ? ' *' : ''));
-    const input = node(rows ? 'textarea' : 'input');
-    input.name = name;
-    input.maxLength = max;
-    input.required = required;
-    input.value = item.data[name] || '';
-    if (rows) input.rows = rows;
-    if (['linkedin', 'website', 'orcid'].includes(name)) {
-      input.type = 'url';
-      input.placeholder = 'https://';
-    }
-    if (name === 'body') field.append(node('span', 'Use a blank line between paragraphs. Start a separate paragraph with ## for a section heading. Other text is published literally.', 'desk-note'));
-    field.append(input);
-    form.append(field);
-  }
+  const form = fieldForm(fields, item.data, editable);
   const actions = node('div', '', 'actions');
   if (editable) {
     form.addEventListener('input', () => { dirty = true; });
@@ -263,7 +274,9 @@ function show(item) {
     }
     const publish = button(item.status === 'publishing' ? 'Retry publication' : 'Approve and publish', () => decide('approved'), 'btn');
     publish.dataset.publish = '';
-    publish.disabled = desk.google && !desk.canPublish;
+    if (item.restricted) work.append(node('p', 'This author is suspended or removed. Publication is blocked.', 'desk-feedback'));
+    publish.disabled = !!item.restricted || (desk.google && !desk.canPublish);
+    if (item.restricted) delete publish.dataset.publish;
     actions.append(publish);
   } else if (item.status === 'prepared') {
     actions.append(button('Edit a copy', () => show({ kind: item.kind, data: item.data })));
@@ -289,6 +302,10 @@ function publishingPanel() {
       const current = desk;
       await current.publisher(credential);
       if (current !== desk) return '';
+      if (managing) {
+        await loadAuthors();
+        return 'GitHub publishing connected for this session.';
+      }
       // Keep the selected submission and any feedback the reviewer typed.
       tools.replaceChildren();
       const publish = work.querySelector('[data-publish]');
@@ -303,16 +320,45 @@ function openSetup() {
   work.scrollIntoView({ block: 'start' });
 }
 
+async function loadAuthors(selected) {
+  const current = desk;
+  if (!current?.user.admin) throw new Problem(403, 'Owner access required.');
+  closeSetup?.();
+  closeSetup = null;
+  managing = true;
+  dirty = false;
+  byId('desk-title').textContent = 'Manage authors';
+  management.textContent = 'Review submissions';
+  tools.replaceChildren();
+  list.replaceChildren();
+  await manageAuthors(current, {
+    node, button, link, run, tools, work, list, publishingPanel, discard,
+    load: loadAuthors, current: () => current === desk,
+    profileForm: data => fieldForm(profileFields, data, true),
+    setDirty: value => { dirty = value; },
+    reload: () => run(async () => { await loadAuthors(); return 'Author settings checked.'; })
+  }, selected);
+}
+
 function render() {
   closeSetup?.();
   closeSetup = null;
   const { user, profile, items } = state;
+  managing = false;
+  management.hidden = !user.admin;
+  management.textContent = 'Manage authors';
   entry.hidden = true;
   session.hidden = false;
   byId('desk-identity').textContent = (desk.google ? 'Google · ' : '@') + user.login;
   byId('desk-title').textContent = user.admin ? 'Review submissions' : 'Your writing desk';
   tools.replaceChildren();
   list.replaceChildren();
+  const restriction = user.status || profile?.status;
+  if (!user.admin && restriction) {
+    work.replaceChildren(node('h2', restriction === 'suspended' ? 'Contributions suspended' : 'Contributor access closed'),
+      node('p', 'You cannot submit articles or update your profile. Contact the editor for help.'), link('Contact the editor', '/contact/'));
+    return;
+  }
   const editProfile = () => show({ kind: 'profile', data: profile?.data || {} });
   if (user.admin && desk.google && !desk.canPublish) publishingPanel();
   if (user.admin && !desk.google && !googleConfig) {
@@ -330,7 +376,7 @@ function render() {
     if (application) {
       const locked = ['pending', 'publishing'].includes(application.status);
       tools.append(button(locked ? 'View profile request' : 'Edit profile', () => show(locked ? application :
-        { ...application, status: 'draft', data: application.data })));
+        { ...application, status: 'draft', data: application.status === 'approved' && profile ? profile.data : application.data })));
     } else tools.append(button(profile ? 'Update profile' : 'Create profile', editProfile));
     if (desk.google) tools.append(node('p', 'Your saved drafts are private to your account. The editor can read submitted versions.', 'desk-note'));
     else tools.append(node('p', 'Drafts and feedback need this browser and the same token. Download a copy before clearing site data or replacing your key.', 'desk-note'));
@@ -351,9 +397,12 @@ function render() {
 async function refresh() {
   const current = desk;
   const { user } = current;
-  if (!current.google) await current.loadPublicKey();
-  const profile = user.admin ? null : current.google ? await current.profile() : await current.profile(user.login, user.id);
-  const items = current.google ? await current.items()
+  if (!current.google) {
+    await current.loadPublicKey();
+    if (!user.admin) user.status = await current.restriction(user.id);
+  }
+  const profile = user.admin || user.status ? null : current.google ? await current.profile() : await current.profile(user.login, user.id);
+  const items = user.status || profile?.status ? [] : current.google ? await current.items()
     : user.admin ? (current.unlocked ? await current.inbox() : []) : await current.drafts();
   if (current !== desk) return;
   dirty = false;
@@ -370,11 +419,24 @@ login.addEventListener('submit', event => {
     await desk.signIn();
     await refresh();
     if (state?.user.admin && setupRequested()) openSetup();
+    if (state?.user.admin && location.hash === '#authors') await loadAuthors();
     return 'Signed in.';
   });
 });
+management.onclick = () => {
+  if (!state?.user.admin || busy || !discard()) return;
+  run(async () => {
+    if (managing) await refresh();
+    else await loadAuthors();
+    return managing ? 'Manage approved contributor profiles and articles.' : 'Review inbox updated.';
+  });
+};
 byId('desk-refresh').onclick = () => {
-  if (discard()) run(async () => { await refresh(); return 'Up to date.'; });
+  if (discard()) run(async () => {
+    if (managing) await loadAuthors();
+    else await refresh();
+    return 'Up to date.';
+  });
 };
 byId('desk-out').onclick = () => { if (discard()) logout(); };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
@@ -396,6 +458,7 @@ if (!window.isSecureContext || !window.crypto?.subtle || !AbortSignal.any) {
         await run(async () => {
           await desk.signIn();
           await refresh();
+          if (state?.user.admin && location.hash === '#authors') await loadAuthors();
           return 'Signed in with Google.';
         });
       } catch (error) {

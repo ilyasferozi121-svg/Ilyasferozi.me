@@ -1,7 +1,7 @@
 import {
-  Problem, validHandle, publication, parseProfile, encode, decode, localKey, encrypt,
+  Problem, digest, validHandle, publication, parseProfile, encode, decode, localKey, encrypt,
   decrypt, seal, openTicket, ticketPattern, unlock, sealDecision, readDecision
-} from './contributor-data.js?v=2';
+} from './contributor-data.js?v=3';
 
 const owner = 'ilyasferozi121-svg';
 const ownerId = 231227306;
@@ -13,6 +13,10 @@ const sha = value => /^[a-f0-9]{40}$/.test(value);
 const api = 'https://api.github.com';
 export const issueForm = 'https://github.com/' + repository + '/issues/new?title=Encrypted%20contributor%20submission';
 export const issueLink = number => 'https://github.com/' + repository + '/issues/' + number;
+
+export async function restrictionPath(id) {
+  return '_data/author_access/' + await digest('github/' + id) + '.json';
+}
 
 export class Desk {
   #token;
@@ -64,6 +68,14 @@ export class Desk {
     await this.loadPublicKey();
   }
 
+  async restriction(id) {
+    const file = await this.contents(await restrictionPath(id));
+    if (!file) return null;
+    const { status } = JSON.parse(decode(file.content));
+    if (!['suspended', 'removed'].includes(status)) throw new Problem(409, 'Invalid author access record.');
+    return status;
+  }
+
   async loadPublicKey() {
     const file = await this.contents(publicPath);
     this.publicKey = file ? JSON.parse(decode(file.content)) : null;
@@ -101,6 +113,50 @@ export class Desk {
     return result.content.sha;
   }
 
+  // Read a single revision, then publish multi-file changes as one fast-forward
+  // commit. Never advance the branch over someone else's intervening changes.
+  async revision() {
+    if (!this.user?.admin) throw new Problem(403, 'Owner access required.');
+    const head = await this.github(repo + '/commits/main');
+    if (!sha(head.sha) || !sha(head.commit?.tree?.sha)) throw new Problem(502, 'Unable to read the site revision.');
+    return { head: head.sha, tree: head.commit.tree.sha };
+  }
+
+  async directoryTree(revision) {
+    if (!this.user?.admin || !sha(revision.tree)) throw new Problem(403, 'Owner access required.');
+    const data = await this.github(repo + '/git/trees/' + revision.tree + '?recursive=1');
+    if (data.truncated || data.sha !== revision.tree || !Array.isArray(data.tree)) {
+      throw new Problem(409, 'The site file list is incomplete. No files were changed.');
+    }
+    return data.tree.filter(file => file.type === 'blob');
+  }
+
+  async readBlob(file) {
+    if (!this.user?.admin || !sha(file.sha) || file.mode !== '100644') throw new Problem(409, 'Unsupported site file.');
+    const blob = await this.github(repo + '/git/blobs/' + file.sha);
+    if (blob.sha !== file.sha || blob.encoding !== 'base64') throw new Problem(409, 'Could not verify site file.');
+    return decode(blob.content);
+  }
+
+  async updateDirectory(revision, changes, message) {
+    if (!this.user?.admin) throw new Problem(403, 'Owner access required.');
+    const current = await this.revision();
+    if (revision.head !== current.head || revision.tree !== current.tree) {
+      throw new Problem(409, 'The site changed. Refresh the author list before trying again.');
+    }
+    const tree = changes.map(({ path, text }) => ({
+      path, type: 'blob', mode: '100644', ...(text == null ? { sha: null } : { content: text })
+    }));
+    const base = await this.github(repo + '/git/trees', 'POST', { base_tree: revision.tree, tree });
+    if (!sha(base.sha)) throw new Problem(502, 'Unable to prepare this change.');
+    const next = await this.github(repo + '/git/commits', 'POST', {
+      message, tree: base.sha, parents: [revision.head], author: editor, committer: editor
+    });
+    if (!sha(next.sha)) throw new Problem(502, 'Unable to prepare this commit.');
+    const result = await this.github(repo + '/git/refs/heads/main', 'PATCH', { sha: next.sha, force: false });
+    if (result.object?.sha !== next.sha) throw new Problem(502, 'Check GitHub and refresh before retrying.');
+  }
+
   async profile(handle, id) {
     if (!validHandle(handle)) throw new Problem(400, 'Invalid GitHub username.');
     return parseProfile(await this.contents('_authors/' + handle + '.html'), id, handle);
@@ -119,6 +175,7 @@ export class Desk {
   async prepare(item, data, send) {
     const { admin, login, id } = this.user;
     if (admin) throw new Problem(403, 'Use the owner editor to write your own posts.');
+    if (await this.restriction(id)) throw new Problem(403, 'This account cannot submit work. Contact the editor.');
     if (item.kind === 'post' && !await this.profile(login, id)) throw new Problem(403, 'An approved profile is required.');
     const draft = { id: item.id || crypto.randomUUID(), kind: item.kind, data, updated: Date.now(), status: 'draft' };
     if (send) {
@@ -208,6 +265,7 @@ export class Desk {
     }
     const verified = await openTicket(this.#reviewKey, issue);
     if (action === 'approved') {
+      if (await this.restriction(verified.userId)) throw new Problem(403, 'This author is suspended or removed.');
       const profile = await this.profile(verified.handle, verified.userId);
       await this.commit(publication(verified, profile));
     }

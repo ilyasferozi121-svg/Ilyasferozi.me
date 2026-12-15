@@ -26,6 +26,8 @@ The transparent portrait favicon is available at `/favicon.ico` and `/favicon.pn
 
 The [contributor desk](https://ilyasferozi.me/contribute/) runs on GitHub Pages. The owner can [enable Google sign-in](https://ilyasferozi.me/contribute/#google-setup) with Firebase Authentication and Firestore so writers can save drafts across devices and submit work without GitHub accounts. The existing GitHub option supports encrypted local drafts and encrypted submissions through GitHub Issues. The owner approves profiles and articles separately. Each author has a homepage at `/authors/<handle>/`.
 
+Use [Manage authors](https://ilyasferozi.me/contribute/#authors) to edit approved profiles, suspend or reactivate contributors and choose what happens to articles when removing an author. Existing Firebase projects need the [updated Firestore rules](docs/CONTRIBUTORS.md#manage-authors).
+
 The [contributor guide](docs/CONTRIBUTORS.md) explains Firebase setup, the separate GitHub inbox, editorial review, privacy and tests.
 
 ## Administrator writing desk

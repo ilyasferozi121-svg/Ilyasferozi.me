@@ -62,3 +62,24 @@
 #desk-work > .btn + p { margin-top: 16px; }
 .author-initial { display: grid; place-items: center; width: 76px; height: 76px; flex: none; border-radius: 50%; background: #e2ece7; color: var(--teal); font: 700 2rem var(--serif); }
 .author-intro .author-initial { width: 140px; height: 140px; font-size: 4rem; }
+
+/* Author management */
+.desk-item[aria-pressed="true"] { border-color: var(--teal); background: #e7efea; box-shadow: inset 3px 0 var(--teal); }
+.desk-author-heading { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+.desk-author-heading h2 { margin: 5px 0; line-height: 1.15; }
+.desk-author-heading p { margin: 0; }
+.desk .desk-upgrade p { margin: 12px 0; }
+.desk .desk-upgrade textarea { font: .84rem/1.55 monospace; }
+.desk .btn.desk-danger { color: white; border-color: #94392a; background: #94392a; }
+.desk .btn.secondary.desk-danger { color: #94392a; background: transparent; }
+.desk .btn.desk-danger:hover { color: white; background: #783224; }
+.desk-removal { border: 1px solid var(--line); min-width: 0; margin: 24px 0 12px; padding: 12px 16px; }
+.desk-removal label { display: flex; align-items: baseline; gap: 10px; cursor: pointer; margin: 10px 0; }
+.desk-removal input { display: inline; width: auto; accent-color: var(--teal); }
+@media (max-width: 520px) {
+  .desk-toolbar .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  #desk-manage { grid-column: 1 / -1; }
+  .desk-author-heading .author-initial { height: 48px; width: 48px; font-size: 1.4rem; }
+  .desk-author-heading { align-items: start; gap: 12px; }
+  .desk-author-heading .eyebrow { font-size: .64rem; }
+}

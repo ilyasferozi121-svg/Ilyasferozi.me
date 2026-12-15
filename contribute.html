@@ -43,7 +43,7 @@ noindex: true
       <details id="google-setup">
         <summary>Site owner review</summary>
         {% if google %}
-        <p>Use your reviewer Google account for Google submissions. To publish, connect an owner GitHub token with Contents read and write access for this repository.</p>
+        <p>Sign in with your reviewer Google account and choose Manage authors or Review submissions. To publish, connect an owner GitHub token with Contents read and write access for this repository.</p>
         {% else %}
         <p>To <a href="#google-setup">set up Google sign-in</a>, sign in above with your owner GitHub token. Give it Contents read and write access for Ilyasferozi.me. The setup guide will help you create a Firebase project and choose your reviewer account.</p>
         {% endif %}
@@ -55,7 +55,7 @@ noindex: true
   <div id="desk-session" hidden>
     <div class="desk-toolbar">
       <div><div class="eyebrow" id="desk-identity"></div><h1 id="desk-title"></h1></div>
-      <div class="actions"><button class="btn secondary" id="desk-refresh">Refresh</button><button class="btn secondary" id="desk-out">Sign out</button></div>
+      <div class="actions"><button class="btn" id="desk-manage" hidden>Manage authors</button><button class="btn secondary" id="desk-refresh">Refresh</button><button class="btn secondary" id="desk-out">Sign out</button></div>
     </div>
     <div class="desk-columns">
       <aside>

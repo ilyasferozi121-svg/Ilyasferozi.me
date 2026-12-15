@@ -15,6 +15,11 @@ service cloud.firestore {
     function profile(uid) {
       return /databases/$(database)/documents/deskProfiles/$(uid);
     }
+    // Older approved profiles have no status. A removed account keeps only
+    // a block marker so old submissions cannot recreate its public profile.
+    function active(uid) {
+      return !exists(profile(uid)) || !('status' in get(profile(uid)).data);
+    }
     function short(value, limit) {
       return value is string && value.size() <= limit;
     }
@@ -30,7 +35,7 @@ service cloud.firestore {
         && short(d.title,140) && short(d.summary,400) && short(d.topics,150) && short(d.body,40000);
     }
     function submittedByAuthor(id, d) {
-      return author(d.uid) && d.keys().hasOnly(['uid','kind','status','data','feedback','version','updated'])
+      return author(d.uid) && active(d.uid) && d.keys().hasOnly(['uid','kind','status','data','feedback','version','updated'])
         && d.status in ['draft','pending'] && d.feedback == '' && d.updated == request.time
         && d.data is map && d.version is int
         && ((d.kind == 'profile' && id == 'profile-' + d.uid && validProfile(d.data))
@@ -40,6 +45,7 @@ service cloud.firestore {
       let before = resource.data;
       let after = request.resource.data;
       return reviewer()
+        && (!(after.status in ['publishing','approved']) || active(before.uid))
         && after.diff(before).affectedKeys().hasOnly(['status','feedback','version','updated'])
         && after.version == before.version + 1 && after.updated == request.time && short(after.feedback,800)
         && ((before.status == 'pending' && after.status in ['changes','declined','publishing'])
@@ -50,12 +56,18 @@ service cloud.firestore {
     }
     match /deskProfiles/{uid} {
       allow get: if reviewer() || author(uid);
-      allow create, update: if reviewer()
-        && request.resource.data.keys().hasOnly(['handle','sha','data'])
-        && request.resource.data.handle.matches('^[a-z0-9-]{1,39}$')
-        && request.resource.data.sha.matches('^[a-f0-9]{40}$')
-        && validProfile(request.resource.data.data)
-        && (!exists(profile(uid)) || request.resource.data.handle == resource.data.handle);
+      allow list: if reviewer();
+      function fullProfile(d) {
+        return d.keys().hasOnly(['handle','sha','data','status'])
+          && (!('status' in d) || d.status in ['suspended','removing'])
+          && d.handle.matches('^[a-z0-9-]{1,39}$')
+          && d.sha.matches('^[a-f0-9]{40}$') && validProfile(d.data);
+      }
+      allow create: if reviewer() && fullProfile(request.resource.data);
+      allow update: if reviewer() && 'handle' in resource.data
+        && ((fullProfile(request.resource.data) && request.resource.data.handle == resource.data.handle)
+          || (request.resource.data.keys().hasOnly(['status']) && request.resource.data.status == 'removed'
+            && resource.data.status == 'removing'));
     }
     match /deskSubmissions/{id} {
       allow read: if (reviewer() && resource.data.status in ['pending','publishing'])

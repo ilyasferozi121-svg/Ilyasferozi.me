@@ -1,5 +1,5 @@
-import { digest, Problem } from './contributor-data.js?v=2';
-import { connectGoogle, publicConfig, rulesForOwner, verifyRules } from './contributor-firebase.js';
+import { digest, Problem } from './contributor-data.js?v=3';
+import { connectGoogle, publicConfig, rulesForOwner, verifyRules } from './contributor-firebase.js?v=3';
 
 // Keep project setup off the public sign-in form. The owner signs in with the
 // repository token before any of these controls are shown.

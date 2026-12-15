@@ -148,3 +148,41 @@ test('owner confirms GitHub publication before profile access, then publishes an
   assert.doesNotMatch(result, /\{\{|<b>/);
   assert.equal((await editor.items()).length,0);
 });
+
+test('author administration requires a reviewer and blocks stale edits, writes and approvals after suspension', async t => {
+  const connect = await emulator(t);
+  const author = await connect('managed-author');
+  const editor = await connect(owner);
+  const ref = store.doc(editor.db, 'deskProfiles', author.user.id);
+  const approved = { handle:'sara', sha:'a'.repeat(40),
+    data: { ...(await author.prepare({ kind:'profile' }, profile, true)).data } };
+  await store.setDoc(ref, approved);
+  await assert.rejects(author.accounts(), /Owner access/);
+  await assert.rejects(store.getDocs(store.collection(author.db, 'deskProfiles')), denied);
+  const [account] = await editor.accounts();
+  assert.equal(account.uid, author.user.id);
+  await assert.rejects(author.changeAccount(account, {status:'suspended'}), /reviewer/);
+  const item = await author.prepare({kind:'post'}, post, true);
+  const pending = store.doc(editor.db,'deskSubmissions',item.id);
+  const suspended = await editor.changeAccount(account, {status:'suspended'});
+  await assert.rejects(editor.changeAccount(account,{status:null}), /changed/);
+  assert.equal((await author.profile()).status, 'suspended');
+  await assert.rejects(author.prepare({kind:'profile'},profile,true), /cannot submit/);
+  const directPost = { ...item, updated:store.serverTimestamp() };
+  delete directPost.id;
+  await assert.rejects(store.setDoc(store.doc(author.db,'deskSubmissions',crypto.randomUUID()),directPost), denied);
+  await assert.rejects(store.updateDoc(pending,{status:'publishing',version:2,updated:store.serverTimestamp()}), denied);
+  await assert.rejects(store.setDoc(store.doc(author.db,'deskProfiles',author.user.id),approved), denied);
+  const active = await editor.changeAccount(suspended,{status:null});
+  await author.prepare({kind:'post'},post,true);
+  await store.updateDoc(pending,{status:'publishing',version:2,updated:store.serverTimestamp()});
+  await assert.rejects(editor.checkPublishing(account.uid), /in progress/);
+  await store.updateDoc(pending,{status:'approved',version:3,updated:store.serverTimestamp()});
+  await editor.checkPublishing(account.uid);
+  const removing = await editor.changeAccount(active, {status:'removing'});
+  await editor.changeAccount(removing, {status:'removed'});
+  assert.deepEqual(await author.profile(), {status:'removed'});
+  assert.deepEqual(await editor.accounts(), []);
+  await assert.rejects(store.setDoc(ref,approved), denied);
+  await assert.rejects(store.setDoc(store.doc(author.db,'deskSubmissions',crypto.randomUUID()),directPost), denied);
+});

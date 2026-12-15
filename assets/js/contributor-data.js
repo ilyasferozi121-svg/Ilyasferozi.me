@@ -73,12 +73,7 @@ export function publication(item, profile) {
   }
   const data = validate(kind, item.data, true);
   if (kind === 'profile') {
-    return {
-      path: '_authors/' + handle + '.html',
-      sha: profile?.sha,
-      text: frontMatter({ layout: 'author', page_id: 'blogs', title: data.name,
-        description: data.headline, github_id: userId, handle, ...data })
-    };
+    return profileFile({ handle, github_id: userId, sha: profile?.sha }, data);
   }
   if (!profile) throw new Problem(403, 'An approved profile is required.');
   // The issue number and creation day keep the path stable across retries.
@@ -88,6 +83,14 @@ export function publication(item, profile) {
       author_handle: handle, tags: data.topics.split(',').map(t => t.trim()).filter(Boolean) })
       + articleBody(data.body)
   };
+}
+
+export function profileFile({ handle, github_id, sha }, fields) {
+  if (!validHandle(handle)) throw new Problem(400, 'Invalid profile address.');
+  const data = validate('profile', fields, true);
+  return { handle, path: '_authors/' + handle + '.html', sha,
+    text: frontMatter({ layout: 'author', page_id: 'blogs', title: data.name,
+      description: data.headline, ...(github_id ? { github_id } : {}), handle, ...data }) };
 }
 
 export function parseProfile(file, userId, handle) {
@@ -201,9 +204,7 @@ export async function googlePublication(item, profile) {
   }
   if (!validHandle(handle)) throw new Problem(403, 'An approved profile is required.');
   if (item.kind === 'profile') {
-    return { handle, path: '_authors/' + handle + '.html', sha: profile?.sha,
-      text: frontMatter({ layout: 'author', page_id: 'blogs', title: data.name,
-        description: data.headline, handle, ...data }) };
+    return profileFile({ handle, sha: profile?.sha }, data);
   }
   if (!/^[a-f0-9-]{36}$/.test(item.id)) throw new Problem(400, 'Invalid article reference.');
   const date = item.updated.toDate().toISOString().slice(0, 10);

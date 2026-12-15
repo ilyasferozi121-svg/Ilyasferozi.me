@@ -1,5 +1,5 @@
-import { digest, googlePublication, Problem, validate } from './contributor-data.js?v=2';
-import { Desk } from './contributor-github.js?v=2';
+import { digest, googlePublication, Problem, validate } from './contributor-data.js?v=3';
+import { Desk } from './contributor-github.js?v=3';
 
 export function publicConfig(input) {
   if (/private_key|client_secret|service_account/i.test(input)) {
@@ -120,6 +120,44 @@ export class GoogleDesk {
     }
   }
 
+  get publishingDesk() {
+    if (this.#closed || !this.user?.admin || !this.canPublish) throw new Problem(403, 'Connect GitHub publishing first.');
+    return this.#publisher;
+  }
+
+  async accounts() {
+    if (this.#closed || !this.user?.admin) throw new Problem(403, 'Owner access required.');
+    const s = this.store;
+    const records = await s.getDocs(s.collection(this.db, profiles));
+    return records.docs.map(doc => ({ ...doc.data(), uid: doc.id })).filter(entry => entry.status !== 'removed');
+  }
+
+  async checkPublishing(uid) {
+    if (this.#closed || !this.user?.admin) throw new Problem(403, 'Owner access required.');
+    const s = this.store;
+    const queue = await s.getDocs(s.query(s.collection(this.db, submissions), s.where('status', '==', 'publishing')));
+    if (queue.docs.some(doc => doc.data().uid === uid)) {
+      throw new Problem(409, 'A publication is in progress. If access is blocked, reactivate the author, then finish publication.');
+    }
+  }
+
+  async changeAccount(previous, update) {
+    if (this.#closed || !this.user?.admin || !previous.uid || previous.uid === this.user.id) {
+      throw new Problem(403, 'Only the reviewer can manage authors.');
+    }
+    const s = this.store;
+    const ref = s.doc(this.db, profiles, previous.uid);
+    return s.runTransaction(this.db, async tx => {
+      const record = (await tx.get(ref)).data();
+      if (!record || !record.handle || record.handle !== previous.handle || record.sha !== previous.sha ||
+          record.status !== previous.status) throw new Problem(409, 'Author details changed. Refresh the author list.');
+      const next = { ...record, ...update };
+      if (!next.status) delete next.status;
+      tx.set(ref, next.status === 'removed' ? { status: 'removed' } : next);
+      return { ...next, uid: previous.uid };
+    });
+  }
+
   async profile(uid = this.user.id) {
     const snap = await this.store.getDoc(this.store.doc(this.db, profiles, uid));
     return snap.exists() ? snap.data() : null;
@@ -132,11 +170,13 @@ export class GoogleDesk {
     const entries = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
     if (this.user.admin) {
       const authors = new Map();
-      for (const item of entries.filter(row => row.kind === 'post')) {
+      for (const item of entries) {
         if (!authors.has(item.uid)) authors.set(item.uid, this.profile(item.uid));
       }
-      await Promise.all(entries.filter(row => row.kind === 'post').map(async item => {
-        item.author = (await authors.get(item.uid))?.data.name;
+      await Promise.all(entries.map(async item => {
+        const account = await authors.get(item.uid);
+        if (item.kind === 'post') item.author = account?.data?.name;
+        item.restricted = !!account?.status;
       }));
     }
     return entries.sort((a, b) => b.updated.toMillis() - a.updated.toMillis());
@@ -144,7 +184,9 @@ export class GoogleDesk {
 
   async prepare(item, fields, submit) {
     if (this.user.admin || this.#closed) throw new Problem(403, 'Only signed-in contributors can submit work.');
-    if (item.kind === 'post' && !await this.profile()) throw new Problem(403, 'An approved profile is required.');
+    const account = await this.profile();
+    if (account?.status) throw new Problem(403, 'This account cannot submit work. Contact the editor.');
+    if (item.kind === 'post' && !account) throw new Problem(403, 'An approved profile is required.');
     const s = this.store;
     const id = item.id || (item.kind === 'profile' ? 'profile-' + this.user.id : crypto.randomUUID());
     const ref = s.doc(this.db, submissions, id);
@@ -174,7 +216,13 @@ export class GoogleDesk {
       await s.runTransaction(this.db, async tx => {
         const row = await current(tx);
         if (row.status !== 'pending') throw changed();
-        if (action === 'approved') validate(row.kind, row.data, true);
+        if (action === 'approved') {
+          validate(row.kind, row.data, true);
+          const account = (await tx.get(s.doc(this.db, profiles, row.uid))).data();
+          if (account?.status || (row.kind === 'post' && !account)) {
+            throw new Problem(403, 'This author does not have active publishing access.');
+          }
+        }
         tx.update(ref, { status: action === 'approved' ? 'publishing' : action, feedback: feedback.trim(),
           version: row.version + 1, updated: s.serverTimestamp() });
       });
@@ -186,6 +234,7 @@ export class GoogleDesk {
     // the same timestamp, GitHub path and contents, even after a page reload.
     const row = await s.runTransaction(this.db, current);
     const profile = await this.profile(row.uid);
+    if (profile?.status) throw new Problem(403, 'This account cannot publish.');
     const file = await googlePublication(row, profile);
     const sha = await this.#publisher.commit(file);
     await s.runTransaction(this.db, async tx => {
