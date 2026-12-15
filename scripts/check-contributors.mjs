@@ -1,12 +1,13 @@
 // Local-only exercise of the exact browser modules with simulated GitHub responses.
 import { test } from 'node:test';
+import { photo } from './photo-fixture.mjs';
 import assert from 'node:assert/strict';
 import { Desk } from '../assets/js/contributor-github.js';
-import { makeReviewKey, openTicket, seal, encode, decode, unlock, publication, validate } from '../assets/js/contributor-data.js';
+import { makeReviewKey, openTicket, seal, encode, decode, unlock, publication, validate, validPhoto, profileFile } from '../assets/js/contributor-data.js';
 
 const owner = { login: 'ilyasferozi121-svg', id: 231227306, type: 'User' };
 const author = { login: 'Sara', id: 22, type: 'User' };
-const profile = { name: 'Sara Khan', headline: 'Policy researcher', bio: 'Ocean governance', website: 'https://example.org' };
+const profile = { photo, name: 'Sara Khan', headline: 'Policy researcher', bio: 'Ocean governance', website: 'https://example.org' };
 const post = { title: 'A changing coast', summary: 'Research notes', body: 'Field notes.\n\n## Context\n\n<em>Text</em> {{ site.title }}' };
 const keys = await makeReviewKey();
 const pub = { kty: 'RSA', n: keys.n, e: keys.e };
@@ -15,6 +16,7 @@ test('encrypted submissions are bound to the GitHub account and protected agains
   const key = await unlock(keys, pub);
   const { text } = await seal(pub, author.id, 'profile', profile);
   assert.ok(!text.includes(profile.bio));
+  assert.ok(!text.includes(photo));
   const issue = { number: 1, created_at: '2026-01-02T12:00:00Z', user: author, body: text };
   assert.equal((await openTicket(key, issue)).data.name, profile.name);
   await assert.rejects(openTicket(key, { ...issue, user: owner }));
@@ -113,6 +115,7 @@ test('private drafts, owner setup, revisions, stale review, approval, decline an
   assert.ok(files.has('_authors/sara.html'));
   const approved = await writer.profile('sara', author.id);
   assert.equal(approved.data.education, 'MPhil');
+  assert.equal(approved.data.photo, photo);
   await assert.rejects(second.profile('sara', 33));
   submit(await writer.prepare({kind:'post'}, post, true));
   const article = (await editor.inbox())[0];
@@ -130,4 +133,16 @@ test('private drafts, owner setup, revisions, stale review, approval, decline an
   assert.equal((await editor.inbox()).length, 0);
   writer.close();
   await assert.rejects(writer.loadPublicKey());
+});
+
+test('pictures are required on submission, bounded, and safe for older profiles', async () => {
+  const { photo: oldPicture, ...legacy } = profile;
+  const oldFile = profileFile({ handle:'sara',github_id:22 },legacy);
+  assert.doesNotMatch(oldFile.text, /^photo:/m);
+  await assert.rejects(seal(pub,author.id,'profile',legacy),/profile picture/);
+  assert.equal(validPhoto(photo),true);
+  for (const invalid of ['<svg/>','https://example.com/a.jpg', photo.repeat(20), 'abc',photo.slice(0,-4),null]) {
+    assert.throws(() => validate('profile',{...legacy,photo:invalid},true),/Invalid profile picture/);
+  }
+  assert.ok(profileFile({handle:'sara'},profile).text.includes('photo: "' + oldPicture + '"'));
 });

@@ -1,5 +1,5 @@
-import { digest, Problem } from './contributor-data.js?v=3';
-import { connectGoogle, publicConfig, rulesForOwner, verifyRules } from './contributor-firebase.js?v=3';
+import { digest, Problem } from './contributor-data.js?v=4';
+import { connectGoogle, publicConfig, rulesForOwner, verifyRules } from './contributor-firebase.js?v=4';
 
 // Keep project setup off the public sign-in form. The owner signs in with the
 // repository token before any of these controls are shown.
@@ -27,7 +27,7 @@ export function setupPanel(desk, work, { node, button, link, run }) {
     box.disabled = next.disabled = true;
     const choose = button('Choose your reviewer Google account', () => run(async () => {
       const identity = await connection.signIn();
-      const template = await fetch('/assets/contributor-firestore.rules', { cache: 'no-store' });
+      const template = await fetch('/assets/contributor-firestore.rules?v=4', { cache: 'no-store' });
       if (!template.ok) throw new Problem(400, 'Unable to load the rule template.');
       const rules = rulesForOwner(await template.text(), identity.uid);
       const reviewerHash = await digest('reviewer/' + identity.uid);

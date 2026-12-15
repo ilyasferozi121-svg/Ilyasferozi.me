@@ -19,6 +19,15 @@ Google sign-in is optional. The button appears after you connect a Firebase proj
 
 Select **Continue with Google** and choose a verified account. Fill out your public profile. Select **Save draft** to resume on another device or **Submit for review** to send the current version to the editor. Use **Refresh** to check for feedback. After your profile is approved, choose **New article**. Separate paragraphs with blank lines and start a separate paragraph with `## ` for a heading. Authors using Google never need a GitHub account, repository or access token.
 
+### Add or change your profile picture
+
+1. Sign in at [Write with us](https://ilyasferozi.me/contribute/) using the account you used for your profile. Choose **Choose picture** on a new profile, or **Add profile picture** or **Change profile picture** on an existing one.
+2. Select your own JPG, PNG or WebP file, up to 12 MB and at least 128 pixels wide and tall. Adjust the zoom and position. **Undo** returns to the picture you had when you opened the form.
+3. You can save a draft without a picture. A picture is required to submit a new or updated profile. Google authors select **Submit for review**. GitHub authors select **Prepare submission** and finish sending the encrypted issue.
+4. Your current picture stays public while the editor reviews your changes. Once approved, the new picture appears in the [author directory](https://ilyasferozi.me/authors/) and on your author page. If a profile is already in review, wait for the editor's decision before submitting another version.
+
+The browser creates a compressed square JPEG from your crop. Only that square is saved with the profile. The public layout displays it inside a circle. Approved photos remain in public Git history after replacement. Existing profiles retain their previous initials or GitHub avatar until their first picture is approved.
+
 ### Review Google submissions
 
 Sign in with the reviewer Google account. You can request changes or decline with feedback. To publish, enter your GitHub owner token in **Owner GitHub token** and select **Connect publishing**. Review the selected version and choose **Approve and publish**. Sign out when done.
@@ -37,7 +46,7 @@ Open [Manage authors](https://ilyasferozi.me/contribute/#authors) and sign in wi
 
 ### One-time update for an existing Firebase project
 
-The original rules only allowed the reviewer to look up individual profiles. If **Update Firestore rules** appears, choose **Copy rules**. Select **Open Firestore rules** and confirm you are in the dedicated project for this website. Replace the current rules with the generated version and choose **Publish**. Wait a minute, then choose **Check again** in the dashboard. This preserves the reviewer identity, existing profiles and submissions. If the database contains unrelated collections or custom policies, merge the new desk rules instead of overwriting those policies.
+Earlier rules do not accept the profile picture field. The current version handles photos in Firestore without requiring Firebase Storage. If **Update Firestore rules** appears, choose **Copy rules**. Select **Open Firestore rules** and confirm you are in the dedicated project for this website. Replace the current rules with the generated version and choose **Publish**. Wait a minute, then choose **Check again** in the dashboard. This preserves the reviewer identity, existing profiles and submissions. If the database contains unrelated collections or custom policies, merge the new desk rules instead of overwriting those policies.
 
 ### Find, edit and manage a published profile
 
@@ -70,7 +79,7 @@ Losing the private key makes past submissions unreadable. If this happens, remov
 
 ### Apply and submit with GitHub
 
-1. Create an expiring fine-grained GitHub token for your own account with public read access. Do not request write access to the site. Sign in to the contributor desk and fill out your profile. Include only information you agree to publish, including your GitHub identity and avatar.
+1. Create an expiring fine-grained GitHub token for your own account with public read access. Do not request write access to the site. Sign in to the contributor desk and fill out your profile. Include only information you agree to publish, including your GitHub identity and chosen profile picture.
 2. Choose **Save draft**. Encrypted drafts and the information needed to read feedback stay in this browser on this device. Only the same valid token can reopen them. Before replacing the token, clearing site data or changing devices, use **Download readable copy** and protect that unencrypted copy. The desk does not upload an author's saved drafts.
 3. Select **Prepare submission**, then **Copy encrypted text** and **Open GitHub issue**. On GitHub, use the same account, keep the generic title, paste only the encrypted text into the description and create the issue. The sender's username, time, issue activity, ciphertext and approximate message size are public. Never put the original writing, a token, a review key or private feedback in a public issue.
 4. Return to the desk and select **Refresh** to see the status or read encrypted feedback. For requested changes, revise the draft and create a new issue using the new encrypted text.

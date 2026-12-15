@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { Desk, restrictionPath } from '../assets/js/contributor-github.js?v=3';
+import { Desk, restrictionPath } from '../assets/js/contributor-github.js?v=4';
 import { AuthorDirectory } from '../assets/js/author-directory.js';
-import { encode, publication, profileFile } from '../assets/js/contributor-data.js?v=3';
+import { encode, publication, profileFile } from '../assets/js/contributor-data.js?v=4';
 
 function repository(t) {
   const gh = new Desk('test');
@@ -109,7 +109,7 @@ for (const choice of ['keep','remove']) test('one guarded commit to delete a pro
 
 test('interrupted Google removal can finish after a reload without writing to GitHub twice', async t => {
   const {gh,put,updates,files} = repository(t);
-  const {digest} = await import('../assets/js/contributor-data.js?v=3');
+  const {digest} = await import('../assets/js/contributor-data.js?v=4');
   const uid = 'google-account';
   const handle = 'sara-' + (await digest('author/' + uid)).slice(0,12);
   const data = {name:'Sara',headline:'Teacher',bio:'Public bio'};

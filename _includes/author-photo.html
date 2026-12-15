@@ -1,0 +1,7 @@
+{%- if include.author.photo and include.author.photo != '' -%}
+  <img src="data:image/jpeg;base64,{{ include.author.photo | escape }}" width="{{ include.size }}" height="{{ include.size }}" alt=""{% if include.lazy %} loading="lazy"{% endif %}>
+{%- elsif include.author.github_id -%}
+  <img src="https://avatars.githubusercontent.com/u/{{ include.author.github_id }}?s={{ include.size | times: 2 }}" width="{{ include.size }}" height="{{ include.size }}" alt="" referrerpolicy="no-referrer"{% if include.lazy %} loading="lazy"{% endif %}>
+{%- else -%}
+  <span class="author-initial" aria-hidden="true">{{ include.author.title | slice: 0 | upcase | escape }}</span>
+{%- endif -%}

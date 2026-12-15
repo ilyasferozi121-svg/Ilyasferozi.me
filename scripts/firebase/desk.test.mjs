@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { photo } from '../photo-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -13,7 +14,7 @@ import { digest, decode } from '../../assets/js/contributor-data.js';
 
 const owner = 'editor-user';
 const config = { reviewerHash: await digest('reviewer/' + owner) };
-const profile = { name: 'Sara Khan', headline: 'Writer', bio: 'Coastal governance' };
+const profile = { photo, name: 'Sara Khan', headline: 'Writer', bio: 'Coastal governance' };
 const post = { title: 'A changing coast', summary: 'Fieldwork', body: 'Notes.\n\n## Results\n\n{{ site.title }} <b>text</b>' };
 const denied = err => err.code === 'permission-denied';
 store.setLogLevel('silent');
@@ -138,6 +139,7 @@ test('owner confirms GitHub publication before profile access, then publishes an
   await editor.review(locked,'approved','');
   const published = await author.profile();
   assert.match(published.handle,/^sara-khan-/);
+  assert.equal(published.data.photo,photo);
   await author.prepare({kind:'post'},post,true);
   const article = (await editor.items())[0];
   assert.equal(article.author,profile.name);
@@ -185,4 +187,25 @@ test('author administration requires a reviewer and blocks stale edits, writes a
   assert.deepEqual(await editor.accounts(), []);
   await assert.rejects(store.setDoc(ref,approved), denied);
   await assert.rejects(store.setDoc(store.doc(author.db,'deskSubmissions',crypto.randomUUID()),directPost), denied);
+});
+
+test('photo rules support drafts and block cross-account edits and invalid picture submissions', async t => {
+  const connect = await emulator(t);
+  const author = await connect('portrait-owner');
+  const other = await connect('someone-else');
+  const editor = await connect(owner);
+  assert.equal(await editor.supportsPhotos(), true);
+  const {photo: picture, ...withoutPhoto} = profile;
+  const draft = await author.prepare({kind:'profile'},withoutPhoto,false);
+  await assert.rejects(author.prepare(draft,withoutPhoto,true), /profile picture/);
+  const ref = desk => store.doc(desk.db,'deskSubmissions',draft.id);
+  const submit = data => ({status:'pending',data,updated:store.serverTimestamp(),version:2});
+  await assert.rejects(store.updateDoc(ref(author),submit(draft.data)), denied);
+  for (const invalid of ['https://example.com/bad.png', '<svg/>',picture.repeat(20)]) {
+    await assert.rejects(store.updateDoc(ref(author),submit({...draft.data,photo:invalid})),denied);
+  }
+  await assert.rejects(store.updateDoc(ref(other),submit({...draft.data,photo:picture})),denied);
+  await author.prepare(draft,profile,true);
+  assert.equal((await editor.items())[0].data.photo, picture);
+  await assert.rejects(store.updateDoc(ref(author),{version:3,updated:store.serverTimestamp(),'data.photo':''}),denied);
 });

@@ -1,7 +1,7 @@
 import {
   Problem, digest, validHandle, publication, parseProfile, encode, decode, localKey, encrypt,
   decrypt, seal, openTicket, ticketPattern, unlock, sealDecision, readDecision
-} from './contributor-data.js?v=3';
+} from './contributor-data.js?v=4';
 
 const owner = 'ilyasferozi121-svg';
 const ownerId = 231227306;

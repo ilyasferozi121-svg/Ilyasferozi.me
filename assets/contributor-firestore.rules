@@ -24,7 +24,9 @@ service cloud.firestore {
       return value is string && value.size() <= limit;
     }
     function validProfile(d) {
-      return d.keys().hasOnly(['name','headline','bio','location','institution','interests','education','experience','website','linkedin','orcid'])
+      return d.keys().hasOnly(['name','headline','bio','location','institution','interests','education','experience','website','linkedin','orcid','photo'])
+        && (!('photo' in d) || (short(d.photo,20000) && d.photo.size() > 300
+          && d.photo.matches('^/9j/[A-Za-z0-9+/]+={0,2}$')))
         && short(d.name,90) && short(d.headline,140) && short(d.bio,3000)
         && short(d.location,90) && short(d.institution,150) && short(d.interests,600)
         && short(d.education,1500) && short(d.experience,1500) && short(d.website,300)
@@ -38,7 +40,8 @@ service cloud.firestore {
       return author(d.uid) && active(d.uid) && d.keys().hasOnly(['uid','kind','status','data','feedback','version','updated'])
         && d.status in ['draft','pending'] && d.feedback == '' && d.updated == request.time
         && d.data is map && d.version is int
-        && ((d.kind == 'profile' && id == 'profile-' + d.uid && validProfile(d.data))
+        && ((d.kind == 'profile' && id == 'profile-' + d.uid && validProfile(d.data)
+            && (d.status == 'draft' || 'photo' in d.data))
           || (d.kind == 'post' && id.matches('^[a-f0-9-]{36}$') && exists(profile(d.uid)) && validPost(d.data)));
     }
     function editorialUpdate() {
@@ -50,6 +53,10 @@ service cloud.firestore {
         && after.version == before.version + 1 && after.updated == request.time && short(after.feedback,800)
         && ((before.status == 'pending' && after.status in ['changes','declined','publishing'])
           || (before.status == 'publishing' && after.status == 'approved'));
+    }
+    // A read of this empty path tells the desk these rules support photos.
+    match /deskCheck/profilePhotos {
+      allow get: if googleUser();
     }
     match /deskCheck/owner {
       allow get: if reviewer();

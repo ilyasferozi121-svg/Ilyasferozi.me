@@ -11,7 +11,7 @@ description: Explore author profiles and the essays they have published.
   <a href="{{ '/about/' | relative_url }}"><img src="{{ '/source-assets/portrait/mohammad-ilyas-profile-256.webp' | relative_url }}" width="76" height="76" alt=""><span><strong>Mohammad Ilyas</strong>Editor · International Relations</span></a>
   {% assign writers = site.authors | sort: 'title' %}
   {% for writer in writers %}
-  <a href="{{ writer.url | relative_url }}">{% if writer.github_id %}<img src="https://avatars.githubusercontent.com/u/{{ writer.github_id }}?s=160" width="76" height="76" loading="lazy" alt="" referrerpolicy="no-referrer">{% else %}<span class="author-initial" aria-hidden="true">{{ writer.title | slice: 0 | upcase | escape }}</span>{% endif %}<span><strong>{{ writer.title | escape }}</strong>{{ writer.headline | escape }}</span></a>
+  <a href="{{ writer.url | relative_url }}">{% include author-photo.html author=writer size=76 lazy=true %}<span><strong>{{ writer.title | escape }}</strong>{{ writer.headline | escape }}</span></a>
   {% endfor %}
 </div>
 <a class="btn" href="{{ '/contribute/' | relative_url }}">Apply to write <span aria-hidden="true">→</span></a>

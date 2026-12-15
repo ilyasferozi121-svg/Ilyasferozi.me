@@ -13,6 +13,39 @@ const fields = {
   post: { title: 140, summary: 400, topics: 150, body: 40000 }
 };
 
+// A 15 KB JPEG leaves room for the other profile fields and encryption
+// inside GitHub's issue body limit. Only inline, square photos are accepted.
+export const photoLimit = 20000;
+export function validPhoto(value) {
+  if (typeof value !== 'string' || value.length > photoLimit || value.length % 4 !== 0 ||
+      !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
+  let jpg;
+  try { jpg = atob(value); } catch { return false; }
+  const word = i => jpg.charCodeAt(i) * 256 + jpg.charCodeAt(i + 1);
+  if (word(0) !== 0xffd8 || word(jpg.length - 2) !== 0xffd9) return false;
+  let square = false;
+  for (let i = 2; i + 4 < jpg.length;) {
+    const marker = word(i);
+    const size = word(i + 2);
+    if (size < 2 || i + 2 + size > jpg.length) return false;
+    if (marker === 0xffda) return square;
+    if (marker === 0xffc0 || marker === 0xffc2) {
+      const height = word(i + 5);
+      if (square || size < 11 || height !== word(i + 7) || height < 128 || height > 384) return false;
+      square = true;
+    } else if (![0xffe0, 0xffe2, 0xffdb, 0xffc4, 0xffdd].includes(marker)) return false;
+    i += size + 2;
+  }
+  return false;
+}
+
+// Existing approved profiles and unfinished drafts may predate photos.
+export function submissionData(kind, input) {
+  const data = validate(kind, input, true);
+  if (kind === 'profile' && !data.photo) throw new Problem(400, 'Choose your own profile picture before submitting.');
+  return data;
+}
+
 export function validate(kind, input, submit) {
   if (!['profile', 'post'].includes(kind) || !input || typeof input !== 'object') {
     throw new Problem(400, 'Choose a profile or an article.');
@@ -24,6 +57,10 @@ export function validate(kind, input, submit) {
       throw new Problem(400, 'Check the ' + key + ' field and its length limit.');
     }
     data[key] = raw.trim().replace(/\r\n?/g, '\n');
+  }
+  if (kind === 'profile' && input.photo !== undefined && input.photo !== '') {
+    if (!validPhoto(input.photo)) throw new Problem(400, 'Invalid profile picture. Choose a different image.');
+    data.photo = input.photo;
   }
   if (submit) {
     const required = kind === 'profile' ? ['name', 'headline', 'bio'] : ['title', 'summary', 'body'];
@@ -71,7 +108,7 @@ export function publication(item, profile) {
   if (profile && (profile.handle !== handle || profile.github_id !== userId)) {
     throw new Problem(409, 'This address belongs to another GitHub account.');
   }
-  const data = validate(kind, item.data, true);
+  const data = submissionData(kind, item.data);
   if (kind === 'profile') {
     return profileFile({ handle, github_id: userId, sha: profile?.sha }, data);
   }
@@ -160,9 +197,9 @@ export async function seal(jwk, userId, kind, data) {
   const secret = crypto.getRandomValues(new Uint8Array(32));
   const reply = base64(crypto.getRandomValues(new Uint8Array(32)));
   const wrapped = await subtle.encrypt(rsa, await publicKey(jwk), secret);
-  const cipher = await encrypt(await rawKey(secret), userId + '/' + ref, { kind, data: validate(kind, data, true), reply });
+  const cipher = await encrypt(await rawKey(secret), userId + '/' + ref, { kind, data: submissionData(kind, data), reply });
   const text = ['ILYAS1', ref, base64(new Uint8Array(wrapped)), cipher].join('.');
-  if (text.length > 64500) throw new Problem(400, 'This essay exceeds the GitHub issue size limit after encryption. Shorten it before sending.');
+  if (text.length > 64500) throw new Problem(400, 'This submission exceeds the GitHub issue size limit after encryption. Shorten the text before sending.');
   return { ref, reply, text };
 }
 

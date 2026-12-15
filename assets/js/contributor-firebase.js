@@ -1,5 +1,5 @@
-import { digest, googlePublication, Problem, validate } from './contributor-data.js?v=3';
-import { Desk } from './contributor-github.js?v=3';
+import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=4';
+import { Desk } from './contributor-github.js?v=4';
 
 export function publicConfig(input) {
   if (/private_key|client_secret|service_account/i.test(input)) {
@@ -125,6 +125,16 @@ export class GoogleDesk {
     return this.#publisher;
   }
 
+  async supportsPhotos() {
+    try {
+      await this.store.getDoc(this.store.doc(this.db, 'deskCheck', 'profilePhotos'));
+      return true;
+    } catch (error) {
+      if (error.code === 'permission-denied') return false;
+      throw error;
+    }
+  }
+
   async accounts() {
     if (this.#closed || !this.user?.admin) throw new Problem(403, 'Owner access required.');
     const s = this.store;
@@ -190,10 +200,17 @@ export class GoogleDesk {
     const s = this.store;
     const id = item.id || (item.kind === 'profile' ? 'profile-' + this.user.id : crypto.randomUUID());
     const ref = s.doc(this.db, submissions, id);
-    const next = { uid: this.user.id, kind: item.kind, data: validate(item.kind, fields, submit),
+    const data = submit ? submissionData(item.kind, fields) : validate(item.kind, fields, false);
+    const next = { uid: this.user.id, kind: item.kind, data,
       status: submit ? 'pending' : 'draft', feedback: '', version: (item.version || 0) + 1, updated: s.serverTimestamp() };
     // Firestore rules enforce version increments and freeze submitted snapshots.
-    await s.setDoc(ref, next);
+    try { await s.setDoc(ref, next); }
+    catch (error) {
+      if (data.photo && error.code === 'permission-denied' && !await this.supportsPhotos()) {
+        throw new Problem(403, 'Ask the site owner to enable profile pictures in Manage authors. Your changes are still in this form.');
+      }
+      throw error;
+    }
     return { ...next, updated: s.Timestamp.now(), id };
   }
 
@@ -217,7 +234,7 @@ export class GoogleDesk {
         const row = await current(tx);
         if (row.status !== 'pending') throw changed();
         if (action === 'approved') {
-          validate(row.kind, row.data, true);
+          submissionData(row.kind, row.data);
           const account = (await tx.get(s.doc(this.db, profiles, row.uid))).data();
           if (account?.status || (row.kind === 'post' && !account)) {
             throw new Problem(403, 'This author does not have active publishing access.');

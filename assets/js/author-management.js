@@ -1,6 +1,7 @@
-import { AuthorDirectory } from './author-directory.js';
-import { rulesForOwner } from './contributor-firebase.js?v=3';
-import { Problem } from './contributor-data.js?v=3';
+import { AuthorDirectory } from './author-directory.js?v=4';
+import { portrait } from './contributor-photo.js';
+import { rulesForOwner } from './contributor-firebase.js?v=4';
+import { Problem } from './contributor-data.js?v=4';
 
 const statusName = entry => {
   if (!entry.github_id && !entry.account) return 'View only';
@@ -11,7 +12,7 @@ const count = n => n + (n === 1 ? ' article' : ' articles');
 
 async function updateRules(desk, ui) {
   const { node, button, link, reload, work, current } = ui;
-  const response = await fetch('/assets/contributor-firestore.rules', { cache: 'no-store' });
+  const response = await fetch('/assets/contributor-firestore.rules?v=4', { cache: 'no-store' });
   if (!response.ok) throw new Problem(502, 'Unable to load the new Firestore rules.');
   const rules = rulesForOwner(await response.text(), desk.user.id);
   if (!current()) return;
@@ -29,7 +30,7 @@ async function updateRules(desk, ui) {
   actions.append(copy, link('Open Firestore rules', 'https://console.firebase.google.com/project/' + desk.config.projectId + '/firestore/rules'),
     button('Check again', reload));
   panel.append(node('h2', 'Update Firestore rules'),
-    node('p', 'One-time setup for managing Google authors. These rules let your reviewer account list approved profiles and block submissions from suspended authors.'),
+    node('p', 'Enable profile pictures for Google authors. The updated rules also keep draft access private and allow you to manage author profiles.'),
     node('p', 'Copy the rules below. In your dedicated Firebase project ' + desk.config.projectId + ', replace the contents of Firestore Database → Rules and select Publish. Wait a minute, then choose Check again.'),
     text, actions);
   work.replaceChildren(panel);
@@ -41,6 +42,7 @@ export async function manageAuthors(desk, ui, selected) {
   work.replaceChildren(node('p', 'Loading authors…'));
   if (desk.google && !desk.canPublish) {
     ui.publishingPanel();
+    if (!await desk.supportsPhotos()) return updateRules(desk, ui);
     try { await desk.accounts(); }
     catch (error) {
       if (error.code === 'permission-denied') return updateRules(desk, ui);
@@ -123,7 +125,7 @@ export async function manageAuthors(desk, ui, selected) {
     const title = node('div');
     title.append(node('span', (entry.github_id ? 'GitHub' : 'Google') + ' · ' + statusName(entry), 'eyebrow'),
       node('h2', entry.data.name), node('p', entry.data.headline));
-    heading.append(node('span', entry.data.name.slice(0, 1).toUpperCase(), 'author-initial'), title);
+    heading.append(portrait(entry.data) || node('span', entry.data.name.slice(0, 1).toUpperCase(), 'author-initial'), title);
     work.replaceChildren(heading);
     if (!entry.missing) work.append(link('View public profile', '/authors/' + entry.handle + '/'));
     const actions = node('div', '', 'actions');
@@ -187,7 +189,7 @@ export async function manageAuthors(desk, ui, selected) {
     total.textContent = shown + ' of ' + authors.length + (authors.length === 1 ? ' author' : ' authors');
   };
   search.oninput();
-  if (directory.needsRules) return updateRules(desk, ui);
+  if (directory.needsRules || (desk.google && !await desk.supportsPhotos())) return updateRules(desk, ui);
   if (authors.length) show(authors.find(author => author.handle === selected) || authors[0]);
   else work.replaceChildren(node('h2', 'No authors yet'), node('p', 'Approved contributor profiles will appear here.'));
 }

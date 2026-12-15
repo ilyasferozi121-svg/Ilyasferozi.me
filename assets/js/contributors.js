@@ -1,9 +1,9 @@
-import { Desk, issueForm, issueLink } from './contributor-github.js?v=3';
-import { makeReviewKey, Problem, validate } from './contributor-data.js?v=3';
-import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js?v=3';
-import { setupPanel } from './contributor-setup.js?v=3';
-
-import { manageAuthors } from './author-management.js';
+import { Desk, issueForm, issueLink } from './contributor-github.js?v=4';
+import { makeReviewKey, Problem, validate, validPhoto } from './contributor-data.js?v=4';
+import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js?v=4';
+import { setupPanel } from './contributor-setup.js?v=4';
+import { manageAuthors } from './author-management.js?v=4';
+import { pictureField, portrait } from './contributor-photo.js';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -184,6 +184,13 @@ function fieldForm(fields, data, editable) {
   const form = node('form', '', 'desk-form');
   form.method = 'post';
   form.addEventListener('submit', e => e.preventDefault());
+  if (fields === profileFields) {
+    if (editable) pictureField(form, data, !state.user.admin, { node, button });
+    else {
+      const photo = portrait(data, 'Submitted profile picture');
+      if (photo) work.append(photo);
+    }
+  }
   for (const [name, label, max, rows] of fields) {
     if (!editable) {
       if (data[name]) work.append(node('h3', label), node('p', data[name], 'desk-reading'));
@@ -223,13 +230,19 @@ function show(item) {
   if (item.author) work.append(node('p', 'By ' + item.author, 'desk-note'));
   if (item.feedback) work.append(node('p', 'Editor feedback — ' + item.feedback, 'desk-feedback'));
   if (!admin && item.status === 'prepared') ticketPanel(item);
-  if (profile && desk.google) work.append(node('p', 'Only approved profile details are published. Leave out private information.', 'desk-note'));
-  if (profile && !desk.google) work.append(node('p', 'Approved details and the GitHub avatar will be public at /authors/' + (item.handle || state.user.login) + '/.', 'desk-note'));
+  if (profile) work.append(node('p', admin ? 'Check the picture and profile details before publishing.' :
+    'Your picture and profile details will be public after approval. Leave out private information.', 'desk-note'));
+
   const form = fieldForm(fields, item.data, editable);
   const actions = node('div', '', 'actions');
   if (editable) {
     form.addEventListener('input', () => { dirty = true; });
     const send = submit => {
+      if (form.hasAttribute('aria-busy')) return notify('Wait for your picture to finish processing.', true);
+      if (submit && profile && !form.elements.photo.value) {
+        form.querySelector('.desk-picture button').focus();
+        return notify('Choose your own profile picture before submitting.', true);
+      }
       if (submit && !form.reportValidity()) return;
       run(async () => {
         const data = validate(item.kind, Object.fromEntries(new FormData(form)), submit);
@@ -262,6 +275,10 @@ function show(item) {
       if (action === 'declined' && !confirm('Decline this submission?')) return;
       run(async () => {
         const current = desk;
+        if (profile && action === 'approved' && item.data.photo) {
+          try { await work.querySelector('.desk-portrait').decode(); }
+          catch { throw new Problem(400, 'This picture cannot be displayed. Request a new picture from the author.'); }
+        }
         await current.review(item, action, feedback.value);
         if (current !== desk) return '';
         state.items = state.items.filter(row => row !== item);
@@ -275,8 +292,10 @@ function show(item) {
     const publish = button(item.status === 'publishing' ? 'Retry publication' : 'Approve and publish', () => decide('approved'), 'btn');
     publish.dataset.publish = '';
     if (item.restricted) work.append(node('p', 'This author is suspended or removed. Publication is blocked.', 'desk-feedback'));
-    publish.disabled = !!item.restricted || (desk.google && !desk.canPublish);
-    if (item.restricted) delete publish.dataset.publish;
+    const missingPhoto = profile && item.status !== 'publishing' && !validPhoto(item.data.photo);
+    if (missingPhoto) work.append(node('p', 'Request a profile picture before approving this submission.', 'desk-feedback'));
+    publish.disabled = !!item.restricted || missingPhoto || (desk.google && !desk.canPublish);
+    if (item.restricted || missingPhoto) delete publish.dataset.publish;
     actions.append(publish);
   } else if (item.status === 'prepared') {
     actions.append(button('Edit a copy', () => show({ kind: item.kind, data: item.data })));
@@ -286,6 +305,7 @@ function show(item) {
     download('my-' + item.kind + '.json', data);
   }));
   work.append(actions);
+  return true;
 }
 
 function publishingPanel() {
@@ -336,7 +356,11 @@ async function loadAuthors(selected) {
     load: loadAuthors, current: () => current === desk,
     profileForm: data => fieldForm(profileFields, data, true),
     setDirty: value => { dirty = value; },
-    reload: () => run(async () => { await loadAuthors(); return 'Author settings checked.'; })
+    reload: () => run(async () => {
+      await loadAuthors();
+      return work.querySelector('.desk-upgrade') ? 'Updated rules are not active yet. Wait a minute and check again.'
+        : 'Author settings checked. Profile pictures are enabled.';
+    })
   }, selected);
 }
 
@@ -373,11 +397,22 @@ function render() {
     if (profile) tools.append(button('New article', () => show({ kind: 'post', data: {} }), 'btn'),
       link('View your profile', '/authors/' + profile.handle + '/'));
     const application = desk.google && items.find(row => row.kind === 'profile');
-    if (application) {
-      const locked = ['pending', 'publishing'].includes(application.status);
-      tools.append(button(locked ? 'View profile request' : 'Edit profile', () => show(locked ? application :
-        { ...application, status: 'draft', data: application.status === 'approved' && profile ? profile.data : application.data })));
-    } else tools.append(button(profile ? 'Update profile' : 'Create profile', editProfile));
+    const locked = application && ['pending', 'publishing'].includes(application.status);
+    const openProfile = application ? () => show(locked ? application :
+      { ...application, status: 'draft', data: application.status === 'approved' && profile ? profile.data : application.data }) : editProfile;
+    const profileLabel = locked ? 'View profile request' : profile || application ? 'Edit profile' : 'Create profile';
+    tools.append(button(profileLabel, openProfile));
+    if (profile && !locked) {
+      const image = portrait(profile.data, 'Published profile picture');
+      if (image) tools.append(image);
+      tools.append(button(image ? 'Change profile picture' : 'Add profile picture', () => {
+        if (!work.querySelector('.desk-picture') && !openProfile()) return;
+        const choose = work.querySelector('.desk-picture button');
+        choose.scrollIntoView({ block: 'center' });
+        choose.focus({ preventScroll: true });
+        choose.click();
+      }));
+    }
     if (desk.google) tools.append(node('p', 'Your saved drafts are private to your account. The editor can read submitted versions.', 'desk-note'));
     else tools.append(node('p', 'Drafts and feedback need this browser and the same token. Download a copy before clearing site data or replacing your key.', 'desk-note'));
   }

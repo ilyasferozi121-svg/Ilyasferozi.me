@@ -83,3 +83,25 @@
   .desk-author-heading { align-items: start; gap: 12px; }
   .desk-author-heading .eyebrow { font-size: .64rem; }
 }
+
+/* The uploaded square is shown with the same circular crop as the public page. */
+.desk-portrait { display: block; width: 124px; height: 124px; margin: 16px 0; object-fit: cover; border-radius: 50%; }
+.desk-author-heading .desk-portrait, .desk-tools .desk-portrait { width: 76px; height: 76px; margin: 0; flex: none; }
+.desk-tools .desk-portrait { justify-self: center; margin-top: 4px; }
+.desk-picture { min-width: 0; margin: 20px 0; padding: 16px; border: 1px solid var(--line); border-radius: 6px; }
+.desk-picture legend { padding: 0 6px; font-size: .9rem; font-weight: 650; }
+.desk-picture-row { display: flex; gap: 20px; align-items: center; }
+.desk-picture-preview { display: grid; flex: none; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: #e2ece7; color: var(--teal); font-size: .85rem; }
+.desk-picture-preview .desk-portrait { width: 100%; height: 100%; margin: 0; }
+.desk-picture-undo { background: none; border: none; color: var(--teal); text-decoration: underline; cursor: pointer; padding: 12px; font-size: .9rem; }
+.desk-picture .desk-note:not(:empty) { margin-top: 10px; }
+.desk-picture .desk-photo-error { color: #913629; }
+.desk-picture-adjust { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-top: 16px; }
+.desk-picture-adjust label { margin: 0; font-size: .82rem; }
+.desk-picture-adjust input { accent-color: var(--teal); padding: 0; min-height: 24px; cursor: pointer; }
+.desk-picture-adjust input:disabled { cursor: default; }
+@media (max-width: 560px) {
+  .desk-picture-row { flex-direction: column; text-align: center; gap: 14px; }
+  .desk-picture-adjust { gap: 8px; }
+  .desk-author-heading .desk-portrait { width: 48px; height: 48px; }
+}
