@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function googleUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+    function reviewer() {
+      return googleUser() && request.auth.uid == 'REVIEWER_UID';
+    }
+    function author(uid) {
+      return googleUser() && request.auth.uid == uid && !reviewer();
+    }
+    function profile(uid) {
+      return /databases/$(database)/documents/deskProfiles/$(uid);
+    }
+    function short(value, limit) {
+      return value is string && value.size() <= limit;
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(['name','headline','bio','location','institution','interests','education','experience','website','linkedin','orcid'])
+        && short(d.name,90) && short(d.headline,140) && short(d.bio,3000)
+        && short(d.location,90) && short(d.institution,150) && short(d.interests,600)
+        && short(d.education,1500) && short(d.experience,1500) && short(d.website,300)
+        && short(d.linkedin,300) && short(d.orcid,300);
+    }
+    function validPost(d) {
+      return d.keys().hasOnly(['title','summary','topics','body'])
+        && short(d.title,140) && short(d.summary,400) && short(d.topics,150) && short(d.body,40000);
+    }
+    function submittedByAuthor(id, d) {
+      return author(d.uid) && d.keys().hasOnly(['uid','kind','status','data','feedback','version','updated'])
+        && d.status in ['draft','pending'] && d.feedback == '' && d.updated == request.time
+        && d.data is map && d.version is int
+        && ((d.kind == 'profile' && id == 'profile-' + d.uid && validProfile(d.data))
+          || (d.kind == 'post' && id.matches('^[a-f0-9-]{36}$') && exists(profile(d.uid)) && validPost(d.data)));
+    }
+    function editorialUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return reviewer()
+        && after.diff(before).affectedKeys().hasOnly(['status','feedback','version','updated'])
+        && after.version == before.version + 1 && after.updated == request.time && short(after.feedback,800)
+        && ((before.status == 'pending' && after.status in ['changes','declined','publishing'])
+          || (before.status == 'publishing' && after.status == 'approved'));
+    }
+    match /deskCheck/owner {
+      allow get: if reviewer();
+    }
+    match /deskProfiles/{uid} {
+      allow get: if reviewer() || author(uid);
+      allow create, update: if reviewer()
+        && request.resource.data.keys().hasOnly(['handle','sha','data'])
+        && request.resource.data.handle.matches('^[a-z0-9-]{1,39}$')
+        && request.resource.data.sha.matches('^[a-f0-9]{40}$')
+        && validProfile(request.resource.data.data)
+        && (!exists(profile(uid)) || request.resource.data.handle == resource.data.handle);
+    }
+    match /deskSubmissions/{id} {
+      allow read: if (reviewer() && resource.data.status in ['pending','publishing'])
+        || author(resource.data.uid);
+      allow create: if submittedByAuthor(id, request.resource.data) && request.resource.data.version == 1;
+      allow update: if editorialUpdate() || (submittedByAuthor(id, request.resource.data)
+        && resource.data.uid == request.resource.data.uid && resource.data.kind == request.resource.data.kind
+        && request.resource.data.version == resource.data.version + 1
+        && (resource.data.status in ['draft','changes']
+          || (resource.data.kind == 'profile' && resource.data.status in ['approved','declined'])));
+    }
+  }
+}

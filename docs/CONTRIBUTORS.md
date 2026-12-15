@@ -1,8 +1,41 @@
-# GitHub contributor desk
+# Contributor desk
 
-Visit [Write with us](https://ilyasferozi.me/contribute/) over HTTPS. The desk uses the GitHub API, GitHub Issues and GitHub Pages. No additional server or DNS configuration is needed. Each approved writer has a homepage at `/authors/<github-username>/`.
+Use [Write with us](https://ilyasferozi.me/contribute/) over HTTPS. The owner approves profiles before writers can submit articles and reviews every article before it goes live on GitHub Pages. Each published profile has a homepage at `/authors/<handle>/`. Both sign-in methods use the same website and repository. They have separate accounts, drafts and inboxes.
 
-## Open the inbox once
+## Enable Google sign-in as the site owner
+
+Google sign-in is optional. The button appears after you connect a Firebase project. The free Spark plan has [usage limits](https://firebase.google.com/pricing). Keep GitHub Pages as your host. No DNS changes or Cloudflare account are needed.
+
+1. [Create an expiring fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) for `ilyasferozi121-svg`. Limit it to `Ilyasferozi.me` and grant **Contents → Read and write**. Sign in at [Set up Google sign-in](https://ilyasferozi.me/contribute/#google-setup). You can also sign in from the desk and select **Set up Google sign-in**. The GitHub review key is only for the separate GitHub inbox.
+2. In [Firebase Console](https://console.firebase.google.com/), create a **new, dedicated project**. Analytics is optional. Choose **Add app → Web** (the `</>` icon), give the app a nickname and register it. Leave Firebase Hosting unchecked.
+3. In **Build → Authentication → Sign-in method**, enable **Google**, select a support email and save. Under **Authentication → Settings → Authorized domains**, add `ilyasferozi.me` without `https://` or a path.
+4. In **Build → Firestore Database**, create the `(default)` database in **Standard edition**. Choose a location for your data and start in **production mode**.
+5. In **Project settings → General → Your apps**, select the web app, then **SDK setup and configuration → Config**. Paste the public `firebaseConfig` block into the setup page. Never share or paste a service account JSON file, private key, password or GitHub token into this field.
+6. Select **Check configuration** and then **Choose your reviewer Google account**. Use the account that will review all Google submissions. Confirm the email above the generated rules. If you chose the wrong account, reopen setup before publishing rules.
+7. Choose **Copy rules**. In this dedicated project's **Firestore Database → Rules**, replace the current rules with the generated text and select **Publish**. This replaces all database access rules, so use a project dedicated to the desk. The generated rules include your specific Firebase user ID. The repository template alone will not grant you access.
+8. Return to the desk and select **Verify rules and enable Google sign-in**. Allow a minute for the rules to take effect if you see a permission error. The desk checks reviewer access and a forbidden read before saving the four public web app settings and a hash of the reviewer ID to `_data/contributor_firebase.json`. When GitHub Pages finishes deploying, reload the desk.
+
+### Write with Google
+
+Select **Continue with Google** and choose a verified account. Fill out your public profile. Select **Save draft** to resume on another device or **Submit for review** to send the current version to the editor. Use **Refresh** to check for feedback. After your profile is approved, choose **New article**. Separate paragraphs with blank lines and start a separate paragraph with `## ` for a heading. Authors using Google never need a GitHub account, repository or access token.
+
+### Review Google submissions
+
+Sign in with the reviewer Google account. You can request changes or decline with feedback. To publish, enter your GitHub owner token in **Owner GitHub token** and select **Connect publishing**. Review the selected version and choose **Approve and publish**. Sign out when done.
+
+A publication in progress locks that version. If the connection breaks, refresh, reconnect the token and choose **Retry publication**. The desk reuses the same file and checks the existing content. If an existing profile has been edited directly on GitHub, resolve the discrepancy with its approved Firestore record before retrying. Check the GitHub Pages workflow to confirm deployment.
+
+### Data and access
+
+- Firebase Authentication handles Google identity. Firestore stores drafts, submissions, feedback and approved profiles. The desk rules restrict private drafts to their authors and allow only the configured reviewer to make decisions. Firebase project administrators can access stored data through the console. Limit project administrator access and monitor your Firebase quotas.
+- Google account email addresses and Firebase user IDs stay out of published files. Approved profile fields, article content and Git history are public. Choose your profile details accordingly. The desk generates a stable handle from the initial name and a short hash. Changing your name keeps the original URL.
+- Keep a copy of the deployed rules. To disable Google access, deny all Firestore reads and writes in the dedicated project, disable Google in Authentication and remove `_data/contributor_firebase.json` from the site. This preserves existing publications and stored drafts. Re-enable with the same project to retain accounts and draft ownership.
+
+## Use GitHub sign-in
+
+The GitHub option uses the GitHub API and GitHub Issues. Once Google is enabled, choose **Use your existing GitHub desk** to access it.
+
+### Open the GitHub inbox once
 
 1. As `ilyasferozi121-svg`, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with an expiration. Select only `Ilyasferozi.me`. Give **Contents** and **Issues** read and write access. Keep repository Issues enabled.
 2. Sign in at **Blogs → Write with us**. Select **Create and download review key**. Keep the private JSON file in secure storage with a backup. Anyone who has it can decrypt submissions, including past submissions. Never share it or commit it to GitHub.
@@ -11,7 +44,7 @@ Visit [Write with us](https://ilyasferozi.me/contribute/) over HTTPS. The desk u
 
 Losing the private key makes past submissions unreadable. If this happens, remove the public key file from the repository, set up a new pair and ask contributors to submit fresh copies. Retain the previous private key if it is still available. Rotating a GitHub token does not change the owner's review key.
 
-## Apply and submit
+### Apply and submit with GitHub
 
 1. Create an expiring fine-grained GitHub token for your own account with public read access. Do not request write access to the site. Sign in to the contributor desk and fill out your profile. Include only information you agree to publish, including your GitHub identity and avatar.
 2. Choose **Save draft**. Encrypted drafts and the information needed to read feedback stay in this browser on this device. Only the same valid token can reopen them. Before replacing the token, clearing site data or changing devices, use **Download readable copy** and protect that unencrypted copy. The desk does not upload an author's saved drafts.
@@ -19,7 +52,7 @@ Losing the private key makes past submissions unreadable. If this happens, remov
 4. Return to the desk and select **Refresh** to see the status or read encrypted feedback. For requested changes, revise the draft and create a new issue using the new encrypted text.
 5. After profile approval, select **New article**. Use blank lines for paragraphs and start a separate paragraph with `## ` for a heading. Other text is escaped and published literally. Large submissions must fit GitHub’s issue size limit after encryption.
 
-## Review and publish
+### Review and publish GitHub submissions
 
 The owner can request changes, decline a submission or choose **Approve and publish**. The desk verifies the issue creator and unchanged issue body before accepting a decision, and requires an approved profile for articles. Only grant repository write access to people authorized to publish directly. GitHub enforces those repository permissions.
 
@@ -27,16 +60,20 @@ Profiles are stored in `_authors/<login>.html`. The numeric GitHub account ID pr
 
 Feedback is sent as an encrypted issue comment, then the issue is closed. If the commit succeeds but the comment or closure fails, check the repository and resolve the issue before retrying. The desk checks the latest 1,000 relevant issues and the first 100 comments per submission. GitHub Pages rebuilds after a commit. Check the Pages workflow for the deployment result.
 
-## Privacy and tests
+### GitHub privacy
 
 Tokens go directly to `api.github.com` and are held only in memory. Sign out after use. A token-derived key encrypts local drafts using AES-GCM. Each submission uses a new AES-GCM key wrapped with the owner's RSA-OAEP public key. Authenticated data binds the submission to its GitHub account ID and random reference. Only the public part of the owner's key is sent to GitHub. Use a trusted device and keep sensitive personal information out of the writing.
 
-Run these commands at the repository root with Node.js 24, Ruby and the locked gems.
+## Tests
+
+Run these commands at the repository root with Node.js 24.12 or newer, Ruby and the locked gems.
 
 ```sh
 node --test scripts/check-contributors.mjs
 node scripts/check-authoring.cjs
+npm ci --prefix scripts/firebase
+npm test --prefix scripts/firebase
 JEKYLL_ENV=production bundle exec jekyll build
 ```
 
-The contributor tests use the browser modules with simulated GitHub responses. Keep GitHub writes mocked during tests.
+The tests use simulated GitHub responses. The Google suite uses the Firebase SDK with simulated identities and a local Hidane Firestore emulator. It checks access rules, revision handling and recovery from interrupted publication without writing to live accounts. After deployment, use separate reviewer and author Google accounts to check the real sign-in popup and permissions.

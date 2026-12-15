@@ -10,26 +10,47 @@ noindex: true
 ---
 <section class="wrap page-content desk">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/blogs/' | relative_url }}">Blogs</a> / Contributor desk</nav>
+  {% assign google = site.data.contributor_firebase %}
+  {% if google %}<script type="application/json" id="desk-firebase-config">{{ google | jsonify | replace: '<', '\u003c' }}</script>{% endif %}
   <div id="entry" class="desk-entry">
     <div>
       <div class="eyebrow">Contributor desk</div>
       <h1>Write with us.</h1>
       <p class="page-lead">Share your perspective on international relations, diplomacy, and the environment.</p>
       <ol class="desk-steps">
-        <li><strong>Introduce yourself.</strong> Prepare your profile and submit it for approval through GitHub.</li>
-        <li><strong>Write your essay.</strong> Once approved, save encrypted drafts in this browser and send your work for review.</li>
+        <li><strong>Introduce yourself.</strong> Prepare your profile and submit it for approval.</li>
+        <li><strong>Write your essay.</strong> Once approved, save drafts{% unless google %} in this browser{% endunless %} and send your work for review.</li>
         <li><strong>Follow the decision.</strong> Check back for feedback. Only approved pieces appear on your author page.</li>
       </ol>
     </div>
-    <form class="desk-panel" id="desk-login" method="post">
+    <div class="desk-panel" id="desk-signin">
+      {% if google %}
+      <h2>Sign in to write</h2>
+      <p>Use Google to submit your profile and save private drafts across devices. You won’t need a GitHub account.</p>
+      <button class="btn secondary desk-google" type="button" disabled id="desk-google">Continue with Google</button>
+      <p class="desk-note">Google submissions go directly to the editor through Firebase. Your email address stays off your public profile.</p>
+      <details><summary>Use your existing GitHub desk</summary>
+      {% else %}
       <h2>Sign in with GitHub</h2>
+      {% endif %}
+      <form id="desk-login" method="post">
       <p>Use your own fine-grained personal access token. Authors only need public read access.</p>
       <label>Personal access token<input type="password" id="desk-token" required disabled autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="key-privacy"></label>
       <p id="key-privacy" class="desk-note">Your token stays in this tab and goes directly to GitHub. You’ll need the same token and browser to reopen saved drafts. Sign out when finished.</p>
       <div class="actions"><button class="btn" disabled>Sign in</button><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token</a></div>
-      <details><summary>Site owner review</summary><p>Sign in with the repository owner’s account. Approving a profile or article commits it to the site. Use a token limited to this repository with Contents and Issues read and write access. Keep your separate review key file private.</p></details>
+      </form>
+      {% if google %}</details>{% endif %}
+      <details id="google-setup">
+        <summary>Site owner review</summary>
+        {% if google %}
+        <p>Use your reviewer Google account for Google submissions. To publish, connect an owner GitHub token with Contents read and write access for this repository.</p>
+        {% else %}
+        <p>To <a href="#google-setup">set up Google sign-in</a>, sign in above with your owner GitHub token. Give it Contents read and write access for Ilyasferozi.me. The setup guide will help you create a Firebase project and choose your reviewer account.</p>
+        {% endif %}
+        <p>For the separate GitHub inbox, also allow Issues read and write access and keep your private review key safe.</p>
+      </details>
       <noscript>JavaScript is required for the contributor desk.</noscript>
-    </form>
+    </div>
   </div>
   <div id="desk-session" hidden>
     <div class="desk-toolbar">

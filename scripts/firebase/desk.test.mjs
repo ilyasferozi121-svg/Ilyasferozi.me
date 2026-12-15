@@ -1,0 +1,150 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { mkdtemp, readFile, writeFile, unlink, rmdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { initializeApp, deleteApp } from 'firebase/app';
+import * as store from 'firebase/firestore/lite';
+import { GoogleDesk, publicConfig, rulesForOwner, verifyRules } from '../../assets/js/contributor-firebase.js';
+import { digest, decode } from '../../assets/js/contributor-data.js';
+
+const owner = 'editor-user';
+const config = { reviewerHash: await digest('reviewer/' + owner) };
+const profile = { name: 'Sara Khan', headline: 'Writer', bio: 'Coastal governance' };
+const post = { title: 'A changing coast', summary: 'Fieldwork', body: 'Notes.\n\n## Results\n\n{{ site.title }} <b>text</b>' };
+const denied = err => err.code === 'permission-denied';
+store.setLogLevel('silent');
+
+async function emulator(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'firebase-contributors-'));
+  const path = join(directory, 'firestore.rules');
+  const template = await readFile('../../assets/contributor-firestore.rules', 'utf8');
+  await writeFile(path, rulesForOwner(template, owner));
+  const listener = createServer().listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+  const { port } = listener.address();
+  listener.close();
+  await once(listener, 'close');
+  const child = spawn(process.execPath, ['node_modules/hidane/bin/hidane.js', '--host', '127.0.0.1', '--port', String(port),
+    '--project_id', 'demo-ilyas', '--rules', path]);
+  const apps = [];
+  t.after(async () => {
+    await Promise.all(apps.map(app => deleteApp(app)));
+    if (child.exitCode === null) child.kill();
+    await unlink(path);
+    await rmdir(directory);
+  });
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Firestore startup timed out')), 10000);
+    child.on('exit', code => { clearTimeout(timeout); reject(new Error('Emulator stopped: ' + code)); });
+    function ready(data) {
+      if (String(data).includes('running')) { clearTimeout(timeout); resolve(); }
+    }
+    child.stdout.on('data', ready);
+    child.stderr.on('data', ready);
+  });
+
+  return async (uid, provider = 'google.com') => {
+    const app = initializeApp({ projectId: 'demo-ilyas', apiKey: 'test' }, uid);
+    apps.push(app);
+    const db = store.getFirestore(app);
+    store.connectFirestoreEmulator(db, '127.0.0.1', port, {
+      mockUserToken: { sub: uid, email_verified: true, firebase: { sign_in_provider: provider } }
+    });
+    const desk = new GoogleDesk({ store, db, signIn: async () => ({ uid }), close: async () => {} }, config);
+    await desk.signIn();
+    return desk;
+  };
+}
+
+test('setup limits web configuration and rejects open rules', async () => {
+  const web = { projectId: 'demo-ilyas', apiKey: 'A'.repeat(39), authDomain: 'demo-ilyas.firebaseapp.com', appId: '1:123:web:abcd' };
+  assert.deepEqual(publicConfig(JSON.stringify({ ...web, extra: 'unused' })), web);
+  assert.throws(() => publicConfig(JSON.stringify({ ...web, private_key: 'forbidden' })));
+  assert.throws(() => publicConfig(JSON.stringify({ ...web, authDomain: 'example.org' })));
+  assert.throws(() => rulesForOwner("'REVIEWER_UID'", "bad'uid"));
+  await assert.rejects(verifyRules({ store: { doc() {}, async getDoc() {} } }), /public access/);
+});
+
+test('Firestore isolates drafts, freezes submissions and restricts editorial permissions', async t => {
+  const connect = await emulator(t);
+  const author = await connect('author-one');
+  const other = await connect('author-two');
+  const editor = await connect(owner);
+  const wrongProvider = await connect('no-google', 'password');
+  const draft = await author.prepare({kind:'profile'}, profile, false);
+  const ref = client => store.doc(client.db, 'deskSubmissions', draft.id);
+  assert.equal((await author.items()).length, 1);
+  assert.deepEqual(await editor.items(), []);
+  assert.deepEqual(await other.items(), []);
+  await assert.rejects(store.getDoc(ref(other)), denied);
+  await assert.rejects(store.getDoc(ref(editor)), denied);
+  await assert.rejects(wrongProvider.prepare({kind:'profile'}, profile, true), denied);
+  await assert.rejects(store.setDoc(store.doc(author.db, 'deskProfiles', author.user.id),
+    {handle:'test', sha:'a'.repeat(40),data:draft.data}), denied);
+  const change = { updated: store.serverTimestamp(), version: 2 };
+  await assert.rejects(store.updateDoc(ref(other), change), denied);
+  await assert.rejects(store.updateDoc(ref(author), { ...change, status: 'approved' }), denied);
+  await assert.rejects(store.setDoc(store.doc(author.db,'deskSubmissions',crypto.randomUUID()),
+    {uid:author.user.id,kind:'post',data:{...post,topics:''},status:'pending',feedback:'',updated:store.serverTimestamp(),version:1}), denied);
+  await author.prepare(draft, profile, true);
+  const item = (await editor.items())[0];
+  await assert.rejects(author.prepare(item, profile, true), denied);
+  await assert.rejects(other.review(item,'approved',''), /owner/);
+  await assert.rejects(store.updateDoc(ref(author), { ...change, status:'publishing',version:3 }), denied);
+  await editor.review(item, 'changes', 'More detail');
+  const revision = (await author.items())[0];
+  assert.equal(revision.feedback, 'More detail');
+  await author.prepare(revision, { ...profile, location: 'Karachi' }, true);
+  await assert.rejects(editor.review(item,'declined','Old version'), /changed/);
+  await editor.review((await editor.items())[0], 'declined', 'Reviewed');
+  assert.equal((await author.items())[0].status, 'declined');
+});
+
+test('owner confirms GitHub publication before profile access, then publishes an article', async t => {
+  const connect = await emulator(t);
+  const author = await connect('private-author-uid');
+  const editor = await connect(owner);
+  const files = new Map();
+  let interrupted = true;
+  const savedFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (!String(url).startsWith('https://api.github.com/')) return savedFetch(url,opts);
+    const path = new URL(url).pathname;
+    const githubOwner = {id:231227306, login:'ilyasferozi121-svg', type:'User'};
+    if (path === '/user') return Response.json(githubOwner);
+    if (!path.includes('contents/')) return Response.json({ owner: githubOwner, permissions: {admin:true} });
+    const name = path.split('/contents/')[1];
+    if (opts.method === 'GET') return Response.json(files.get(name) || {}, {status: files.has(name) ? 200 : 404});
+    const data = JSON.parse(opts.body);
+    assert.equal(data.sha, files.get(name)?.sha);
+    assert.doesNotMatch(decode(data.content), /private-author-uid/);
+    const content = { content:data.content, path:name, sha:'a'.repeat(40) };
+    files.set(name,content);
+    if (interrupted) { interrupted = false; throw new Error('response interrupted'); }
+    return Response.json({content,commit:{sha:'b'.repeat(40)}});
+  });
+  await author.prepare({kind:'profile'},profile,true);
+  const first = (await editor.items())[0];
+  await assert.rejects(editor.review(first,'approved',''), /token/);
+  await editor.publisher('mock');
+  await assert.rejects(editor.review(first,'approved',''), /interrupted/);
+  assert.equal(await author.profile(),null);
+  const locked = (await editor.items())[0];
+  assert.equal(locked.status,'publishing');
+  await editor.review(locked,'approved','');
+  const published = await author.profile();
+  assert.match(published.handle,/^sara-khan-/);
+  await author.prepare({kind:'post'},post,true);
+  const article = (await editor.items())[0];
+  assert.equal(article.author,profile.name);
+  await editor.review(article,'approved','');
+  assert.equal(files.size,2);
+  const result = decode([...files.values()][1].content);
+  assert.ok(result.includes('author_handle: "' + published.handle + '"'));
+  assert.doesNotMatch(result, /\{\{|<b>/);
+  assert.equal((await editor.items()).length,0);
+});

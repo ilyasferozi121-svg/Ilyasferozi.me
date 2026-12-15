@@ -184,3 +184,31 @@ export async function readDecision(item, body) {
   if (!body.startsWith(prefix)) return null;
   return decrypt(await rawKey(bytes(item.reply)), item.ref, body.slice(prefix.length));
 }
+
+// Only the public pen name, approved profile fields and byline go into GitHub.
+// Firebase account identifiers and email addresses stay out of the site.
+export async function digest(text) {
+  const hash = await crypto.subtle.digest('SHA-256', utf8.encode(text));
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function googlePublication(item, profile) {
+  const data = validate(item.kind, item.data, true);
+  let handle = profile?.handle;
+  if (!profile && item.kind === 'profile') {
+    const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 25).replace(/^-|-$/g, '') || 'writer';
+    handle = slug + '-' + (await digest('author/' + item.uid)).slice(0, 12);
+  }
+  if (!validHandle(handle)) throw new Problem(403, 'An approved profile is required.');
+  if (item.kind === 'profile') {
+    return { handle, path: '_authors/' + handle + '.html', sha: profile?.sha,
+      text: frontMatter({ layout: 'author', page_id: 'blogs', title: data.name,
+        description: data.headline, handle, ...data }) };
+  }
+  if (!/^[a-f0-9-]{36}$/.test(item.id)) throw new Problem(400, 'Invalid article reference.');
+  const date = item.updated.toDate().toISOString().slice(0, 10);
+  return { handle, path: '_posts/' + date + '-essay-' + item.id + '.html',
+    text: frontMatter({ layout: 'post', title: data.title, description: data.summary,
+      author_handle: handle, tags: data.topics.split(',').map(t => t.trim()).filter(Boolean) })
+      + articleBody(data.body) };
+}

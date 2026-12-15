@@ -4,7 +4,7 @@ layout: default
 <div class="wrap page-content author-home">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/authors/' | relative_url }}">Authors</a> / {{ page.title | escape }}</nav>
   <header class="author-intro">
-    <img src="https://avatars.githubusercontent.com/u/{{ page.github_id }}?s=400" width="188" height="188" alt="" referrerpolicy="no-referrer">
+    {% if page.github_id %}<img src="https://avatars.githubusercontent.com/u/{{ page.github_id }}?s=400" width="188" height="188" alt="" referrerpolicy="no-referrer">{% else %}<span class="author-initial" aria-hidden="true">{{ page.title | slice: 0 | upcase | escape }}</span>{% endif %}
     <div><p class="eyebrow">Contributing author</p>
       <h1>{{ page.title | escape }}</h1>
       <p class="page-lead">{{ page.headline | escape }}</p>

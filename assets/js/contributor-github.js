@@ -1,7 +1,7 @@
 import {
   Problem, validHandle, publication, parseProfile, encode, decode, localKey, encrypt,
   decrypt, seal, openTicket, ticketPattern, unlock, sealDecision, readDecision
-} from './contributor-data.js';
+} from './contributor-data.js?v=2';
 
 const owner = 'ilyasferozi121-svg';
 const ownerId = 231227306;
@@ -87,7 +87,7 @@ export class Desk {
     if (!this.user.admin) throw new Problem(403, 'Only the owner can publish.');
     const content = encode(file.text);
     const current = await this.contents(file.path);
-    if (current && current.content?.replace(/\s/g, '') === content) return;
+    if (current && current.content?.replace(/\s/g, '') === content && sha(current.sha)) return current.sha;
     if ((current && (!file.sha || current.sha !== file.sha)) || (!current && file.sha)) {
       throw new Problem(409, 'The file has changed. Refresh and review it again.');
     }
@@ -98,6 +98,7 @@ export class Desk {
     if (!sha(result.commit?.sha) || result.content?.path !== file.path || !sha(result.content?.sha)) {
       throw new Problem(502, 'No commit confirmation. Check GitHub before retrying.');
     }
+    return result.content.sha;
   }
 
   async profile(handle, id) {

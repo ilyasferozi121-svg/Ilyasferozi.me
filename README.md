@@ -24,9 +24,9 @@ The transparent portrait favicon is available at `/favicon.ico` and `/favicon.pn
 
 ## Guest authors and editorial review
 
-The contributor desk runs on GitHub Pages. Authors sign in with their own read-only GitHub tokens, save encrypted drafts in their browser and submit encrypted messages through GitHub Issues. The site owner approves profiles before authors can submit essays, then reviews each article. Profiles at `/authors/<username>/` link to their approved articles.
+The [contributor desk](https://ilyasferozi.me/contribute/) runs on GitHub Pages. The owner can [enable Google sign-in](https://ilyasferozi.me/contribute/#google-setup) with Firebase Authentication and Firestore so writers can save drafts across devices and submit work without GitHub accounts. The existing GitHub option supports encrypted local drafts and encrypted submissions through GitHub Issues. The owner approves profiles and articles separately. Each author has a homepage at `/authors/<handle>/`.
 
-Follow the [GitHub contributor guide](docs/CONTRIBUTORS.md) to create the owner's review key, send a submission, review feedback and run tests.
+The [contributor guide](docs/CONTRIBUTORS.md) explains Firebase setup, the separate GitHub inbox, editorial review, privacy and tests.
 
 ## Administrator writing desk
 

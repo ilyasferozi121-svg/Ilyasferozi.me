@@ -1,14 +1,22 @@
-import { Desk, issueForm, issueLink } from './contributor-github.js';
-import { makeReviewKey, Problem, validate } from './contributor-data.js';
+import { Desk, issueForm, issueLink } from './contributor-github.js?v=2';
+import { makeReviewKey, Problem, validate } from './contributor-data.js?v=2';
+import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js';
+import { setupPanel } from './contributor-setup.js';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
 const session = byId('desk-session');
 const login = byId('desk-login');
+const signInPanel = byId('desk-signin');
+const googleButton = byId('desk-google');
+const googleConfig = googleButton && JSON.parse(byId('desk-firebase-config').textContent);
+let closeSetup;
+const setupRequested = () => !googleConfig && location.hash === '#google-setup';
+if (setupRequested()) byId('google-setup').open = true;
 const key = byId('desk-token');
 const work = byId('desk-work');
 const status = byId('desk-status');
-const labels = { draft: 'Private draft', changes: 'Changes requested', pending: 'In review', approved: 'Approved', declined: 'Declined', prepared: 'Ready to send', closed: 'Closed on GitHub' };
+const labels = { draft: 'Private draft', changes: 'Changes requested', pending: 'In review', approved: 'Approved', declined: 'Declined', prepared: 'Ready to send', closed: 'Closed on GitHub', publishing: 'Publication in progress' };
 const profileFields = [
   ['name', 'Full name', 90], ['headline', 'Headline', 140], ['bio', 'About you', 3000, 5],
   ['location', 'City or region', 90], ['institution', 'Affiliation', 150],
@@ -47,7 +55,7 @@ function button(label, onClick, style = 'btn secondary') {
 function notify(text, error = false) {
   status.textContent = text;
   status.classList.toggle('desk-error', error);
-  (state ? session : login).prepend(status);
+  (state ? session : signInPanel).prepend(status);
   if (error) status.scrollIntoView({ block: 'nearest' });
 }
 
@@ -56,6 +64,8 @@ function discard() {
 }
 
 function logout() {
+  closeSetup?.();
+  closeSetup = null;
   desk?.close();
   desk = state = generatedKey = setupName = null;
   key.value = '';
@@ -73,7 +83,7 @@ async function run(fn) {
   if (busy) return;
   busy = true;
   const current = desk;
-  login.inert = true;
+  signInPanel.inert = true;
   session.querySelector('.desk-columns').inert = true;
   notify('Working…');
   try {
@@ -82,10 +92,12 @@ async function run(fn) {
   } catch (error) {
     if (current !== desk) return;
     if (!state) logout();
-    notify(error instanceof Problem ? error.message : 'Unable to complete this action. Check your key and connection before retrying.', true);
+    const message = current?.google || closeSetup ? friendlyGoogleError(error)
+      : error instanceof Problem ? error.message : 'Unable to complete this action. Check your key and connection before retrying.';
+    notify(message, true);
   } finally {
     busy = false;
-    login.inert = false;
+    signInPanel.inert = false;
     session.querySelector('.desk-columns').inert = false;
   }
 }
@@ -172,11 +184,13 @@ function show(item) {
   const editable = !admin && (!item.id || ['draft', 'changes'].includes(item.status));
   work.replaceChildren(node('h2', heading));
   if (item.number) work.append(link('GitHub issue #' + item.number, issueLink(item.number)));
-  if (admin) work.append(node('p', 'Submitted by @' + item.handle + ' · GitHub ID ' + item.userId, 'desk-note'));
+  if (admin && !desk.google) work.append(node('p', 'Submitted by @' + item.handle + ' · GitHub ID ' + item.userId, 'desk-note'));
   else if (item.id) work.append(node('p', labels[item.status], 'desk-note'));
+  if (item.author) work.append(node('p', 'By ' + item.author, 'desk-note'));
   if (item.feedback) work.append(node('p', 'Editor feedback — ' + item.feedback, 'desk-feedback'));
   if (!admin && item.status === 'prepared') ticketPanel(item);
-  if (profile) work.append(node('p', 'Approved details and the GitHub avatar will be public at /authors/' + (item.handle || state.user.login) + '/.', 'desk-note'));
+  if (profile && desk.google) work.append(node('p', 'Only approved profile details are published. Leave out private information.', 'desk-note'));
+  if (profile && !desk.google) work.append(node('p', 'Approved details and the GitHub avatar will be public at /authors/' + (item.handle || state.user.login) + '/.', 'desk-note'));
   const form = node('form', '', 'desk-form');
   form.method = 'post';
   form.addEventListener('submit', e => e.preventDefault());
@@ -213,11 +227,13 @@ function show(item) {
         state.items = [saved, ...state.items.filter(row => row.id !== saved.id)];
         render();
         work.scrollIntoView({ block: 'start' });
+        if (desk.google) return submit ? 'Sent to the editor. Refresh the desk to see feedback.' : 'Private draft saved to your account.';
         return submit ? 'Your encrypted submission is ready. Complete the GitHub step below.' : 'Draft saved in this browser.';
       });
     };
     actions.append(button('Save draft', () => send(false)));
-    if (desk.publicKey) actions.append(button('Prepare submission', () => send(true), 'btn'));
+    if (desk.google) actions.append(button('Submit for review', () => send(true), 'btn'));
+    else if (desk.publicKey) actions.append(button('Prepare submission', () => send(true), 'btn'));
     else work.append(node('p', 'The editor has not opened the review inbox yet. You can save your draft and check back later.', 'desk-feedback'));
     work.append(node('p', 'Fields marked * are required for review.', 'desk-note'), form);
   } else if (admin) {
@@ -226,20 +242,29 @@ function show(item) {
     feedback.maxLength = 800;
     feedback.rows = 3;
     note.append(feedback);
-    work.append(note);
+    if (item.status === 'publishing') {
+      work.append(node('p', 'This version is locked. If GitHub did not confirm publication, reconnect your publishing token and retry.'));
+    } else work.append(note);
     const decide = action => {
       if (action !== 'approved' && !feedback.value.trim()) return notify('Add feedback first.', true);
-      if (action === 'approved' && !confirm('Approve and publish this ' + heading.toLowerCase() + ' for @' + item.handle + '?')) return;
+      if (action === 'approved' && !confirm('Approve and publish this ' + heading.toLowerCase() + (desk.google ? '' : ' for @' + item.handle) + '?')) return;
       if (action === 'declined' && !confirm('Decline this submission?')) return;
       run(async () => {
-        await desk.review(item, action, feedback.value);
+        const current = desk;
+        await current.review(item, action, feedback.value);
+        if (current !== desk) return '';
         state.items = state.items.filter(row => row !== item);
         render();
-        return action === 'approved' ? 'GitHub confirmed publication. Pages is rebuilding.' : 'Encrypted feedback sent. Issue closed.';
+        return action === 'approved' ? 'GitHub confirmed publication. Pages is rebuilding.' : (desk.google ? 'Decision sent to the author.' : 'Encrypted feedback sent. Issue closed.');
       });
     };
-    actions.append(button('Request changes', () => decide('changes')), button('Decline', () => decide('declined')),
-      button('Approve and publish', () => decide('approved'), 'btn'));
+    if (item.status !== 'publishing') {
+      actions.append(button('Request changes', () => decide('changes')), button('Decline', () => decide('declined')));
+    }
+    const publish = button(item.status === 'publishing' ? 'Retry publication' : 'Approve and publish', () => decide('approved'), 'btn');
+    publish.dataset.publish = '';
+    publish.disabled = desk.google && !desk.canPublish;
+    actions.append(publish);
   } else if (item.status === 'prepared') {
     actions.append(button('Edit a copy', () => show({ kind: item.kind, data: item.data })));
   }
@@ -250,16 +275,50 @@ function show(item) {
   work.append(actions);
 }
 
+function publishingPanel() {
+  const password = node('input');
+  password.type = 'password';
+  password.autocomplete = 'off';
+  const label = node('label', 'Owner GitHub token');
+  label.append(password);
+  tools.append(label, node('p', 'Required to publish. Use Contents read and write access for this repository. Sent only to GitHub.', 'desk-note'),
+    button('Connect publishing', () => run(async () => {
+      const credential = password.value.trim();
+      password.value = '';
+      if (!credential) throw new Problem(400, 'Enter your GitHub publishing token.');
+      const current = desk;
+      await current.publisher(credential);
+      if (current !== desk) return '';
+      // Keep the selected submission and any feedback the reviewer typed.
+      tools.replaceChildren();
+      const publish = work.querySelector('[data-publish]');
+      if (publish) publish.disabled = false;
+      return 'GitHub publishing connected for this session.';
+    })));
+}
+
+function openSetup() {
+  closeSetup?.();
+  closeSetup = setupPanel(desk, work, { node, button, link, run });
+  work.scrollIntoView({ block: 'start' });
+}
+
 function render() {
+  closeSetup?.();
+  closeSetup = null;
   const { user, profile, items } = state;
   entry.hidden = true;
   session.hidden = false;
-  byId('desk-identity').textContent = '@' + user.login;
+  byId('desk-identity').textContent = (desk.google ? 'Google · ' : '@') + user.login;
   byId('desk-title').textContent = user.admin ? 'Review submissions' : 'Your writing desk';
   tools.replaceChildren();
   list.replaceChildren();
   const editProfile = () => show({ kind: 'profile', data: profile?.data || {} });
-  if (user.admin && !desk.unlocked) {
+  if (user.admin && desk.google && !desk.canPublish) publishingPanel();
+  if (user.admin && !desk.google && !googleConfig) {
+    tools.append(button('Set up Google sign-in', openSetup, 'btn'));
+  }
+  if (user.admin && !desk.google && !desk.unlocked) {
     tools.append(node('p', 'Only the site owner can review submissions and publish to GitHub Pages.', 'desk-note'));
     keyPanel();
     return;
@@ -267,27 +326,35 @@ function render() {
   if (!user.admin) {
     if (profile) tools.append(button('New article', () => show({ kind: 'post', data: {} }), 'btn'),
       link('View your profile', '/authors/' + profile.handle + '/'));
-    tools.append(button(profile ? 'Update profile' : 'Create profile', editProfile));
-    tools.append(node('p', 'Drafts and feedback need this browser and the same token. Download a copy before clearing site data or replacing your key.', 'desk-note'));
+    const application = desk.google && items.find(row => row.kind === 'profile');
+    if (application) {
+      const locked = ['pending', 'publishing'].includes(application.status);
+      tools.append(button(locked ? 'View profile request' : 'Edit profile', () => show(locked ? application :
+        { ...application, status: 'draft', data: application.data })));
+    } else tools.append(button(profile ? 'Update profile' : 'Create profile', editProfile));
+    if (desk.google) tools.append(node('p', 'Your saved drafts are private to your account. The editor can read submitted versions.', 'desk-note'));
+    else tools.append(node('p', 'Drafts and feedback need this browser and the same token. Download a copy before clearing site data or replacing your key.', 'desk-note'));
   }
   for (const item of items) {
     const title = item.data.title || item.data.name || 'Untitled ' + item.kind;
     const choice = button('', () => show(item), 'desk-item');
     choice.append(node('span', (labels[item.status] || 'In review') + ' · ' + item.kind), node('strong', title));
+    if (item.author) choice.append(node('span', item.author));
     if (item.handle) choice.append(node('span', '@' + item.handle));
     list.append(choice);
   }
   if (items.length) show(items[0]);
-  else if (user.admin) work.replaceChildren(node('h2', 'All caught up.'), node('p', 'New encrypted submissions will appear here for review.'));
+  else if (user.admin) work.replaceChildren(node('h2', 'All caught up.'), node('p', 'New submissions will appear here for review.'));
   else editProfile();
 }
 
 async function refresh() {
   const current = desk;
   const { user } = current;
-  await current.loadPublicKey();
-  const profile = user.admin ? null : await current.profile(user.login, user.id);
-  const items = user.admin ? (current.unlocked ? await current.inbox() : []) : await current.drafts();
+  if (!current.google) await current.loadPublicKey();
+  const profile = user.admin ? null : current.google ? await current.profile() : await current.profile(user.login, user.id);
+  const items = current.google ? await current.items()
+    : user.admin ? (current.unlocked ? await current.inbox() : []) : await current.drafts();
   if (current !== desk) return;
   dirty = false;
   state = { user, profile, items };
@@ -302,6 +369,7 @@ login.addEventListener('submit', event => {
   run(async () => {
     await desk.signIn();
     await refresh();
+    if (state?.user.admin && setupRequested()) openSetup();
     return 'Signed in.';
   });
 });
@@ -316,4 +384,25 @@ if (!window.isSecureContext || !window.crypto?.subtle || !AbortSignal.any) {
 } else {
   key.disabled = login.querySelector('button').disabled = false;
   status.textContent = '';
+  if (googleButton) {
+    googleButton.disabled = false;
+    googleButton.onclick = async () => {
+      if (busy || desk) return;
+      signInPanel.inert = true;
+      notify('Opening Google sign-in…');
+      try {
+        const connection = await connectGoogle(googleConfig);
+        desk = new GoogleDesk(connection, googleConfig);
+        await run(async () => {
+          await desk.signIn();
+          await refresh();
+          return 'Signed in with Google.';
+        });
+      } catch (error) {
+        notify(friendlyGoogleError(error), true);
+      } finally {
+        signInPanel.inert = false;
+      }
+    };
+  }
 }
