@@ -230,6 +230,8 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
   await assert.rejects(chief.publisher('fixture-only'), /Use the publishing queue/);
   assert.equal(chief.user.admin, true);
   assert.equal(alice.user.admin, false);
+  assert.throws(() => chief.authorView(), /approved contributor/);
+  assert.throws(() => alice.authorView(), /approved contributor/);
   const getAccount = async id => ({ id, ...await read(chief, 'deskAccounts', id) });
   const account = await getAccount('alice');
   await assert.rejects(store.updateDoc(store.doc(alice.db,'deskAccounts','alice'), {role:'admin'}), denied);
@@ -249,6 +251,20 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
   await assert.rejects(bob.prepare(draft, profile, true), denied);
   await saveSettings(chief, true, true);
   const item = await bob.prepare(draft, profile, true);
+  const personal = admin.authorView();
+  assert.equal(personal.user.admin, false);
+  assert.equal(admin.user.admin, true);
+  const article = await personal.prepare({kind:'post'}, post, false);
+  assert.deepEqual((await personal.items()).map(row => row.id), [article.id]);
+  assert.deepEqual((await admin.items()).map(row => row.id), [item.id]);
+  const own = await personal.prepare(article, post, true);
+  await assert.rejects(admin.review(own, 'approved', ''), /Another administrator/);
+  await assert.rejects(admin.review(own, 'changes', 'Edit'), /Another administrator/);
+  const restored = new GoogleDesk(admin.connection, config);
+  await restored.signIn({interactive:false,readOnly:true});
+  assert.equal(restored.user.admin, true);
+  assert.equal(restored.approvedProfile.handle, 'alice');
+  assert.equal(restored.publisherStatus, undefined);
   admin.publisherStatus = { ready:true };
   const job = await stagePicture(admin, 'image.jpg', 'a'.repeat(400100));
   assert.equal((await read(admin, 'deskJobs', job, 'parts', '1')).content.length, 100);
@@ -261,6 +277,8 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
   await changeAccess(admin,await getAccount('bob'),{blocked:true});
   await assert.rejects(read(bob,'deskSubmissions',item.id), denied);
   await assert.rejects(connect('bob'),/cannot access/);
+  const header = new GoogleDesk(bob.connection,config);
+  await assert.rejects(header.signIn({interactive:false,readOnly:true}), /cannot access/);
   await changeAccess(chief,await getAccount('alice'),{role:'member'});
   await assert.rejects(enqueue(admin,'delete',{}),denied);
   await assert.rejects(saveSettings(admin,true,true),denied);

@@ -8,6 +8,7 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 - `/about/`, `/research/`, `/education/`, `/experience/`, `/training/`, `/skills/`
 - `/blogs/` — published articles
 - `/authors/` — author directory and individual public homepages
+- `/profile/` — shared Google sign-in and private tools for the current user
 - `/admin/` — Google editorial dashboard and [owner activation guide](docs/ADMIN.md)
 - `/contribute/` — Google contributor desk and submission review
 - `/recover/` — local export of earlier encrypted GitHub drafts
@@ -26,7 +27,9 @@ The transparent portrait favicon is available at `/favicon.ico` and `/favicon.pn
 
 ## Guest authors and editorial review
 
-Use the [contributor desk](https://ilyasferozi.me/contribute/) to sign in with Google, create a public profile, save private drafts and submit articles. Administrators review profiles and articles separately. Each approved author has a homepage at `/authors/<handle>/`.
+Choose **Sign in** in the header to open [My profile](https://ilyasferozi.me/profile/). The account menu uses the approved site picture, then the Google picture or initials. Google sign-in is limited to the current tab by default. **Remember me on this device** keeps the account signed in across browser sessions. Use it only on a personal device. Choose **Sign out** from the photo menu when finished.
+
+New users can apply to write. Approved contributors can edit their profile, save drafts, check feedback and submit articles. Administrators also get the editorial dashboard and publishing tools. Only the owner can appoint administrators. Administrators review profiles and articles separately. Each approved author has a homepage at `/authors/<handle>/`.
 
 Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. The [contributor guide](docs/CONTRIBUTORS.md) also covers the earlier review system.
 

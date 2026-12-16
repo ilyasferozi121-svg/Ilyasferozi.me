@@ -9,7 +9,6 @@ desk_script: administration.js
 noindex: true
 ---
 <section class="wrap editorial">
-  <script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
   <div id="article-index" hidden>
     {% for post in site.posts %}{% include post-author.html post=post %}
     <a data-path="{{ post.path | escape }}" data-credit="{{ author_name | escape }}" href="{{ post.url | relative_url | escape }}">{{ post.title | escape }}</a>
@@ -19,13 +18,13 @@ noindex: true
     <div class="eyebrow">Mohammad Ilyas · Administration</div>
     <h1>Editorial dashboard</h1>
     <p>Sign in with your Google account to review submissions, manage authors and publish articles.</p>
-    <button class="btn" id="google-login" disabled>Continue with Google <span aria-hidden="true">→</span></button>
+    {% include account-login.html id="google-login" %}
     <p><a href="/contribute/">Write as a contributor</a> · <a href="/write/">Open writing desk</a></p>
   </div>
   <div class="editorial-shell" id="dashboard" hidden>
     <div class="editorial-user">
       <strong id="identity"></strong>
-      <button id="sign-out" class="quiet">Sign out</button>
+      <button id="sign-out" data-sign-out class="quiet">Sign out</button>
     </div>
     <nav id="editorial-nav" aria-label="Editorial dashboard"></nav>
     <div class="editorial-main">

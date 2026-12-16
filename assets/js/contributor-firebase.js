@@ -1,4 +1,4 @@
-import { register, decide, configFromPage } from './desk-access.js';
+import { register, decide, configFromPage } from './desk-access.js?v=2';
 import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=6';
 
 export function publicConfig(input) {
@@ -26,14 +26,15 @@ export function rulesForOwner(template, uid) {
 }
 
 // Load the pinned browser SDK only for Google sign-in or owner setup.
-export async function connectGoogle(config, shared = false) {
+export async function connectGoogle(config, shared = false, remember = false) {
   const base = 'https://www.gstatic.com/firebasejs/13.5.1/';
   const [core, authSDK, store] = await Promise.all([
     import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore-lite.js')
   ]);
   const app = core.initializeApp(publicConfig(JSON.stringify(config)), shared ? 'editorial' : crypto.randomUUID());
+  const persistence = local => local ? authSDK.browserLocalPersistence : authSDK.browserSessionPersistence;
   const auth = authSDK.initializeAuth(app, {
-    persistence: shared ? authSDK.browserSessionPersistence : authSDK.inMemoryPersistence, popupRedirectResolver: authSDK.browserPopupRedirectResolver
+    persistence: shared ? persistence(remember) : authSDK.inMemoryPersistence, popupRedirectResolver: authSDK.browserPopupRedirectResolver
   });
   const provider = new authSDK.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -41,6 +42,9 @@ export async function connectGoogle(config, shared = false) {
   return {
     store, db: store.getFirestore(app), shared,
     hasSession: () => Boolean(auth.currentUser),
+    currentId: () => auth.currentUser?.uid,
+    observe: callback => authSDK.onAuthStateChanged(auth, user => callback(user?.uid)),
+    remember: enabled => authSDK.setPersistence(auth, persistence(enabled)),
     async recent() {
       const user = auth.currentUser;
       const { claims } = await user.getIdTokenResult();
@@ -49,7 +53,8 @@ export async function connectGoogle(config, shared = false) {
         await user.getIdToken(true);
       }
     },
-    async signIn() {
+    async signIn(interactive = true) {
+      if (!interactive && !auth.currentUser) return null;
       const user = auth.currentUser || (await authSDK.signInWithPopup(auth, provider)).user;
       if (!user.emailVerified) throw new Problem(403, 'A verified Google account is required.');
       return user;
@@ -102,9 +107,10 @@ export class GoogleDesk {
     this.config = config;
   }
 
-  async signIn() {
-    const identity = await this.connection.signIn();
+  async signIn({interactive = true, readOnly = false} = {}) {
+    const identity = await this.connection.signIn(interactive);
     if (!identity) throw new Problem(401, 'Sign in with Google.');
+    if (readOnly) return register(this, identity, true);
     const admin = await digest('reviewer/' + identity.uid) === this.config.reviewerHash;
     if (admin) await verifyRules(this.connection);
     this.user = { admin, owner: admin, id: identity.uid, login: identity.displayName || 'Google account' };
@@ -193,6 +199,17 @@ export class GoogleDesk {
   async profile(uid = this.user.id) {
     const snap = await this.store.getDoc(this.store.doc(this.db, profiles, uid));
     return snap.exists() ? snap.data() : null;
+  }
+
+  // Keep personal drafts separate from an administrator's review inbox.
+  authorView() {
+    if (!this.unified || !this.user.admin || this.user.owner || !this.approvedProfile?.handle)
+      throw new Problem(403, 'An approved contributor account is required.');
+    const author = new GoogleDesk(this.connection, this.config);
+    author.user = { ...this.user, admin:false, staff:true };
+    author.unified = true;
+    author.approvedProfile = this.approvedProfile;
+    return author;
   }
 
   async items() {
@@ -289,8 +306,8 @@ export class GoogleDesk {
 
 
 let sharedConnection;
-export async function sharedDesk() {
+export async function sharedDesk(remember = false) {
   const config = configFromPage();
-  sharedConnection ||= connectGoogle(config, true).catch(error => { sharedConnection = null; throw error; });
+  sharedConnection ||= connectGoogle(config, true, remember).catch(error => { sharedConnection = null; throw error; });
   return new GoogleDesk(await sharedConnection, config);
 }

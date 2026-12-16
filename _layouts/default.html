@@ -5,7 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   {% elsif page.editor %}
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/13.5.1/ https://apis.google.com; style-src 'self'; img-src 'self' data: blob:{% if page.page_id == 'admin' %} https:{% endif %}; connect-src 'self' https://api.github.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/13.5.1/ https://apis.google.com; style-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com{% if page.page_id == 'admin' %} https:{% endif %}; connect-src 'self' https://api.github.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   {% if site.data.contributor_firebase %}
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" crossorigin>
@@ -14,6 +14,8 @@
   {% endif %}
   {% endif %}
   {% unless page.editor %}
+  <!-- Private pages must never be included in page transition snapshots. -->
+  <style id="public-motion" media="(prefers-reduced-motion: no-preference)">@view-transition { navigation: auto; }</style>
   <!-- Google Analytics -->
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -24,6 +26,9 @@
   <!-- Microsoft Clarity -->
 <script type="text/javascript">
   (function(c,l,a,r,i,t,y){
+    try {
+      if (sessionStorage.getItem('ilyas.account.active') || localStorage.getItem('ilyas.account.active')) return;
+    } catch { return; }
     c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
     t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
     y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
@@ -71,6 +76,11 @@
   {% unless page.editor %}<script src="{{ '/assets/js/analytics.js' | relative_url }}?v={{ asset_version }}" data-measurement-id="G-Y63PLDENHK" defer></script>{% endunless %}
   <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/assets/css/interactions.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/assets/css/account.css' | relative_url }}?v={{ asset_version }}">
+  {% unless page.desk_script == 'recovery.js' %}
+    <script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
+    {% unless page.editor %}<script type="module" src="{{ '/assets/js/public-account.js' | relative_url }}?v={{ asset_version }}"></script>{% endunless %}
+  {% endunless %}
   <script src="{{ '/assets/js/navigation.js' | relative_url }}?v={{ asset_version }}" defer></script>
   <script src="{{ '/assets/js/interactions.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% if page.page_id == 'home' %}<link rel="stylesheet" href="{{ '/assets/css/home-sections.css' | relative_url }}?v={{ asset_version }}"><link rel="stylesheet" href="{{ '/assets/css/profile.css' | relative_url }}?v={{ asset_version }}">{% endif %}
@@ -95,8 +105,11 @@
   {% if page.contributor_desk or page.collection == 'authors' or page.page_id == 'blogs' %}
   <link rel="stylesheet" href="{{ '/assets/css/contributors.css' | relative_url }}?v={{ asset_version }}">
   {% endif %}
-  {% if page.editor %}<link rel="stylesheet" href="{{ '/assets/css/writing-room.css' | relative_url }}?v={{ asset_version }}">{% endif %}
-  {% if page.contributor_desk %}
+  {% if page.editor and page.desk_script == nil %}<link rel="stylesheet" href="{{ '/assets/css/writing-room.css' | relative_url }}?v={{ asset_version }}">{% endif %}
+  {% if page.page_id == 'account' %}
+  <link rel="stylesheet" href="{{ '/assets/css/account-profile.css' | relative_url }}?v={{ asset_version }}">
+  <script type="module" src="{{ '/assets/js/account-profile.js' | relative_url }}?v={{ asset_version }}"></script>
+  {% elsif page.contributor_desk %}
   <script type="module" src="{{ '/assets/js/contributors.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% elsif page.desk_script %}
   <link rel="stylesheet" href="{{ '/assets/css/administration.css' | relative_url }}?v={{ asset_version }}">
@@ -169,6 +182,7 @@
       <nav class="navlinks" id="main-navigation" aria-label="Main navigation">
         {% for item in site.data.navigation %}<a href="{{ item.url | relative_url }}"{% if item.id == current_page %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}
       </nav>
+      {% unless page.desk_script == 'recovery.js' %}{% include account-nav.html %}{% endunless %}
     </div>
   </header>
   <main id="main-content" tabindex="-1">{{ content }}</main>

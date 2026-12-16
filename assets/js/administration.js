@@ -1,10 +1,11 @@
-import { friendlyGoogleError, rulesForOwner, sharedDesk } from './contributor-firebase.js?v=8';
-import { changeAccess, enqueue, read, rows, saveSettings, watchAccess } from './desk-access.js';
+import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=9';
+import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=2';
+import { publisherState } from './account-model.js';
+import { mountAccount } from './account-session.js';
 import { digest, Problem, validate } from './contributor-data.js?v=6';
 
 const $ = id => document.getElementById(id);
 const view = $('workspace');
-const login = $('google-login');
 const repo = 'https://github.com/ilyasferozi121-svg/Ilyasferozi.me';
 const tabs = [
   ['overview','Overview','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
@@ -19,7 +20,7 @@ const tabs = [
   ['activity','Activity log','M3 12h4l3-8 4 16 3-8h4'],
   ['settings','Settings','M3 6h7m4 0h7M3 12h2m4 0h12M3 18h12m4 0h2M10 4h4v4h-4zM5 10h4v4H5zM15 16h4v4h-4z']
 ];
-let desk, section, generation = 0, stop;
+let desk, section, generation = 0;
 function el(tag,text='',cls='') {
   const node = document.createElement(tag);
   node.className = cls;
@@ -114,14 +115,15 @@ async function ownerRules() {
 
 function securitySettings() {
   const box = panel('Account security');
+  box.id = 'account-security';
   const google = link('Google 2-Step Verification','https://myaccount.google.com/signinoptions/two-step-verification');
-  box.append(row('Google account','Protect your sign-in and keep recovery codes offline.',google));
+  box.append(row('Google account','Review two-step verification and keep recovery codes offline.',google));
   if (!desk.user.owner) return box;
 
   const github = link('GitHub security','https://github.com/settings/security');
   const download = link('Download ruleset','/assets/protect-main.json');
   download.download = 'protect-main.json';
-  box.append(row('GitHub account','Enable two-factor authentication and retire unused personal tokens.',github),
+  box.append(row('GitHub account','Review two-factor authentication and retire unused personal tokens.',github),
     row('Protect main','Import this ruleset to block branch deletion and force pushes. The publisher can still update articles.',
       download,link('Open rulesets',repo+'/settings/rules')));
 
@@ -288,8 +290,7 @@ async function articles() {
 function queuePanel(jobs, compact = false) {
   const box = panel(compact?'Recent publications':'Publishing queue');
   const pulse = desk.publisherStatus;
-  const stale = !pulse?.checked || Date.now() - pulse.checked.toMillis() > 45*60000;
-  const state = !pulse?.ready ? 'Setup pending' : stale ? 'Publisher overdue' : pulse.failures ? 'Retry pending' : 'Publisher connected';
+  const state = 'Publisher · ' + publisherState(pulse);
   box.append(el('p',state+' · '+(date(pulse?.checked) || 'No check yet')+'. GitHub checks every 15 minutes. Runs can be delayed.'));
   if (!jobs.length) box.append(el('p','No publication requests yet.'));
   for (const job of jobs.slice(0,compact?5:50)) {
@@ -378,44 +379,34 @@ async function render() {
   try {
     if (desk.unified) desk.publisherStatus = await read(desk,'deskSystem','publisher');
     const nodes = await pageContent();
-    if (generation === current) view.replaceChildren(...nodes);
+    if (generation === current) {
+      view.replaceChildren(...nodes);
+      if (section === 'settings' && new URLSearchParams(location.search).has('security'))
+        $('account-security')?.scrollIntoView({block:'start'});
+    }
   } catch (error) {
     if (generation !== current) return;
     view.replaceChildren(again());
     fail(error);
   }
 }
-async function signOut() {
-  generation++;
-  stop?.();
-  $('dashboard').hidden = true;
-  view.replaceChildren();
-  await desk.connection.close();
-  location.replace('/admin/');
-}
-async function signIn(automatic) {
-  login.disabled = true;
-  try {
-    desk = await sharedDesk();
-    if (automatic && !desk.connection.hasSession()) return;
-    status('Checking your account…');
-    await desk.signIn();
-    if (!desk.user.admin) { location.replace('/contribute/'); return; }
-    if (desk.unified) stop = watchAccess(desk,signOut);
-    $('identity').textContent = desk.user.login+' · '+(desk.user.owner?'Owner':'Administrator');
-    if (!desk.user.owner) $('identity').append(' · ',link('My profile','/contribute/#profile'));
+mountAccount({
+  async ready(current, account) {
+    if (!account.admin) { location.replace('/contribute/'); return; }
+    desk = current;
+    $('identity').textContent = account.name + ' · ' + account.role;
+    $('identity').append(' · ',link('My profile','/profile/'));
     $('welcome').hidden = true;
     $('dashboard').hidden = false;
     await render();
-  } catch (error) {
-    if (desk) await desk.connection.close().catch(()=>{});
-    fail(error);
-  } finally { login.disabled = false; }
-}
-$('sign-out').onclick = signOut;
-if (window.isSecureContext && window.crypto?.subtle) {
-  login.onclick = () => signIn(false);
-  signIn(true);
-} else status('Open the HTTPS version of this site to sign in.',true);
-window.addEventListener('pageshow',event=>{ if (event.persisted) location.reload(); });
+  },
+  clear() {
+    generation++;
+    desk = null;
+    $('identity').replaceChildren();
+    $('dashboard').hidden = true;
+    $('welcome').hidden = false;
+    view.replaceChildren();
+  }
+});
 window.addEventListener('hashchange',()=>{ render(); $('heading').focus(); });

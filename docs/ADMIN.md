@@ -44,6 +44,8 @@ The workflow also accepts `1064353826809` as shorthand for this path. The provid
 
 ## Daily use
 
+Select your header photo and choose [My profile](https://ilyasferozi.me/profile/) to find the writing, editorial, people and settings tools available to your account. If you also have a contributor profile, **My contributions** shows your own work. **Review inbox** shows the submitted work awaiting editorial decisions. You cannot review your own submission.
+
 - **Administrators** lets only the owner appoint or demote an approved author. A sensitive role change may prompt for Google reauthentication. The owner's role cannot be reassigned from the dashboard.
 - **User accounts** shows website accounts, including people who have signed in since activation. **Suspend** immediately denies protected requests. The visible desk rechecks access on focus and at least once per minute while open. This preserves drafts, public articles and the Google login. Firebase project accounts are managed separately in [Authentication](https://console.firebase.google.com/project/my-website-86ff5/authentication/users).
 - **Authors** manages approved profiles. For temporary restrictions use suspension. Removing a profile closes contributor access. Keeping its articles preserves a fixed credit. Removing linked articles requires a separate confirmation.

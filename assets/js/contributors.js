@@ -1,6 +1,8 @@
 import { Problem, validate, validPhoto } from './contributor-data.js?v=6';
-import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=8';
-import { watchAccess, read } from './desk-access.js';
+import { friendlyGoogleError } from './contributor-firebase.js?v=9';
+import { read } from './desk-access.js?v=2';
+import { mountAccount } from './account-session.js';
+import { labels } from './account-model.js';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
 
@@ -8,11 +10,8 @@ const byId = id => document.getElementById(id);
 const entry = byId('entry');
 const session = byId('desk-session');
 const signInPanel = byId('desk-signin');
-const googleButton = byId('desk-google');
-let stopWatching;
 const work = byId('desk-work');
 const status = byId('desk-status');
-const labels = { draft: 'Private draft', changes: 'Changes requested', pending: 'In review', approved: 'Approved', declined: 'Declined', publishing: 'Publication in progress' };
 const profileFields = [
   ['name', 'Full name', 90], ['headline', 'Headline', 140], ['bio', 'About you', 3000, 5],
   ['location', 'City or region', 90], ['institution', 'Affiliation', 150],
@@ -32,6 +31,7 @@ let desk;
 let state;
 let busy = false;
 let dirty = false;
+let closeRoom;
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -58,9 +58,9 @@ function discard() {
   return !dirty || window.confirm('Discard your unsaved changes?');
 }
 
-function logout() {
-  stopWatching?.();
-  desk?.close();
+function clearDesk() {
+  closeRoom?.();
+  closeRoom = null;
   management.hidden = true;
   desk = state = null;
   dirty = false;
@@ -70,7 +70,6 @@ function logout() {
   byId('desk-identity').textContent = byId('desk-title').textContent = '';
   session.hidden = true;
   entry.hidden = false;
-  notify('Signed out.');
 }
 
 async function run(fn) {
@@ -85,7 +84,7 @@ async function run(fn) {
     if (current === desk && current) notify(message);
   } catch (error) {
     if (current !== desk) return;
-    if (!state) logout();
+    if (!state) clearDesk();
     const message = friendlyGoogleError(error);
     notify(message, true);
   } finally {
@@ -200,7 +199,7 @@ function show(item) {
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = 'Saved to your account';
           let saved = false;
-          openWritingRoom({
+          closeRoom = openWritingRoom({
             fields: Object.fromEntries(['title','summary','topics','body'].map(name => [name, form.elements.namedItem(name)])),
             savedLabel, initialDirty: dirty, pictures: article.pictures, articlePicture,
             async save() {
@@ -212,6 +211,7 @@ function show(item) {
               renderItems();
             },
             onClose(next) {
+              closeRoom = null;
               if (dirty) notify('Changes are in this form. Save a draft or send it for review before leaving.');
               else if (saved) notify(savedLabel + '.');
               if (next) {
@@ -258,7 +258,9 @@ function show(item) {
       work.append(node('p', 'This version is locked in the publishing queue.'), link('Check publication status', '/admin/#queue'));
       return;
     }
-    work.append(note);
+    const own = item.uid === state.user.id;
+    if (own) work.append(node('p', 'Another administrator must review your submission.', 'desk-feedback'));
+    else work.append(note);
     const decide = action => {
       if (action !== 'approved' && !feedback.value.trim()) return notify('Add feedback first.', true);
       if (action === 'approved' && !confirm('Approve and publish this ' + heading.toLowerCase() + '?')) return;
@@ -281,12 +283,12 @@ function show(item) {
         return action === 'approved' ? 'Approved and queued. Follow progress in the dashboard.' : 'Decision sent to the author.';
       });
     };
-    actions.append(button('Request changes', () => decide('changes')), button('Decline', () => decide('declined')));
+    if (!own) actions.append(button('Request changes', () => decide('changes')), button('Decline', () => decide('declined')));
     const publish = button('Approve and publish', () => decide('approved'), 'btn');
     if (item.restricted) work.append(node('p', 'This author is suspended or removed. Publication is blocked.', 'desk-feedback'));
     const missingPhoto = profile && !validPhoto(item.data.photo);
     if (missingPhoto) work.append(node('p', 'Request a profile picture before approving this submission.', 'desk-feedback'));
-    publish.disabled = item.uid === state.user.id || !!item.restricted || missingPhoto || !desk.canPublish;
+    publish.disabled = own || !!item.restricted || missingPhoto || !desk.canPublish;
     actions.append(publish);
   }
   if (!admin && (item.id || !profile)) actions.append(button('Download readable copy', () => {
@@ -297,7 +299,7 @@ function show(item) {
   return true;
 }
 
-function render() {
+function render(target = '') {
   const { user, profile, items } = state;
   management.hidden = !user.admin;
   management.textContent = 'Manage authors';
@@ -324,6 +326,7 @@ function render() {
     if (!profile && !desk.settings.applications) tools.append(node('p','New applications are paused. You can still save drafts.'));
     if (profile && !desk.settings.articles) tools.append(node('p','Article submissions are paused. You can still save drafts.'));
   }
+  let openRequested;
   if (!user.admin) {
     if (profile) tools.append(button('New article', () => {
       if (show({ kind: 'post', data: {} })) work.scrollIntoView({block:'start'});
@@ -335,6 +338,17 @@ function render() {
       { ...application, status: 'draft', data: application.status === 'approved' && profile ? profile.data : application.data }) : editProfile;
     const profileLabel = locked ? 'View profile request' : profile || application ? 'Edit profile' : 'Create profile';
     tools.append(button(profileLabel, openProfile));
+    if (target === '#profile' || target === '#photo') {
+      openRequested = () => {
+        openProfile();
+        if (target === '#photo' && !locked) work.querySelector('.desk-picture button')?.focus();
+      };
+    } else if (profile && target === '#new') {
+      openRequested = () => show({kind:'post', data:{}});
+    } else if (target.startsWith('#item-')) {
+      const item = items.find(row => row.kind === 'post' && row.id === target.slice(6));
+      openRequested = () => item ? show(item) : work.replaceChildren(node('p','This article is unavailable.'));
+    }
     if (profile && !locked) {
       const image = portrait(profile.data, 'Published profile picture');
       if (image) tools.append(image);
@@ -349,7 +363,10 @@ function render() {
     tools.append(node('p', 'Your saved drafts are private to your account. The editor can read submitted versions.', 'desk-note'));
   }
   renderItems();
-  if (items.length) show(items[0]);
+  if (openRequested) {
+    openRequested();
+    work.scrollIntoView({block:'start'});
+  } else if (items.length) show(items[0]);
   else if (user.admin) work.replaceChildren(node('h2', 'All caught up.'), node('p', 'New submissions will appear here for review.'));
   else editProfile();
 }
@@ -366,7 +383,7 @@ function renderItems() {
   }
 }
 
-async function refresh() {
+async function refresh(target) {
   const current = desk;
   const { user } = current;
   const profile = user.admin || user.status ? null : await current.profile();
@@ -374,7 +391,7 @@ async function refresh() {
   if (current !== desk) return;
   dirty = false;
   state = { user, profile, items };
-  render();
+  render(target);
 }
 
 management.onclick = () => {
@@ -383,45 +400,30 @@ management.onclick = () => {
 byId('desk-refresh').onclick = () => {
   if (discard()) run(async () => { await refresh(); return 'Up to date.'; });
 };
-byId('desk-out').onclick = () => { if (discard()) logout(); };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
-window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-if (!window.isSecureContext || !window.crypto?.subtle || !AbortSignal.any) {
-  notify('Open the HTTPS version of this site in a current browser to sign in.', true);
-} else {
-  status.textContent = '';
-  if (googleButton) {
-    const start = async auto => {
-      if (busy || desk) return;
-      signInPanel.inert = true;
-      try {
-        const current = await sharedDesk();
-        if (auto && !current.connection.hasSession()) return;
-        desk = current;
-        await run(async () => {
-          await current.signIn();
-          if (!current.unified) {
-            if (current.user.owner) { location.replace('/admin/'); return ''; }
-            throw new Problem(503, 'The site owner needs to finish Google setup before you can use the desk.');
-          }
-          if (current.user.admin && location.hash === '#authors') { location.replace('/admin/#authors'); return ''; }
-          if (current.user.admin && location.hash === '#profile' && !current.user.owner) {
-            current.user.staff = true;
-            current.user.admin = false;
-          }
-          current.settings = await read(current,'deskSystem','settings');
-          stopWatching = watchAccess(current, logout);
-          await refresh();
-          return 'Signed in with Google.';
-        });
-      } catch (error) {
-        if (!auto) notify(friendlyGoogleError(error), true);
-      } finally {
-        signInPanel.inert = false;
-        googleButton.disabled = false;
-      }
-    };
-    googleButton.onclick = () => start(false);
-    start(true);
+window.addEventListener('hashchange', () => {
+  if (state && !busy && discard()) {
+    dirty = false;
+    location.reload();
   }
-}
+});
+mountAccount({
+  async ready(current, account) {
+    if (!current.unified) {
+      if (current.user.owner) { location.replace('/admin/'); return; }
+      throw new Problem(503,'The site owner needs to finish Google setup before you can use the desk.');
+    }
+    if (account.admin && location.hash === '#authors') { location.replace('/admin/#authors'); return; }
+    const personal = /^#(profile|photo|new|item-[a-f0-9-]+)$/.test(location.hash);
+    desk = account.admin && account.author && personal ? current.authorView() : current;
+    desk.settings = await read(desk,'deskSystem','settings');
+    await refresh(location.hash);
+    notify('Signed in with Google.');
+  },
+  beforeSignOut() {
+    if (busy) notify('Wait for the current operation to finish before signing out.');
+    return !busy && discard();
+  },
+  clear: clearDesk,
+  canRefresh: () => !busy && !dirty && !closeRoom
+});

@@ -10,11 +10,11 @@ export async function rows(desk, collection, ...filters) {
   return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
 }
 
-export async function register(desk, identity) {
+export async function register(desk, identity, readOnly = false) {
   const s = desk.store;
   const uid = identity.uid;
   const ref = documentRef(desk, 'deskAccounts', uid);
-  const account = await s.runTransaction(desk.db, async tx => {
+  const account = readOnly ? await read(desk, 'deskAccounts', uid) : await s.runTransaction(desk.db, async tx => {
     const previous = (await tx.get(ref)).data();
     if (previous) {
       if (!previous.email) tx.update(ref, { email: identity.email });
@@ -27,36 +27,45 @@ export async function register(desk, identity) {
     tx.set(ref, record);
     return record;
   });
-  if (account.blocked || (await read(desk, 'deskProfiles', uid))?.status) throw roleError();
+  if (!account || account.blocked) throw roleError();
+  desk.approvedProfile = await read(desk, 'deskProfiles', uid);
+  if (desk.approvedProfile?.status) throw roleError();
   const owner = await digest('reviewer/' + uid) === desk.config.reviewerHash;
-  desk.user = { id: uid, login: identity.displayName || identity.email, owner, admin: owner || account.role === 'admin' };
+  desk.user = { id: uid, login: identity.displayName || 'Google account', photo: identity.photoURL, owner, admin: owner || account.role === 'admin' };
   desk.unified = true;
-  if (desk.user.admin) desk.publisherStatus = await read(desk, 'deskSystem', 'publisher');
+  if (!readOnly && desk.user.admin) desk.publisherStatus = await read(desk, 'deskSystem', 'publisher');
 }
 
 // The UI follows the same access documents that rules check on every request.
-export function watchAccess(desk, onLoss) {
+export function watchAccess(desk, onLoss, onChange) {
   const { id, admin, owner } = desk.user;
-  let stopped = false;
+  let stopped = false, checking = false;
   async function check() {
-    if (stopped || document.hidden) return;
+    if (stopped || checking || document.hidden) return;
+    checking = true;
     try {
       const account = await read(desk, 'deskAccounts', id);
-      if (!account || account.blocked || (!owner && admin && account.role !== 'admin') ||
-          (await read(desk, 'deskProfiles', id))?.status) throw roleError();
+      const profile = await read(desk, 'deskProfiles', id);
+      if (stopped) return;
+      if (!account || account.blocked || profile?.status || (!owner && admin && account.role !== 'admin'))
+        throw roleError();
+      if ((!admin && account.role === 'admin') || desk.approvedProfile?.sha !== profile?.sha ||
+          desk.approvedProfile?.handle !== profile?.handle) onChange?.();
     } catch (error) {
       if (!stopped && (error.code === 'permission-denied' || error instanceof Problem)) {
         stop();
         onLoss();
       }
-    }
+    } finally { checking = false; }
   }
   const timer = setInterval(check, 60000);
   document.addEventListener('visibilitychange', check);
+  window.addEventListener('focus', check);
   function stop() {
     stopped = true;
     clearInterval(timer);
     document.removeEventListener('visibilitychange', check);
+    window.removeEventListener('focus', check);
   }
   return stop;
 }

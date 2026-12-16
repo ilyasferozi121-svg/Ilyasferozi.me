@@ -9,9 +9,8 @@
 
   const ownerStorage = 'ilyasferozi.blog-drafts.v2';
   let storageKey = ownerStorage;
-  let cloud, desk, access, stopWatch;
+  let cloud, desk, access;
   const queuedPictures = new Map();
-  const googleLogin = document.querySelector('#editor-google');
   const syncStatus = document.querySelector('#cloud-status');
   const legacyStorageKey = 'ilyasferozi.blog-draft.v1';
   const repository = 'ilyasferozi121-svg/Ilyasferozi.me';
@@ -36,7 +35,6 @@
   let unsavedChanges = false;
   let authenticated = false;
   let sessionGeneration = 0;
-  let loginBusy = false;
   let publishBusy = false;
   let deleteBusy = false;
   let pendingDeletion = null;
@@ -711,27 +709,33 @@
   }
 
   let closeRoom;
-  function signOut() {
-    if (!desk || !authenticated) return;
-    stopWatch?.();
+  function clearWriter() {
+    closeRoom?.();
+    closeRoom = null;
+    if (authenticated && unsavedChanges) saveDraft();
     cloud?.close();
     workspace.hidden = true;
+    signInView.hidden = false;
     form.inert = true;
     authenticated = false;
     sessionGeneration++;
     libraryController?.abort();
     uploadController?.abort();
-    desk.connection.close().finally(()=>location.replace('/write/'));
+    for (const url of queuedPictures.values()) URL.revokeObjectURL(url);
+    queuedPictures.clear();
+    document.querySelector('#administrator-identity').textContent = '';
+    desk = cloud = null;
   }
 
-  document.querySelector('#administrator-logout').addEventListener('click', async () => {
-    if (desk) {
-      if (unsavedChanges && !saveDraft()) return;
-      await cloud.flush();
-      if (cloud.pending && !confirm('Cloud sync is pending. Your copy stays on this device. Sign out?')) return;
+  async function beforeSignOut() {
+    if (publishBusy || uploadBusy || deleteBusy) {
+      setStatus('Wait for the current operation to finish before signing out.',true);
+      return false;
     }
-    signOut();
-  });
+    if (unsavedChanges && !saveDraft()) return false;
+    await cloud?.flush();
+    return !cloud?.pending || confirm('Cloud sync is pending. Your copy stays on this device. Sign out?');
+  }
 
   function showDeleteStatus(message, state) {
     const notice = document.querySelector('#delete-article-status');
@@ -1213,7 +1217,7 @@
   });
   window.addEventListener('beforeunload', event => {
     const unsavedWriting = authenticated && unsavedChanges && hasWriting() && !saveDraft();
-    if (publishBusy || uploadBusy || deleteBusy || unsavedWriting || pendingDraftUnsaved) {
+    if (authenticated && (publishBusy || uploadBusy || deleteBusy || unsavedWriting || pendingDraftUnsaved)) {
       event.preventDefault();
       event.returnValue = '';
     }
@@ -1228,88 +1232,77 @@
     publishNotice.scrollIntoView({block:'center'});
   }
 
-  async function googleSession(automatic) {
-    if (authenticated || loginBusy) return;
-    loginBusy = true;
-    googleLogin.disabled = true;
-    let candidate;
-    try {
-      const auth = await import('./contributor-firebase.js?v=8');
-      candidate = await auth.sharedDesk();
-      if (automatic && !candidate.connection.hasSession()) return;
-      setSignInStatus('Checking your account…');
-      await candidate.signIn();
-      if (!candidate.user.admin) { location.replace('/contribute/'); return; }
-      if (!candidate.unified) {
-        setSignInStatus('Open the dashboard to finish Google setup before writing.');
-        return;
-      }
-      access = await import('./desk-access.js');
-      const { DraftCloud } = await import('./draft-cloud.js');
-      const library = new DraftCloud(candidate,(message,error=false)=>{
-        syncStatus.textContent = message;
-        syncStatus.classList.toggle('sync-error',error);
-      });
-      await library.restore(parseDraftBackup);
-      storageKey = library.key;
-      if (candidate.user.owner && !localStorage.getItem(storageKey) && localStorage.getItem(ownerStorage)) {
-        const previous = localStorage.getItem(ownerStorage);
-        parseDraftBackup(previous);
-        localStorage.setItem(storageKey,previous);
-        library.schedule(previous);
-      }
-      const recovery = document.querySelector('#recovery-copy');
-      if (localStorage.getItem(storageKey+'.conflict')) {
-        recovery.hidden = false;
-        recovery.onclick = () => downloadFile('draft-recovery.json',localStorage.getItem(storageKey+'.conflict'),'application/json');
-      }
-      desk = candidate;
-      cloud = library;
-      stopWatch = access.watchAccess(desk,signOut);
-      authenticated = true;
-      libraryLoaded = pendingDraftUnsaved = false;
-      draftLibrary = {version:2,activeId:'',drafts:[]};
-      pendingDraft = null;
-      seenDraftVersions.clear();
-      deletedDraftIds.clear();
-      signInView.hidden = true;
-      workspace.hidden = false;
-      form.inert = false;
-      document.querySelector('.cloud-tools').hidden = false;
-      syncStatus.textContent ||= 'Cloud autosave';
-      document.querySelector('#cloud-sync').onclick = () => { if (unsavedChanges) saveDraft(); cloud.flush(); };
-      document.querySelector('#administrator-identity').textContent = desk.user.login;
-      document.querySelector('.library-note').firstChild.textContent = 'Your drafts and snapshots sync to your private account. ';
-      document.querySelector('[for="saved-drafts"]').textContent = 'My drafts';
-      document.querySelector('#article-upload .field-hint').textContent = 'PNG, JPEG, GIF or WebP up to 3 MB. Images are queued for public release even if the article is still a draft.';
-      document.querySelector('.publishing-hint').textContent = 'GitHub checks the queue every 15 minutes. Deployment can take longer.';
-      setPublishingBusy(false);
-      restoreDraft();
-      if (!library.revision && hasWriting()) saveDraft();
-      if (location.hash === '#new' && hasWriting()) document.querySelector('#new-draft').click();
-      if (location.hash === '#drafts') document.querySelector('#writer-library').open = true;
-      const path = new URLSearchParams(location.search).get('article');
-      if (path && validPostPath(path)) {
-        document.querySelector('#writer-library').open = true;
-        await refreshArticles();
-        document.querySelector('#published-articles').value = path;
-        await openPublishedArticle({ expectedPath:path });
-      }
-      workspace.scrollIntoView({block:'start'});
-    } catch (error) {
-      if (!automatic || candidate) setSignInStatus(error.message || 'Could not start Google sign-in.',true);
-      if (candidate && !desk) await candidate.connection.close().catch(()=>{});
-    } finally { loginBusy = false; googleLogin.disabled = false; }
+  async function openWriter(candidate) {
+    if (!candidate.user.admin) { location.replace('/contribute/'); return; }
+    if (!candidate.unified) { location.replace('/admin/'); return; }
+    access = await import('./desk-access.js?v=2');
+    const { DraftCloud } = await import('./draft-cloud.js');
+    const library = new DraftCloud(candidate,(message,error=false)=>{
+      syncStatus.textContent = message;
+      syncStatus.classList.toggle('sync-error',error);
+    });
+    const generation = sessionGeneration;
+    await library.restore(parseDraftBackup);
+    if (generation !== sessionGeneration) { library.close(); return; }
+    storageKey = library.key;
+    if (candidate.user.owner && !localStorage.getItem(storageKey) && localStorage.getItem(ownerStorage)) {
+      const previous = localStorage.getItem(ownerStorage);
+      parseDraftBackup(previous);
+      localStorage.setItem(storageKey,previous);
+      library.schedule(previous);
+    }
+    const recovery = document.querySelector('#recovery-copy');
+    if (localStorage.getItem(storageKey+'.conflict')) {
+      recovery.hidden = false;
+      recovery.onclick = () => downloadFile('draft-recovery.json',localStorage.getItem(storageKey+'.conflict'),'application/json');
+    }
+    desk = candidate;
+    cloud = library;
+    authenticated = true;
+    libraryLoaded = pendingDraftUnsaved = false;
+    draftLibrary = {version:2,activeId:'',drafts:[]};
+    pendingDraft = null;
+    seenDraftVersions.clear();
+    deletedDraftIds.clear();
+    signInView.hidden = true;
+    workspace.hidden = false;
+    form.inert = false;
+    document.querySelector('.cloud-tools').hidden = false;
+    syncStatus.textContent ||= 'Cloud autosave';
+    document.querySelector('#cloud-sync').onclick = () => { if (unsavedChanges) saveDraft(); cloud.flush(); };
+    document.querySelector('#administrator-identity').textContent = desk.user.login;
+    document.querySelector('.library-note').firstChild.textContent = 'Your drafts and snapshots sync to your private account. ';
+    document.querySelector('[for="saved-drafts"]').textContent = 'My drafts';
+    document.querySelector('#article-upload .field-hint').textContent = 'PNG, JPEG, GIF or WebP up to 3 MB. Images are queued for public release even if the article is still a draft.';
+    document.querySelector('.publishing-hint').textContent = 'GitHub checks the queue every 15 minutes. Deployment can take longer.';
+    setPublishingBusy(false);
+    restoreDraft();
+    if (!library.revision && hasWriting()) saveDraft();
+    if (location.hash === '#new' && hasWriting()) document.querySelector('#new-draft').click();
+    if (location.hash === '#drafts') document.querySelector('#writer-library').open = true;
+    const path = new URLSearchParams(location.search).get('article');
+    if (path && validPostPath(path)) {
+      document.querySelector('#writer-library').open = true;
+      await refreshArticles();
+      document.querySelector('#published-articles').value = path;
+      await openPublishedArticle({ expectedPath:path });
+    }
+    workspace.scrollIntoView({block:'start'});
   }
-  window.addEventListener('pageshow', e=>{ if (e.persisted && desk) location.reload(); });
-  document.addEventListener('visibilitychange',()=>{ if (document.hidden && cloud) cloud.flush(); });
 
-  // No draft data is read or restored before successful administrator verification.
+  window.addEventListener('hashchange', () => {
+    if (authenticated && location.hash === '#new') document.querySelector('#new-draft').click();
+    if (authenticated && location.hash === '#drafts') {
+      document.querySelector('#writer-library').open = true;
+      document.querySelector('#writer-library').scrollIntoView({block:'start'});
+    }
+  });
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden && cloud) cloud.flush(); });
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  if (window.isSecureContext && window.crypto?.subtle) {
-    googleLogin.onclick = () => googleSession(false);
-    googleSession(true);
-  } else setSignInStatus('Open the HTTPS version of this site to sign in.', true);
+  import('./account-session.js').then(({mountAccount}) => mountAccount({
+    ready:openWriter, beforeSignOut, clear:clearWriter,
+    canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
+  })).catch(()=>setSignInStatus('Could not load Google sign-in. Refresh and try again.',true));
 })();

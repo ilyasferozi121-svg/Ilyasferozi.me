@@ -1,0 +1,26 @@
+---
+layout: default
+title: My profile
+description: Sign in with Google to manage your writing and author profile.
+permalink: /profile/
+page_id: account
+editor: true
+desk_script: account-profile.js
+noindex: true
+---
+<div class="wrap profile-page">
+  <a id="reading-return" class="reading-return" hidden>← Back to reading</a>
+  <section id="profile-welcome" aria-labelledby="welcome-heading">
+    <div class="profile-landscape" aria-hidden="true"></div>
+    <div class="profile-invitation">
+      <p class="eyebrow">Writing desk</p>
+      <h1 id="welcome-heading">Welcome.</h1>
+      <p>Sign in to write, check feedback and manage your profile.</p>
+      {% include account-login.html id="profile-google" %}
+      <p class="account-footnote">New here? Sign in to apply as a contributing author.</p>
+      <noscript>Enable JavaScript to sign in with Google.</noscript>
+    </div>
+  </section>
+  <section id="private-profile" aria-label="My profile" hidden></section>
+  <template id="published-index">{% for post in site.posts %}<a href="{{ post.url | relative_url | escape }}" data-author="{{ post.author_handle | escape }}">{{ post.title | escape }}</a>{% endfor %}</template>
+</div>

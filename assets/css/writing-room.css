@@ -1,6 +1,3 @@
-/* Keep private pages out of cross-document transition snapshots. */
-@view-transition { navigation: none; }
-
 /* Shared document view, mounted only during an authenticated writing session. */
 html:has(.writing-room[open]), body:has(.writing-room[open]) { overflow: hidden; overscroll-behavior: none; scroll-behavior: auto; }
 .writing-room {

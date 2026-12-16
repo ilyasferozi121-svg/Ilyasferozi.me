@@ -11,7 +11,6 @@ noindex: true
 <section class="wrap page-content desk">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/blogs/' | relative_url }}">Blogs</a> / Contributor desk</nav>
   {% assign google = site.data.contributor_firebase %}
-  {% if google %}<script type="application/json" id="desk-firebase-config">{{ google | jsonify | replace: '<', '\u003c' }}</script>{% endif %}
   <div id="entry" class="desk-entry">
     <div>
       <div class="eyebrow">Contributor desk</div>
@@ -27,7 +26,7 @@ noindex: true
       {% if google %}
       <h2>Sign in to write</h2>
       <p>Use Google to submit your profile and save private drafts across devices. You won’t need a GitHub account.</p>
-      <button class="btn secondary desk-google" type="button" disabled id="desk-google">Continue with Google</button>
+      {% include account-login.html id="desk-google" %}
       <p class="desk-note">Google submissions go directly to the editor through Firebase. Your email address stays off your public profile.</p>
       <p><a href="/recover/">Recover a previous GitHub draft</a></p>
       {% else %}
@@ -39,7 +38,7 @@ noindex: true
   <div id="desk-session" hidden>
     <div class="desk-toolbar">
       <div><div class="eyebrow" id="desk-identity"></div><h1 id="desk-title"></h1></div>
-      <div class="actions"><button class="btn" id="desk-manage" hidden>Manage authors</button><button class="btn secondary" id="desk-refresh">Refresh</button><button class="btn secondary" id="desk-out">Sign out</button></div>
+      <div class="actions"><button class="btn" id="desk-manage" hidden>Manage authors</button><button class="btn secondary" id="desk-refresh">Refresh</button><button class="btn secondary" id="desk-out" data-sign-out>Sign out</button></div>
     </div>
     <div class="desk-columns">
       <aside>
@@ -49,5 +48,5 @@ noindex: true
       <div class="desk-panel" id="desk-work"></div>
     </div>
   </div>
-  <p id="desk-status" role="status" aria-live="polite">Preparing the contributor desk…</p>
+  <p id="desk-status" role="status" aria-live="polite"></p>
 </section>
