@@ -7,6 +7,7 @@ page_id: admin
 editor: true
 noindex: true
 ---
+<script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
 <section class="page-hero wrap">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/blogs/' | relative_url }}">Blogs</a><span aria-hidden="true"> / </span><span>Write a post</span></nav>
   <p class="eyebrow">Writing desk</p>
@@ -17,16 +18,27 @@ noindex: true
 <section class="wrap page-content writer-space" aria-label="Blog writing desk">
   <noscript><p class="note">The writing desk needs JavaScript. You can also create a Markdown post directly in the repository’s <code>_posts</code> folder.</p></noscript>
   <section class="administrator-signin" id="administrator-signin" aria-labelledby="signin-heading">
-    <div class="signin-heading"><p class="eyebrow">Administrator access</p><h2 id="signin-heading">Sign in to your writing desk.</h2><p>Only the website administrator can open this editor and publish articles.</p></div>
+    <div class="signin-heading"><p class="eyebrow">Administrator access</p><h2 id="signin-heading">Sign in to your writing desk.</h2><p>Sign in with your administrator Google account.</p></div>
+    <div>
+    <button type="button" class="btn" id="editor-google" disabled>Continue with Google</button>
+    <p class="field-hint"><a href="/admin/">Open dashboard</a></p>
+    <details id="previous-login"{% if site.google_desk_active %} hidden{% endif %}><summary>Previous owner sign-in during setup</summary>
     <form id="administrator-login" class="writer-form signin-form" method="post">
       <div class="writer-field"><label for="administrator-token">GitHub access token</label><input id="administrator-token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="token-help" disabled></div>
       <p class="field-hint" id="token-help">Use a fine-grained token for this repository with Contents read and write permission. It stays in memory until you sign out and is sent only to GitHub. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token in GitHub ↗</a></p>
       <div class="actions"><button class="btn" id="administrator-login-button" type="submit" disabled>Sign in as administrator</button><a href="{{ '/blogs/' | relative_url }}">Back to Blogs</a></div>
-      <p class="signin-status" id="signin-status" role="status" aria-live="polite"></p>
     </form>
+    </details>
+    <p class="signin-status" id="signin-status" role="status" aria-live="polite"></p>
+    </div>
   </section>
   <div id="administrator-workspace" hidden>
     <div class="administrator-session"><p id="administrator-identity"></p><button class="writer-text-button" id="administrator-logout" type="button">Sign out</button></div>
+    <div class="cloud-tools" hidden>
+      <a href="/admin/">Dashboard</a>
+      <span id="cloud-status" role="status"></span>
+      <button class="writer-text-button" id="cloud-sync" type="button">Sync now</button>
+    </div>
     <div class="writer-launch">
       <h1>Writing desk</h1>
       <div class="actions">
@@ -53,6 +65,7 @@ noindex: true
             <p class="media-status" id="article-library-status" role="status"></p>
           </div>
           <div class="draft-library">
+            <button type="button" id="recovery-copy" class="writer-text-button" hidden>Download recovery copy</button>
             <h2>Drafts</h2>
             <label for="saved-drafts">Saved in this browser</label>
             <select id="saved-drafts"><option value="">No saved drafts</option></select>

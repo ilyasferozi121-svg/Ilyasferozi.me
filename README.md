@@ -8,7 +8,9 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 - `/about/`, `/research/`, `/education/`, `/experience/`, `/training/`, `/skills/`
 - `/blogs/` — published articles
 - `/authors/` — author directory and individual public homepages
-- `/contribute/` — personal GitHub sign-in, private drafts and owner review
+- `/admin/` — Google editorial dashboard and [owner activation guide](docs/ADMIN.md)
+- `/contribute/` — Google contributor desk and submission review
+- `/recover/` — local export of earlier encrypted GitHub drafts
 - `/write/` — administrator sign-in, article editor, reading preview, and authenticated publishing
 - `/contact/` — Web3Forms enquiry form and LinkedIn
 
@@ -24,11 +26,9 @@ The transparent portrait favicon is available at `/favicon.ico` and `/favicon.pn
 
 ## Guest authors and editorial review
 
-The [contributor desk](https://ilyasferozi.me/contribute/) runs on GitHub Pages. The owner can [enable Google sign-in](https://ilyasferozi.me/contribute/#google-setup) with Firebase Authentication and Firestore so writers can save drafts across devices and submit work without GitHub accounts. The existing GitHub option supports encrypted local drafts and encrypted submissions through GitHub Issues. The owner approves profiles and articles separately. Each author has a homepage at `/authors/<handle>/`.
+Use the [contributor desk](https://ilyasferozi.me/contribute/) to sign in with Google, create a public profile, save private drafts and submit articles. Administrators review profiles and articles separately. Each approved author has a homepage at `/authors/<handle>/`.
 
-Use [Manage authors](https://ilyasferozi.me/contribute/#authors) to edit approved profiles, suspend or reactivate contributors and choose what happens to articles when removing an author. Existing Firebase projects need the [updated Firestore rules](docs/CONTRIBUTORS.md#manage-authors).
-
-The [contributor guide](docs/CONTRIBUTORS.md) explains Firebase setup, the separate GitHub inbox, editorial review, privacy and tests.
+Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. The [contributor guide](docs/CONTRIBUTORS.md) also covers the earlier review system.
 
 ## Full-screen article editor
 
@@ -38,11 +38,7 @@ The visual editor uses ProseMirror and the guest renderer uses markdown-it. GitH
 
 ## Administrator writing desk
 
-The writing desk at `/write/` requires administrator sign-in before revealing the article editor or restoring a saved draft. Use a fine-grained GitHub access token restricted to `ilyasferozi121-svg/Ilyasferozi.me`, with **Contents: Read and write** permission. The website verifies the exact owner account `ilyasferozi121-svg` and its repository administrator role. GitHub separately enforces write permissions when the editor publishes a post.
-
-The token is entered only in the website’s masked sign-in field, held in page memory, and sent only to `https://api.github.com`. It is never stored in browser storage, drafts, files, or URLs. Signing out clears the credential and hides the editor; reloading requires a new sign-in. This sign-in applies to the existing `/write/` editor. Guest review has a separate sign-in at `/contribute/`.
-
-The editor includes a browser draft library, up to 20 revision snapshots per draft, Markdown import/export, and full draft-library backups. The article library opens existing repository posts for editing. New publishing creates `_posts/YYYY-MM-DD-slug.md` on `main`; updating retains the original path, URL, and publication timestamp and checks the exact loaded blob SHA to prevent overwriting concurrent changes. Success requires a valid GitHub commit and content confirmation. The dashboard’s **Delete selected article** action loads the chosen post and opens a nearby confirmation; removal requires the exact filename and fresh SHA confirmation. Opening the panel does not delete anything, and local writing remains as a recovery draft. GitHub Pages publishes the changes after its build finishes. **Delete draft** only removes a browser draft. Published revisions remain in GitHub history, and image files are retained.
+Open [Administration](https://ilyasferozi.me/admin/) with the existing Google reviewer account. The [writing desk](https://ilyasferozi.me/write/) supports full-screen editing, cloud sync, revision snapshots and Markdown backups. After activation, GitHub Actions publishes approved work through a repository-scoped GitHub App. The former owner sign-in is available during migration.
 
 Blog cards on Blogs, the homepage, and related reading share `_includes/post-thumbnail.html`: cover image first, then the first body image, then a decorative placeholder. Responsive cover/body image attributes are reused, and a small self-hosted script reveals the placeholder when an image request fails.
 

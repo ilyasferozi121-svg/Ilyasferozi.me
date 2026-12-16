@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="{{ site.lang | default: 'en' }}">
 <head>
-  {% if page.contributor_desk %}
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/13.5.1/ https://apis.google.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  {% if page.editor %}
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/13.5.1/ https://apis.google.com; style-src 'self'; img-src 'self' data: blob:{% if page.page_id == 'admin' %} https:{% endif %}; connect-src 'self' https://api.github.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   {% if site.data.contributor_firebase %}
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" crossorigin>
@@ -95,8 +95,10 @@
   {% if page.editor %}<link rel="stylesheet" href="{{ '/assets/css/writing-room.css' | relative_url }}?v={{ asset_version }}">{% endif %}
   {% if page.contributor_desk %}
   <script type="module" src="{{ '/assets/js/contributors.js' | relative_url }}?v={{ asset_version }}" defer></script>
+  {% elsif page.desk_script %}
+  <link rel="stylesheet" href="{{ '/assets/css/administration.css' | relative_url }}?v={{ asset_version }}">
+  <script type="module" src="{{ '/assets/js/' | append: page.desk_script | relative_url }}?v={{ asset_version }}"></script>
   {% elsif page.editor %}
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none'">
   <link rel="stylesheet" href="{{ '/assets/css/editor.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/assets/js/editor-content.js' | relative_url }}?v={{ asset_version }}" defer></script>
   <script src="{{ '/assets/js/editor-media.js' | relative_url }}?v={{ asset_version }}" defer></script>
@@ -167,7 +169,7 @@
     </div>
   </header>
   <main id="main-content" tabindex="-1">{{ content }}</main>
-  {% if page.editor %}{% include writing-room.html %}{% endif %}
+  {% if page.editor %}{% unless page.desk_script %}{% include writing-room.html %}{% endunless %}{% endif %}
   <button class="back-to-top" type="button" data-back-to-top aria-label="Back to top" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 12 6-6 6 6M12 6v13"/></svg></button>
   <footer class="site-footer">
     <div class="wrap footer-inner">

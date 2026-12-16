@@ -7,7 +7,12 @@
   const media = window.EditorMedia;
   if (!content || !media) { document.querySelector('#signin-status').textContent = 'The writing tools could not load. Refresh the page before signing in.'; return; }
 
-  const storageKey = 'ilyasferozi.blog-drafts.v2';
+  const ownerStorage = 'ilyasferozi.blog-drafts.v2';
+  let storageKey = ownerStorage;
+  let cloud, desk, access, stopWatch;
+  const queuedPictures = new Map();
+  const googleLogin = document.querySelector('#editor-google');
+  const syncStatus = document.querySelector('#cloud-status');
   const legacyStorageKey = 'ilyasferozi.blog-draft.v1';
   const repository = 'ilyasferozi121-svg/Ilyasferozi.me';
   const administratorLogin = 'ilyasferozi121-svg';
@@ -132,7 +137,7 @@
     const raw = localStorage.getItem(storageKey);
     if (raw) draftLibrary = parseDraftBackup(raw);
     else {
-      const legacy = localStorage.getItem(legacyStorageKey);
+      const legacy = (!desk || desk.user.owner) ? localStorage.getItem(legacyStorageKey) : null;
       if (legacy) {
         const item = newDraftRecord(JSON.parse(legacy));
         draftLibrary = { version: 2, activeId: item.id, drafts: [item] };
@@ -162,7 +167,9 @@
     }
     if (merged.size > 100) throw new Error('The draft library is full. Download a backup and remove drafts you no longer need.');
     const next = { version: 2, activeId: draftLibrary.activeId, drafts: [...merged.values()].map(item => item.source && removedArticlePaths.has(item.source.path) ? { ...item, frontmatterLines: item.frontmatterLines?.length ? item.frontmatterLines : [...item.source.frontmatterLines], source: null } : item) };
-    localStorage.setItem(storageKey, JSON.stringify(next));
+    const raw = JSON.stringify(next);
+    localStorage.setItem(storageKey, raw);
+    cloud?.schedule(raw);
     draftLibrary = next;
     deletedDraftIds.clear();
     draftLibrary.drafts.forEach(item => seenDraftVersions.set(item.id, item.updatedAt));
@@ -249,7 +256,7 @@
       pendingDraft = null;
       pendingDraftUnsaved = false;
       if (needsSaving) { unsavedChanges = true; if (!saveDraft()) return; }
-      setStatus('Autosave on this device');
+      setStatus(cloud ? 'Cloud autosave' : 'Autosave on this device');
     } catch {
       libraryLoaded = true;
       const item = newDraftRecord(pendingDraft || draftValues());
@@ -303,7 +310,7 @@
     const coverUrl = safeImageUrl(fields.cover_image.value);
     cover.hidden = !coverUrl;
     if (coverUrl) {
-      coverImage.src = coverUrl;
+      coverImage.src = queuedPictures.get(coverUrl) || coverUrl;
       coverImage.alt = fields.cover_alt.value.trim();
     } else coverImage.removeAttribute('src');
     let caption = document.querySelector('#preview-cover-caption');
@@ -317,6 +324,10 @@
     document.querySelector('#writing-stats').textContent = `${words.toLocaleString()} words · ${words ? Math.max(1, Math.ceil(words / 200)) : 0} min read`;
     if (fields.body.value.trim()) {
       renderMarkdown(fields.body.value, previewBody);
+      for (const image of previewBody.querySelectorAll('img')) {
+        const preview = queuedPictures.get(image.getAttribute('src'));
+        if (preview) image.src = preview;
+      }
     } else {
       const placeholder = document.createElement('p');
       placeholder.className = 'preview-placeholder';
@@ -446,7 +457,7 @@
     document.querySelector('#open-writing-room').disabled = busy || !authenticated;
     document.querySelector('#download-post').disabled = busy || !authenticated;
     publishButton.disabled = busy || !authenticated || publishedCurrentDraft;
-    publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Committed to GitHub' : 'Publish article';
+    publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? (desk ? 'Queued' : 'Committed to GitHub') : 'Publish article';
     document.querySelector('#upload-image').textContent = uploadBusy ? 'Uploading picture…' : 'Upload & insert';
     document.querySelectorAll('.writer-dashboard button, .writer-dashboard select, .writer-dashboard input').forEach(control => { control.disabled = busy || !authenticated; });
     const selectedPath = document.querySelector('#published-articles').value;
@@ -468,7 +479,10 @@
 
   async function requestGitHub(path, credential, options = {}) {
     const url = new URL(path, apiOrigin);
-    if (url.origin !== apiOrigin || !credential) throw new GitHubError('Administrator sign-in is required.');
+    if (desk && !options.method && url.origin === apiOrigin && path.startsWith('/repos/' + repository + '/')) {
+      return fetch(url, { signal: options.signal, credentials:'omit', redirect:'error', cache:'no-store', referrerPolicy:'no-referrer' });
+    }
+    if (url.origin !== apiOrigin || !credential || desk) throw new GitHubError('Administrator sign-in is required.');
     return fetch(url.href, {
       method: options.method || 'GET',
       headers: {
@@ -585,7 +599,7 @@
       draftLibrary.drafts.push(item); draftLibrary.activeId = item.id;
       applyDraft(item);
       const recoverySaved = saveDraft();
-      notice.textContent = recoverySaved ? 'Article opened. Changes stay in this browser until you choose Update article.' : 'Article opened, but its browser draft could not be saved. Download your writing before deleting it.';
+      notice.textContent = recoverySaved ? (desk ? 'Article opened. Draft changes sync privately until you choose Update article.' : 'Article opened. Changes stay in this browser until you choose Update article.') : 'Article opened, but its browser draft could not be saved. Download your writing before deleting it.';
       const internal = document.querySelector('#internal-link-select');
       if (![...internal.options].some(option => option.value === item.source.url)) internal.append(new Option(values.title || path, item.source.url));
       return recoverySaved ? cleanSource(currentSource) : null;
@@ -613,7 +627,7 @@
     updateEditorControls();
   });
   document.querySelector('#delete-selected-article').addEventListener('click', async () => {
-    if (!canChangeDraft() || !administratorToken) return;
+    if (!canChangeDraft() || (!desk && !administratorToken)) return;
     const path = document.querySelector('#published-articles').value;
     if (!validPostPath(path) || !articleEntries.some(item => item.path === path)) return;
     const generation = sessionGeneration;
@@ -728,6 +742,16 @@
 
   let closeRoom;
   function signOut(message = '') {
+    if (desk) {
+      stopWatch?.();
+      cloud?.close();
+      workspace.hidden = true;
+      form.inert = true;
+      authenticated = false;
+      sessionGeneration++;
+      desk.connection.close().finally(()=>location.replace('/write/'));
+      return;
+    }
     closeRoom?.();
     closeRoom = null;
     const wasPublishing = publishBusy || uploadBusy || deleteBusy;
@@ -777,7 +801,7 @@
 
   loginForm.addEventListener('submit', async event => {
     event.preventDefault();
-    if (loginBusy || authenticated) return;
+    if (loginBusy || authenticated || document.querySelector('#previous-login').hidden) return;
     tokenInput.setCustomValidity(tokenInput.value.trim() ? '' : 'Enter your repository-scoped GitHub access token.');
     if (!loginForm.reportValidity()) return;
     const credential = tokenInput.value.trim();
@@ -839,7 +863,14 @@
   });
 
   tokenInput.addEventListener('input', () => tokenInput.setCustomValidity(''));
-  document.querySelector('#administrator-logout').addEventListener('click', () => signOut());
+  document.querySelector('#administrator-logout').addEventListener('click', async () => {
+    if (desk) {
+      if (unsavedChanges && !saveDraft()) return;
+      await cloud.flush();
+      if (cloud.pending && !confirm('Cloud sync is pending. Your copy stays on this device. Sign out?')) return;
+    }
+    signOut();
+  });
 
   function utf8Base64(value) {
     const bytes = new TextEncoder().encode(value);
@@ -923,7 +954,7 @@
   }
 
   function openDeletePanel(origin) {
-    if (!canChangeDraft() || !currentSource || !administratorToken) return;
+    if (!canChangeDraft() || !currentSource || (!desk && !administratorToken)) return;
     const source = cleanSource(currentSource);
     if (!source) return;
     if (!saveDraft(true)) {
@@ -959,11 +990,22 @@
     if (event.key === 'Escape') { event.preventDefault(); closeDeletePanel(); }
   });
   document.querySelector('#confirm-delete-article').addEventListener('click', async () => {
-    if (!canChangeDraft() || !currentSource || !pendingDeletion || !administratorToken) return;
+    if (!canChangeDraft() || !currentSource || !pendingDeletion || (!desk && !administratorToken)) return;
     const source = pendingDeletion;
     if (source.session !== sessionGeneration || source.draftVersion !== draftGeneration || source.draftId !== draftLibrary.activeId || source.path !== currentSource.path || source.sha !== currentSource.sha) { showDeleteStatus('This article selection changed. Close this confirmation and open it again for the current article.', 'error'); return; }
     if (document.querySelector('#delete-article-confirmation').value !== source.filename) { showDeleteStatus('Type the exact filename shown above before deleting.', 'error'); return; }
     if (!saveDraft(true)) { showDeleteStatus('Your recovery draft could not be saved in this browser. Download it before deleting the published article.', 'error'); return; }
+    if (desk) {
+      deleteBusy = true;
+      updateEditorControls();
+      try {
+        await access.enqueue(desk,'delete',{ path:source.path,sha:source.sha,confirm:source.filename });
+        closeDeletePanel({restoreFocus:false});
+        queueNotice('Article removal queued. Your local recovery draft is retained.');
+      } catch (error) { showDeleteStatus(error.message,'error'); }
+      finally { deleteBusy = false; updateEditorControls(); }
+      return;
+    }
     const credential = administratorToken;
     const generation = sessionGeneration;
     const draftVersion = draftGeneration;
@@ -1183,17 +1225,18 @@
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=2');
+      const { openWritingRoom } = await import('./writing-room.js?v=3');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
-        savedLabel: 'Saved in this browser', safeImageUrl,
+        savedLabel: 'Saved in this browser', safeImageUrl, queuedPictures: desk ? queuedPictures : null,
         async uploadImage(file, check, progress) {
           const result = await uploadPicture({ file, progress, responsive: false, plan: image => check(image.src) });
           return result?.attributes.src;
         },
         save() {
           if (!canChangeDraft() || !saveDraft()) throw new Error(status.textContent);
+          return cloud?.flush();
         },
         onClose(next) {
           closeRoom = null;
@@ -1267,7 +1310,7 @@
   // Verify the entire plan before the first public write. Both editing
   // views insert the result only after every file is confirmed by GitHub.
   async function uploadPicture({ file, optimize = true, responsive = true, plan, progress }) {
-    if (!canChangeDraft() || !administratorToken) throw new GitHubError('Sign in again to upload an image.');
+    if (!canChangeDraft() || (!desk && !administratorToken)) throw new GitHubError('Sign in again to upload an image.');
     const originalBody = fields.body.value;
     const generation = sessionGeneration;
     const draftVersion = draftGeneration;
@@ -1302,6 +1345,12 @@
         const chunks = [];
         for (let offset = 0; offset < image.bytes.length; offset += 8192) chunks.push(String.fromCharCode(...image.bytes.subarray(offset, offset + 8192)));
         progress(uploads.length > 1 ? `Uploading picture size ${index + 1} of ${uploads.length} to GitHub…` : 'Uploading your picture to GitHub…');
+        if (desk) {
+          progress('Queuing picture…');
+          await access.stagePicture(desk,image.path,btoa(chunks.join('')));
+          queuedPictures.set(image.url,URL.createObjectURL(new Blob([image.bytes],{type:image.mime})));
+          continue;
+        }
         putAttempted = true;
         const response = await requestGitHub(`/repos/${repository}/contents/${image.path}`, credential, {
           method: 'PUT', signal: controller.signal,
@@ -1334,7 +1383,7 @@
   }
 
   document.querySelector('#upload-image').addEventListener('click', async () => {
-    if (!canChangeDraft() || !administratorToken) return;
+    if (!canChangeDraft() || (!desk && !administratorToken)) return;
     const notice = document.querySelector('#upload-status');
     const fileInput = document.querySelector('#article-image-file');
     const file = fileInput.files[0];
@@ -1382,13 +1431,13 @@
       notice.className = 'media-status is-success';
       const savings = prepared.compressed && prepared.originalBytes > prepared.outputBytes ? Math.round((1 - prepared.outputBytes / prepared.originalBytes) * 100) : 0;
       const detail = prepared.animated ? ' Animation was preserved.' : uploads.length > 1 ? ` ${uploads.length} responsive sizes were created.` : '';
-      notice.textContent = `Picture uploaded and added.${detail}${savings ? ` The main picture is ${savings}% smaller.` : ''} GitHub Pages will make it available after deployment finishes.`;
+      notice.textContent = desk ? 'Picture queued. It will become public on the next publishing run.' : `Picture uploaded and added.${detail}${savings ? ` The main picture is ${savings}% smaller.` : ''} GitHub Pages will make it available after deployment finishes.`;
     } catch (error) { fail(error.message); }
   });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!authenticated || !administratorToken) { setSignInStatus('Sign in as the administrator before publishing.', true); return; }
+    if (!authenticated || (!desk && !administratorToken)) { setSignInStatus('Sign in as the administrator before publishing.', true); return; }
     if (!canChangeDraft() || publishedCurrentDraft || !validate()) return;
     if (runPublishChecks().some(check => check.severity === 'error')) { setPublishMessage('Resolve the issues marked Fix before publishing. Your draft is kept here.', true); document.querySelector('#publish-checks').scrollIntoView({ block: 'center' }); return; }
     if (currentSource && !substantiveChanges()) { setPublishMessage('This article has no changes to save. Its publication and updated dates have been kept.'); return; }
@@ -1399,6 +1448,16 @@
     try { post = preparedPost(modifiedAt); } catch { setPublishMessage('This article’s metadata cannot be saved safely in this editor. Download your draft or edit the original file in GitHub.', true); return; }
     const postPath = source ? source.path : `_posts/${post.filename}`;
     if (!validPostPath(postPath)) { setPublishMessage('Choose a valid title, date, and article URL before publishing.', true); return; }
+    if (desk) {
+      setPublishingBusy(true);
+      try {
+        await access.enqueue(desk,'article',{path:postPath,sha:source?.sha || null,values:post.values});
+        publishedCurrentDraft = true;
+        queueNotice('Article queued. Reopen it from Published articles after deployment to make further updates.');
+      } catch (error) { setPublishMessage(error.message,true); }
+      finally { setPublishingBusy(false); }
+      return;
+    }
     const contentsPath = `/repos/${repository}/contents/${postPath.split('/').map(encodeURIComponent).join('/')}`;
     const generation = sessionGeneration;
     const draftVersion = draftGeneration;
@@ -1514,12 +1573,100 @@
     }
   });
 
+  function queueNotice(message) {
+    setPublishMessage(message);
+    const link = document.createElement('a');
+    link.href = '/admin/#queue';
+    link.textContent = 'Follow publishing progress';
+    publishNotice.append(link);
+    publishNotice.scrollIntoView({block:'center'});
+  }
+
+  async function googleSession(automatic) {
+    if (authenticated || loginBusy) return;
+    googleLogin.disabled = true;
+    let candidate;
+    try {
+      const auth = await import('./contributor-firebase.js?v=7');
+      candidate = await auth.sharedDesk();
+      if (authenticated || loginBusy || (automatic && !candidate.connection.hasSession())) return;
+      loginForm.inert = true;
+      setSignInStatus('Checking your account…');
+      await candidate.signIn();
+      if (!candidate.user.admin) { location.replace('/contribute/'); return; }
+      if (!candidate.unified) {
+        document.querySelector('#previous-login').open = true;
+        setSignInStatus('Complete the owner setup in the dashboard or use your previous owner sign-in.');
+        return;
+      }
+      access = await import('./desk-access.js');
+      const { DraftCloud } = await import('./draft-cloud.js');
+      const library = new DraftCloud(candidate,(message,error=false)=>{
+        syncStatus.textContent = message;
+        syncStatus.classList.toggle('sync-error',error);
+      });
+      await library.restore(parseDraftBackup);
+      storageKey = library.key;
+      if (candidate.user.owner && !localStorage.getItem(storageKey) && localStorage.getItem(ownerStorage)) {
+        const previous = localStorage.getItem(ownerStorage);
+        parseDraftBackup(previous);
+        localStorage.setItem(storageKey,previous);
+        library.schedule(previous);
+      }
+      const recovery = document.querySelector('#recovery-copy');
+      if (localStorage.getItem(storageKey+'.conflict')) {
+        recovery.hidden = false;
+        recovery.onclick = () => downloadFile('draft-recovery.json',localStorage.getItem(storageKey+'.conflict'),'application/json');
+      }
+      desk = candidate;
+      cloud = library;
+      stopWatch = access.watchAccess(desk,signOut);
+      authenticated = true;
+      libraryLoaded = pendingDraftUnsaved = false;
+      draftLibrary = {version:2,activeId:'',drafts:[]};
+      pendingDraft = null;
+      seenDraftVersions.clear();
+      deletedDraftIds.clear();
+      removedArticlePaths.clear();
+      signInView.hidden = true;
+      workspace.hidden = false;
+      form.inert = false;
+      document.querySelector('.cloud-tools').hidden = false;
+      syncStatus.textContent ||= 'Cloud autosave';
+      document.querySelector('#cloud-sync').onclick = () => { if (unsavedChanges) saveDraft(); cloud.flush(); };
+      document.querySelector('#administrator-identity').textContent = desk.user.login;
+      document.querySelector('.library-note').firstChild.textContent = 'Your drafts and snapshots sync to your private account. ';
+      document.querySelector('[for="saved-drafts"]').textContent = 'My drafts';
+      document.querySelector('#article-upload .field-hint').textContent = 'PNG, JPEG, GIF or WebP up to 3 MB. Images are queued for public release even if the article is still a draft.';
+      document.querySelector('.publishing-hint').textContent = 'GitHub checks the queue every 15 minutes. Deployment can take longer.';
+      setPublishingBusy(false);
+      restoreDraft();
+      if (!library.revision && hasWriting()) saveDraft();
+      if (location.hash === '#new' && hasWriting()) document.querySelector('#new-draft').click();
+      if (location.hash === '#drafts') document.querySelector('#writer-library').open = true;
+      const path = new URLSearchParams(location.search).get('article');
+      if (path && validPostPath(path)) {
+        document.querySelector('#writer-library').open = true;
+        await refreshArticles();
+        document.querySelector('#published-articles').value = path;
+        await openPublishedArticle({ expectedPath:path });
+      }
+      workspace.scrollIntoView({block:'start'});
+    } catch (error) {
+      if (!automatic || candidate) setSignInStatus(error.message || 'Could not start Google sign-in.',true);
+      if (candidate && !desk) await candidate.connection.close().catch(()=>{});
+    } finally { loginForm.inert = false; googleLogin.disabled = false; }
+  }
+  googleLogin.onclick = () => googleSession(false);
+  window.addEventListener('pageshow', e=>{ if (e.persisted && desk) location.reload(); });
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden && cloud) cloud.flush(); });
+
   // The token field and sign-in button remain disabled if this script cannot load.
   // No draft data is read or restored before successful administrator verification.
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
   tokenInput.value = '';
-  tokenInput.disabled = false;
-  loginButton.disabled = false;
+  tokenInput.disabled = loginButton.disabled = document.querySelector('#previous-login').hidden;
+  googleSession(true);
 })();

@@ -4,7 +4,7 @@
   const textFields = ['title', 'seo_title', 'seo_description', 'slug', 'cover_image', 'cover_alt', 'cover_caption', 'cover_credit', 'cover_srcset', 'cover_sizes', 'last_modified_at'];
   const numberFields = ['cover_width', 'cover_height'];
   const knownKeys = new Set(['layout', 'description', 'date', 'tags', 'toc', ...textFields, ...numberFields]);
-  const origin = () => window.location.origin;
+  const origin = () => typeof window === 'undefined' ? 'https://ilyasferozi.me' : window.location.origin;
   const yamlString = value => JSON.stringify(String(value ?? '')).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const cleanLabel = value => String(value).replace(/\\([\\[\]*_`])/g, '$1').replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '');
 
@@ -397,5 +397,5 @@
     return issues;
   }
 
-  window.IlyasEditorContent = Object.freeze({ renderMarkdown, parsePost, serializePost, slugify, checkContent, extractHeadings });
+  (typeof window === 'undefined' ? globalThis : window).IlyasEditorContent = Object.freeze({ renderMarkdown, parsePost, serializePost, slugify, checkContent, extractHeadings });
 })();

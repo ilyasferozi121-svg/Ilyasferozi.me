@@ -1,3 +1,4 @@
+import { register, decide, configFromPage } from './desk-access.js';
 import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=6';
 import { Desk } from './contributor-github.js?v=6';
 
@@ -26,26 +27,36 @@ export function rulesForOwner(template, uid) {
 }
 
 // Load the pinned browser SDK only for Google sign-in or owner setup.
-export async function connectGoogle(config) {
+export async function connectGoogle(config, shared = false) {
   const base = 'https://www.gstatic.com/firebasejs/13.5.1/';
   const [core, authSDK, store] = await Promise.all([
     import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore-lite.js')
   ]);
-  const app = core.initializeApp(publicConfig(JSON.stringify(config)), crypto.randomUUID());
+  const app = core.initializeApp(publicConfig(JSON.stringify(config)), shared ? 'editorial' : crypto.randomUUID());
   const auth = authSDK.initializeAuth(app, {
-    persistence: authSDK.inMemoryPersistence, popupRedirectResolver: authSDK.browserPopupRedirectResolver
+    persistence: shared ? authSDK.browserSessionPersistence : authSDK.inMemoryPersistence, popupRedirectResolver: authSDK.browserPopupRedirectResolver
   });
   const provider = new authSDK.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
+  await auth.authStateReady();
   return {
-    store, db: store.getFirestore(app),
+    store, db: store.getFirestore(app), shared,
+    hasSession: () => Boolean(auth.currentUser),
+    async recent() {
+      const user = auth.currentUser;
+      const { claims } = await user.getIdTokenResult();
+      if (Date.now() - claims.auth_time * 1000 > 240000) {
+        await authSDK.reauthenticateWithPopup(user, provider);
+        await user.getIdToken(true);
+      }
+    },
     async signIn() {
-      const { user } = await authSDK.signInWithPopup(auth, provider);
+      const user = auth.currentUser || (await authSDK.signInWithPopup(auth, provider)).user;
       if (!user.emailVerified) throw new Problem(403, 'A verified Google account is required.');
       return user;
     },
     async close() {
-      try { await authSDK.signOut(auth); } finally { await core.deleteApp(app); }
+      try { await authSDK.signOut(auth); } finally { if (!shared) await core.deleteApp(app); }
     }
   };
 }
@@ -94,9 +105,18 @@ export class GoogleDesk {
 
   async signIn() {
     const identity = await this.connection.signIn();
+    if (!identity) throw new Problem(401, 'Sign in with Google.');
     const admin = await digest('reviewer/' + identity.uid) === this.config.reviewerHash;
     if (admin) await verifyRules(this.connection);
-    this.user = { admin, id: identity.uid, login: identity.displayName || 'Google account' };
+    this.user = { admin, owner: admin, id: identity.uid, login: identity.displayName || 'Google account' };
+    if (this.connection.shared) {
+      try { await this.store.getDoc(this.store.doc(this.db, 'deskCheck', 'roles')); }
+      catch (error) {
+        if (error.code === 'permission-denied') return; // pre-migration project
+        throw error;
+      }
+      await register(this, identity);
+    }
   }
 
   close() {
@@ -105,7 +125,7 @@ export class GoogleDesk {
     this.connection.close().catch(() => {});
   }
 
-  get canPublish() { return this.#publisher?.user?.admin === true; }
+  get canPublish() { return this.unified ? !!this.publisherStatus?.ready : this.#publisher?.user?.admin === true; }
 
   async publisher(token) {
     if (!this.user.admin || this.#closed) throw new Problem(403, 'Owner access required.');
@@ -219,6 +239,7 @@ export class GoogleDesk {
     if (!['changes', 'declined', 'approved'].includes(action) || (action !== 'approved' && !feedback.trim())) {
       throw new Problem(400, 'Choose a decision and add feedback.');
     }
+    if (this.unified) return decide(this, item, action, feedback);
     if (action === 'approved' && !this.canPublish) throw new Problem(403, 'Connect your GitHub publishing token first.');
     const s = this.store;
     const ref = s.doc(this.db, submissions, item.id);
@@ -262,4 +283,12 @@ export class GoogleDesk {
       tx.update(ref, { status: 'approved', version: row.version + 1, updated: s.serverTimestamp() });
     });
   }
+}
+
+
+let sharedConnection;
+export async function sharedDesk() {
+  const config = configFromPage();
+  sharedConnection ||= connectGoogle(config, true).catch(error => { sharedConnection = null; throw error; });
+  return new GoogleDesk(await sharedConnection, config);
 }

@@ -1,0 +1,41 @@
+---
+layout: default
+title: Editorial dashboard
+page_id: editorial
+description: Manage authors, articles and the editorial calendar.
+permalink: /admin/
+editor: true
+desk_script: administration.js
+noindex: true
+---
+<section class="wrap editorial">
+  <script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
+  <div id="article-index" hidden>
+    {% for post in site.posts %}{% include post-author.html post=post %}
+    <a data-path="{{ post.path | escape }}" data-credit="{{ author_name | escape }}" href="{{ post.url | relative_url | escape }}">{{ post.title | escape }}</a>
+    {% endfor %}
+  </div>
+  <div id="welcome" class="access-card">
+    <div class="eyebrow">Mohammad Ilyas · Administration</div>
+    <h1>Editorial dashboard</h1>
+    <p>Sign in with your Google account to review submissions, manage authors and publish articles.</p>
+    <button class="btn" id="google-login" disabled>Continue with Google <span aria-hidden="true">→</span></button>
+    <p><a href="/contribute/">Write as a contributor</a> · <a href="/write/">Open writing desk</a></p>
+  </div>
+  <div class="editorial-shell" id="dashboard" hidden>
+    <div class="editorial-user">
+      <strong id="identity"></strong>
+      <button id="sign-out" class="quiet">Sign out</button>
+    </div>
+    <nav id="editorial-nav" aria-label="Editorial dashboard"></nav>
+    <div class="editorial-main">
+      <div class="editorial-heading">
+        <h1 id="heading" tabindex="-1">Overview</h1>
+        <a class="btn" href="/write/#new">+ New article</a>
+      </div>
+      <div id="workspace"></div>
+    </div>
+  </div>
+  <p role="status" aria-live="polite" id="admin-status"></p>
+  <noscript>Enable JavaScript for Google sign-in.</noscript>
+</section>

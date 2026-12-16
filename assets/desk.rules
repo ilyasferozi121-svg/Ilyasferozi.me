@@ -1,0 +1,145 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function googleUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+    function ownerId() { return 'REVIEWER_UID'; }
+    function owner() { return googleUser() && request.auth.uid == ownerId(); }
+    function recent() { return request.auth.token.auth_time * 1000 > request.time.toMillis() - 300000; }
+    function account(uid) { return /databases/$(database)/documents/deskAccounts/$(uid); }
+    function profile(uid) { return /databases/$(database)/documents/deskProfiles/$(uid); }
+    function active(uid) {
+      return exists(account(uid)) && !get(account(uid)).data.blocked
+        && (!exists(profile(uid)) || !('status' in get(profile(uid)).data));
+    }
+    function member() { return googleUser() && active(request.auth.uid); }
+    function editor() { return member() && (owner() || get(account(request.auth.uid)).data.role == 'admin'); }
+    function author(uid) { return member() && request.auth.uid == uid && !owner(); }
+    function accepting(key) {
+      let settings = /databases/$(database)/documents/deskSystem/settings;
+      return !exists(settings) || get(settings).data[key] == true;
+    }
+    function audited(id, action, target) {
+      let log = /databases/$(database)/documents/deskEvents/$(id);
+      return !exists(log) && getAfter(log).data.actor == request.auth.uid
+        && getAfter(log).data.action == action && getAfter(log).data.target == target;
+    }
+    function short(value, limit) {
+      return value is string && value.size() <= limit;
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(['name','headline','bio','location','institution','interests','education','experience','website','linkedin','orcid','photo'])
+        && (!('photo' in d) || (short(d.photo,20000) && d.photo.size() > 300
+          && d.photo.matches('^/9j/[A-Za-z0-9+/]+={0,2}$')))
+        && short(d.name,90) && short(d.headline,140) && short(d.bio,3000)
+        && short(d.location,90) && short(d.institution,150) && short(d.interests,600)
+        && short(d.education,1500) && short(d.experience,1500) && short(d.website,300)
+        && short(d.linkedin,300) && short(d.orcid,300);
+    }
+    function validPost(d) {
+      return d.keys().hasOnly(['title','summary','topics','body'])
+        && short(d.title,140) && short(d.summary,400) && short(d.topics,150) && short(d.body,40000);
+    }
+    function submittedByAuthor(id, d) {
+      return author(d.uid) && d.keys().hasOnly(['uid','kind','status','data','feedback','version','updated'])
+        && (d.status == 'draft' || (d.status == 'pending' &&
+          (d.kind == 'post' ? accepting('articles') : (exists(profile(d.uid)) || accepting('applications'))))) && d.feedback == '' && d.updated == request.time
+        && d.data is map && d.version is int
+        && ((d.kind == 'profile' && id == 'profile-' + d.uid && validProfile(d.data)
+            && (d.status == 'draft' || 'photo' in d.data))
+          || (d.kind == 'post' && id.matches('^[a-f0-9-]{36}$') && exists(profile(d.uid)) && validPost(d.data)));
+    }
+    match /deskCheck/owner { allow get: if owner(); }
+    match /deskCheck/roles { allow get: if googleUser(); }
+    match /deskCheck/profilePhotos { allow get: if googleUser(); }
+    match /deskAccounts/{uid} {
+      allow get: if googleUser() && (request.auth.uid == uid || editor());
+      allow list: if editor();
+      allow create: if googleUser() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','email','created','role','blocked'])
+        && request.resource.data.email == request.auth.token.email
+        && short(request.resource.data.name,120)
+        && request.resource.data.created == request.time
+        && request.resource.data.role == 'member' && request.resource.data.blocked == false;
+      function grant() {
+        let next = request.resource.data;
+        return next.diff(resource.data).affectedKeys().hasOnly(['role','blocked','event'])
+          && next.blocked is bool && next.role in ['member','admin']
+          && ((owner() && recent() && (next.role != 'admin' || resource.data.role == 'admin'
+              || (active(uid) && exists(profile(uid)))))
+            || (resource.data.role == 'member' && next.role == 'member' && !owner()))
+          && audited(next.event, next.role + (next.blocked ? '-blocked' : '-active'), uid);
+      }
+      allow update: if (editor() && uid != ownerId() && request.auth.uid != uid && grant())
+        || (googleUser() && uid == request.auth.uid && resource.data.email == ''
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']));
+      match /library/{part} {
+        allow read, write: if request.auth.uid == uid && editor();
+      }
+    }
+    match /deskSystem/settings {
+      allow get: if member();
+      allow create, update: if editor()
+        && request.resource.data.keys().hasOnly(['applications','articles','event'])
+        && request.resource.data.applications is bool && request.resource.data.articles is bool
+        && audited(request.resource.data.event,'settings','desk');
+    }
+    match /deskSystem/publisher { allow get: if editor(); }
+    match /deskEvents/{id} {
+      allow read: if editor();
+      allow create: if editor() && request.resource.data.actor == request.auth.uid
+        && request.resource.data.time == request.time
+        && request.resource.data.keys().hasOnly(['actor','time','action','target'])
+        && short(request.resource.data.target,180)
+        && request.resource.data.action in ['admin-active','admin-blocked','member-active','member-blocked',
+           'settings','changes','declined'];
+    }
+    match /deskProfiles/{uid} {
+      allow get: if googleUser() && (uid == request.auth.uid || editor());
+      allow list: if editor();
+      // Only the publisher can write an approved identity, including its public handle and blob SHA.
+    }
+    match /deskSubmissions/{id} {
+      allow read: if (editor() && resource.data.status in ['pending','publishing','approved'])
+        || author(resource.data.uid);
+      allow create: if submittedByAuthor(id, request.resource.data) && request.resource.data.version == 1;
+      function decision() {
+        let old = resource.data;
+        let next = request.resource.data;
+        let job = /databases/$(database)/documents/deskJobs/$(next.event);
+        return editor() && old.uid != request.auth.uid && old.status == 'pending'
+          && next.diff(old).affectedKeys().hasOnly(['status','feedback','version','updated','event'])
+          && next.version == old.version + 1 && next.updated == request.time && short(next.feedback,800)
+          && ((next.status in ['changes','declined'] && next.feedback.size() > 0 && audited(next.event,next.status,id))
+            || (next.status == 'publishing' && active(old.uid) && !exists(job)
+              && getAfter(job).data.actor == request.auth.uid && getAfter(job).data.kind == 'review'
+              && getAfter(job).data.payload.id == id && getAfter(job).data.payload.version == next.version));
+      }
+      allow update: if decision() || (submittedByAuthor(id, request.resource.data)
+        && resource.data.uid == request.resource.data.uid && resource.data.kind == request.resource.data.kind
+        && request.resource.data.version == resource.data.version + 1
+        && (resource.data.status in ['draft','changes']
+          || (resource.data.kind == 'profile' && resource.data.status in ['approved','declined'])));
+    }
+    match /deskJobs/{id} {
+      allow read: if editor();
+      allow create: if editor() && id.matches('^[a-f0-9-]{36}$')
+        && request.resource.data.keys().hasOnly(['actor','kind','payload','state','created'])
+        && request.resource.data.actor == request.auth.uid
+        && request.resource.data.created == request.time && request.resource.data.state == 'queued'
+        && request.resource.data.payload is map
+        && request.resource.data.kind in ['review','article','delete','picture','profile','remove','guest'];
+      match /parts/{part} {
+        allow get: if editor();
+        allow create: if editor() && part.matches('^[0-9]{1,2}$') && int(part) < 16
+          && !exists(/databases/$(database)/documents/deskJobs/$(id))
+          && getAfter(/databases/$(database)/documents/deskJobs/$(id)).data.kind == 'picture'
+          && request.resource.data.keys().hasOnly(['content']) && short(request.resource.data.content,420000);
+      }
+    }
+  }
+}

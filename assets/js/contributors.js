@@ -1,6 +1,7 @@
 import { Desk, issueForm, issueLink } from './contributor-github.js?v=6';
 import { makeReviewKey, Problem, validate, validPhoto } from './contributor-data.js?v=6';
-import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js?v=6';
+import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=7';
+import { watchAccess, read } from './desk-access.js';
 import { setupPanel } from './contributor-setup.js?v=6';
 import { manageAuthors } from './author-management.js?v=6';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
@@ -13,7 +14,12 @@ const login = byId('desk-login');
 const signInPanel = byId('desk-signin');
 const googleButton = byId('desk-google');
 const googleConfig = googleButton && JSON.parse(byId('desk-firebase-config').textContent);
-let closeSetup;
+let closeSetup, stopWatching;
+const archive = location.hash === '#legacy-inbox';
+if (archive && byId('legacy-login')) {
+  byId('legacy-login').hidden = false;
+  byId('legacy-login').open = true;
+}
 const setupRequested = () => !googleConfig && location.hash === '#google-setup';
 if (setupRequested()) byId('google-setup').open = true;
 const key = byId('desk-token');
@@ -69,6 +75,7 @@ function discard() {
 }
 
 function logout() {
+  stopWatching?.();
   closeSetup?.();
   closeSetup = null;
   desk?.close();
@@ -318,7 +325,11 @@ function show(item) {
       });
     };
     actions.append(button('Save draft', () => send(false)));
-    if (desk.google) actions.append(button('Submit for review', () => send(true), 'btn'));
+    if (desk.google) {
+      const submit = button('Submit for review', () => send(true), 'btn');
+      submit.disabled = desk.unified && desk.settings && (profile ? !state.profile && !desk.settings.applications : !desk.settings.articles);
+      actions.append(submit);
+    }
     else if (desk.publicKey) actions.append(button('Prepare submission', () => send(true), 'btn'));
     else work.append(node('p', 'The editor has not opened the review inbox yet. You can save your draft and check back later.', 'desk-feedback'));
     work.append(node('p', 'Fields marked * are required for review.', 'desk-note'), form);
@@ -328,6 +339,10 @@ function show(item) {
     feedback.maxLength = 800;
     feedback.rows = 3;
     note.append(feedback);
+    if (desk.unified && item.status === 'publishing') {
+      work.append(node('p', 'This version is locked in the publishing queue.'), link('Check publication status', '/admin/#queue'));
+      return;
+    }
     if (item.status === 'publishing') {
       work.append(node('p', 'This version is locked. If GitHub did not confirm publication, reconnect your publishing token and retry.'));
     } else work.append(note);
@@ -350,7 +365,7 @@ function show(item) {
         if (current !== desk) return '';
         state.items = state.items.filter(row => row !== item);
         render();
-        return action === 'approved' ? 'GitHub confirmed publication. Pages is rebuilding.' : (desk.google ? 'Decision sent to the author.' : 'Encrypted feedback sent. Issue closed.');
+        return action === 'approved' ? (current.unified ? 'Approved and queued. Follow progress in the dashboard.' : 'GitHub confirmed publication. Pages is rebuilding.') : (desk.google ? 'Decision sent to the author.' : 'Encrypted feedback sent. Issue closed.');
       });
     };
     if (item.status !== 'publishing') {
@@ -361,7 +376,7 @@ function show(item) {
     if (item.restricted) work.append(node('p', 'This author is suspended or removed. Publication is blocked.', 'desk-feedback'));
     const missingPhoto = profile && item.status !== 'publishing' && !validPhoto(item.data.photo);
     if (missingPhoto) work.append(node('p', 'Request a profile picture before approving this submission.', 'desk-feedback'));
-    publish.disabled = !!item.restricted || missingPhoto || (desk.google && !desk.canPublish);
+    publish.disabled = (desk.unified && item.uid === state.user.id) || !!item.restricted || missingPhoto || (desk.google && !desk.canPublish);
     if (item.restricted || missingPhoto) delete publish.dataset.publish;
     actions.append(publish);
   } else if (item.status === 'prepared') {
@@ -451,7 +466,17 @@ function render() {
     return;
   }
   const editProfile = () => show({ kind: 'profile', data: profile?.data || {} });
-  if (user.admin && desk.google && !desk.canPublish) publishingPanel();
+  if (desk.unified && (user.admin || user.staff)) {
+    const home = node('a', 'Dashboard', 'btn secondary');
+    home.href = '/admin/';
+    tools.append(home);
+    if (user.admin && !desk.canPublish) tools.append(node('p', 'Publishing setup is pending. You can still send feedback.'));
+  }
+  if (user.admin && desk.google && !desk.unified && !desk.canPublish) publishingPanel();
+  if (desk.unified && !user.admin && desk.settings) {
+    if (!profile && !desk.settings.applications) tools.append(node('p','New applications are paused. You can still save drafts.'));
+    if (profile && !desk.settings.articles) tools.append(node('p','Article submissions are paused. You can still save drafts.'));
+  }
   if (user.admin && !desk.google && !googleConfig) {
     tools.append(button('Set up Google sign-in', openSetup, 'btn'));
   }
@@ -526,6 +551,7 @@ login.addEventListener('submit', event => {
   key.value = '';
   run(async () => {
     await desk.signIn();
+    if (googleConfig && (!archive || !desk.user.admin)) throw new Problem(403, 'Use Google for new work. GitHub drafts can be exported from the recovery page.');
     await refresh();
     if (state?.user.admin && setupRequested()) openSetup();
     if (state?.user.admin && location.hash === '#authors') await loadAuthors();
@@ -534,6 +560,7 @@ login.addEventListener('submit', event => {
 });
 management.onclick = () => {
   if (!state?.user.admin || busy || !discard()) return;
+  if (desk.unified) { location.assign('/admin/#authors'); return; }
   run(async () => {
     if (managing) await refresh();
     else await loadAuthors();
@@ -549,32 +576,45 @@ byId('desk-refresh').onclick = () => {
 };
 byId('desk-out').onclick = () => { if (discard()) logout(); };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
-window.addEventListener('pagehide', logout);
+window.addEventListener('pagehide', () => { if (!desk?.google) logout(); });
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 if (!window.isSecureContext || !window.crypto?.subtle || !AbortSignal.any) {
   notify('Open the HTTPS version of this site in a current browser to sign in.', true);
 } else {
   key.disabled = login.querySelector('button').disabled = false;
   status.textContent = '';
   if (googleButton) {
-    googleButton.disabled = false;
-    googleButton.onclick = async () => {
+    const start = async auto => {
       if (busy || desk) return;
       signInPanel.inert = true;
-      notify('Opening Google sign-in…');
       try {
-        const connection = await connectGoogle(googleConfig);
-        desk = new GoogleDesk(connection, googleConfig);
+        const current = await sharedDesk();
+        if (auto && !current.connection.hasSession()) return;
+        desk = current;
         await run(async () => {
-          await desk.signIn();
+          await current.signIn();
+          if (current.unified) {
+            if (current.user.admin && location.hash === '#authors') { location.replace('/admin/#authors'); return ''; }
+            if (current.user.admin && location.hash === '#profile' && !current.user.owner) {
+              current.user.staff = true;
+              current.user.admin = false;
+            }
+            current.settings = await read(current,'deskSystem','settings');
+            stopWatching = watchAccess(current, logout);
+          }
           await refresh();
           if (state?.user.admin && location.hash === '#authors') await loadAuthors();
           return 'Signed in with Google.';
         });
       } catch (error) {
-        notify(friendlyGoogleError(error), true);
+        if (!auto) notify(friendlyGoogleError(error), true);
       } finally {
         signInPanel.inert = false;
+        googleButton.disabled = false;
       }
     };
+    googleButton.onclick = () => start(false);
+    if (!archive) start(true);
+    else googleButton.disabled = false;
   }
 }

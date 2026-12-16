@@ -29,18 +29,19 @@ noindex: true
       <p>Use Google to submit your profile and save private drafts across devices. You won’t need a GitHub account.</p>
       <button class="btn secondary desk-google" type="button" disabled id="desk-google">Continue with Google</button>
       <p class="desk-note">Google submissions go directly to the editor through Firebase. Your email address stays off your public profile.</p>
-      <details><summary>Use your existing GitHub desk</summary>
+      <p><a href="/recover/">Recover a previous GitHub draft</a></p>
+      <details id="legacy-login" hidden><summary>Owner archive for previous GitHub submissions</summary>
       {% else %}
       <h2>Sign in with GitHub</h2>
       {% endif %}
       <form id="desk-login" method="post">
-      <p>Use your own fine-grained personal access token. Authors only need public read access.</p>
+      <p>Use the owner token and review key only for existing encrypted issues.</p>
       <label>Personal access token<input type="password" id="desk-token" required disabled autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="key-privacy"></label>
       <p id="key-privacy" class="desk-note">Your token stays in this tab and goes directly to GitHub. You’ll need the same token and browser to reopen saved drafts. Sign out when finished.</p>
       <div class="actions"><button class="btn" disabled>Sign in</button><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token</a></div>
       </form>
       {% if google %}</details>{% endif %}
-      <details id="google-setup">
+      <details id="google-setup"{% if google %} hidden{% endif %}>
         <summary>Site owner review</summary>
         {% if google %}
         <p>Sign in with your reviewer Google account and choose Manage authors or Review submissions. To publish, connect an owner GitHub token with Contents read and write access for this repository.</p>

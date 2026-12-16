@@ -73,7 +73,7 @@ function formatSource(source, name) {
 // The two desks own authentication, storage, approval and publishing. This
 // view only edits the current form and calls its existing save operation.
 export function openWritingRoom({ fields, save, status, savedLabel, onClose, initialDirty,
-  pictures, articlePicture, safeImageUrl, uploadImage }) {
+  pictures, articlePicture, safeImageUrl, uploadImage, queuedPictures }) {
   if (document.querySelector('.writing-room[open]') || !fields.body.isConnected) return;
   const dialog = document.querySelector('#writing-room-template').content.firstElementChild.cloneNode(true);
   const find = selector => dialog.querySelector(selector);
@@ -340,13 +340,14 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
   const imageUrl = imageForm.elements.url, thumbnail = find('.room-image-choice img');
   const imageStatus = find('.room-image-status'), submitImage = find('.room-image [type=submit]');
   const localUploads = new Map();
-  const previewImage = src => admin ? localUploads.get(src) || safeImageUrl(src) : pictures.get(src);
+  const previewImage = src => admin ? localUploads.get(src) || queuedPictures?.get(src) || safeImageUrl(src) : pictures.get(src);
   let originalImage, selectedFile, preparedImage, imageRange;
   if (admin) {
     imageUrl.parentNode.hidden = false;
     imageFile.accept += ',image/gif';
   }
-  find('.room-image-note').textContent = admin ?
+  find('.room-image-note').textContent = queuedPictures ?
+    'JPG, PNG, WebP or GIF up to 3 MB. Images are queued for public release even while the article is a draft.' : admin ?
     'JPG, PNG, WebP or GIF up to 3 MB. Uploading makes the file public on GitHub immediately, even while the article is a draft.' :
     'JPG, PNG or WebP up to 12 MB. A compressed copy stays with your article and becomes public only after approval.';
 

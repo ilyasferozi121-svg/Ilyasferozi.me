@@ -1,0 +1,164 @@
+import { createHash } from 'node:crypto';
+import '../../assets/js/editor-content.js';
+import '../../assets/js/editor-media.js';
+import { digest, googlePublication, profileFile, submissionData, validHandle, validate } from '../../assets/js/contributor-data.js';
+import { Conflict } from './storage.mjs';
+
+const content = globalThis.IlyasEditorContent;
+const media = globalThis.EditorMedia;
+const post = /^_posts\/(\d{4}-\d\d-\d\d)-([\p{L}\p{N}_-]+)\.(md|markdown|html)$/u;
+const picture = /^source-assets\/blog\/\d{4}\/(?:0[1-9]|1[0-2])\/[a-f0-9-]{36}(?:-\d{2,5}w)?\.(jpg|png|gif|webp)$/;
+function check(ok, message = 'Invalid publication request.') {
+  if (!ok) throw new Conflict(message);
+}
+function clean(value, regex) {
+  check(typeof value === 'string' && regex.test(value));
+  return value;
+}
+const uid = value => clean(value,/^[\w-]{1,128}$/);
+export const blobSHA = text => createHash('sha1').update('blob '+Buffer.byteLength(text)+'\0').update(text).digest('hex');
+function expected(snapshot,path,sha) {
+  check((sha === null || /^[0-9a-f]{40}$/.test(sha)) && (snapshot.files.get(path) || null) === sha,
+    'The published file changed. Refresh and review the latest version.');
+}
+export async function privileges(db, actor, ownerHash) {
+  uid(actor);
+  const owner = await digest('reviewer/'+actor) === ownerHash;
+  const account = await db.read('deskAccounts/'+actor);
+  const profile = await db.read('deskProfiles/'+actor);
+  check(account && !account.data.blocked && !profile?.data.status && (owner || (account.data.role === 'admin' && profile)),
+    'Publishing access has changed. Ask the owner to review this action.');
+  return { owner, profile:profile?.data };
+}
+
+function article(snapshot,p,editor,original,created) {
+  const [,date,slug,format] = clean(p.path,post).match(post);
+  check(format !== 'html');
+  const v = p.values;
+  check(typeof v?.title === 'string' && v.title.length <= 180 && typeof v.body === 'string' && v.body.length <= 200000);
+  check(Object.values(v).every(x=>['string','number','boolean'].includes(typeof x)));
+  check(v.date === date && new Date(date+'T00:00:00Z').toISOString().startsWith(date)
+    && date <= new Date(created.getTime()+18000000).toISOString().slice(0,10), 'Invalid publication date.');
+  check(!content.checkContent(v).some(w=>w.severity === 'error'), 'Run article checks and fix the marked problems.');
+  // Repository metadata is trusted only from the exact revision being edited.
+  const parsed = original && content.parsePost(original);
+  const lines = parsed?.frontmatterLines || [];
+  if (parsed) check(v.slug === (parsed.values.slug || slug), 'The article URL cannot be changed.');
+  else {
+    check(slug === v.slug && content.slugify(slug) === slug);
+    check(![...snapshot.files.keys()].some(path => content.slugify(path.match(post)?.[2] || ' ') === slug && post.test(path)),
+      'This URL is already in use. Choose another article address.');
+    if (!editor.owner) {
+      check(validHandle(editor.profile.handle));
+      lines.push('author_handle: '+JSON.stringify(editor.profile.handle));
+    }
+  }
+  // No executable Liquid, raw HTML or arbitrary kramdown attributes from the desk.
+  const plain = v.body.replace(/\{:(?:\s+(?:width|height)="\d{1,5}"|\s+(?:sizes|srcset)="[a-zA-Z0-9 :/.%(),_-]+")+\s*\}/g,'');
+  check(!/<[!/?a-z]|\{[%{:|]|(?:javascript|vbscript)\s*:|\(\s*data\s*:/i.test(plain),
+    'Use Markdown without raw HTML, scripts, or template tags.');
+  check(!v.cover_srcset || /^[\w :/.%(),-]+$/.test(v.cover_srcset));
+  const text = content.serializePost({...v, last_modified_at:''}, {
+    originalFrontmatter:lines, lastModifiedAt:parsed ? created.toISOString() : ''
+  });
+  return {path:p.path,text};
+}
+
+async function image(db,snapshot,id,p) {
+  const path = clean(p.path,picture);
+  expected(snapshot,path,null);
+  check(Number.isInteger(p.count) && p.count >= 1 && p.count <= 11);
+  const parts = [];
+  for (let i=0; i<p.count; i++) {
+    const part = await db.read('deskJobs/'+id+'/parts/'+i);
+    check(part && typeof part.data.content === 'string' && part.data.content.length <= 400000);
+    parts.push(part);
+  }
+  const b64 = parts.map(v=>v.data.content).join('');
+  const bytes = Buffer.from(b64,'base64');
+  const format = media.identify(bytes);
+  check(bytes.length <= 3145728 && bytes.toString('base64') === b64 && format && path.endsWith('.'+format.extension));
+  const size = media.headerDimensions(bytes,format);
+  if (size) media.checkDimensions(size.width,size.height);
+  return {changes:[{path,bytes}], finish:parts.map(part=>({path:part.path}))};
+}
+
+export async function planChanges(db,snapshot,job,ownerHash) {
+  const {kind,payload:p,actor,created} = job.data;
+  const id = job.path.split('/')[1];
+  const editor = await privileges(db,actor,ownerHash);
+  let changes = [], finish = [];
+  if (kind === 'picture') return image(db,snapshot,id,p);
+  if (kind === 'article' || kind === 'delete') {
+    const path = clean(p.path,post);
+    expected(snapshot,path,p.sha);
+    if (kind === 'delete') {
+      check(p.sha && p.confirm === path.slice(7));
+      changes.push({path});
+    } else {
+      changes.push(article(snapshot,p,editor,p.sha && await snapshot.text(path),created));
+      const assets = changes[0].text.match(/source-assets\/blog\/\d{4}\/\d\d\/[a-f0-9-]{36}(?:-\d+w)?\.(?:jpg|png|gif|webp)/g) || [];
+      for (const asset of assets) check(snapshot.files.has(asset),'A picture is still pending. Retry after it is published.');
+    }
+  } else if (kind === 'review' || kind === 'guest') {
+    const ref = 'deskSubmissions/'+clean(p.id,/^[\w-]{1,150}$/);
+    const record = await db.read(ref);
+    const row = record?.data;
+    const edit = kind === 'guest';
+    check(row && row.version === p.version && (edit ? row.kind === 'post' && row.status === 'approved'
+      : row.status === 'publishing' && row.event === id && row.uid !== actor), 'This submission is no longer pending.');
+    const target = uid(row.uid);
+    const account = await db.read('deskAccounts/'+target);
+    const profile = await db.read('deskProfiles/'+target);
+    check(account && !account.data.blocked && !profile?.data.status, 'Author access has changed.');
+    check(['profile','post'].includes(row.kind));
+    const data = submissionData(row.kind,edit ? p.data : row.data);
+    const date = edit ? row.publicationDate || row.updated : row.updated;
+    const file = await googlePublication({ ...row,id:p.id,data,updated:{toDate:()=>date} },profile?.data);
+    if (edit) check(typeof p.sha === 'string');
+    if (edit && !row.publicationDate) {
+      const paths = [...snapshot.files.keys()].filter(path=>post.test(path) && path.endsWith('-essay-'+p.id+'.html'));
+      check(paths.length === 1);
+      file.path = paths[0];
+    }
+    expected(snapshot,file.path,edit ? p.sha : file.sha || null);
+    changes.push(file);
+    if (row.kind === 'profile') finish.push({
+      path:'deskProfiles/'+target, time:profile?.time || null,
+      data:{handle:file.handle,sha:blobSHA(file.text),data}
+    });
+    finish.push({path:ref,time:record.time,mask:true,data:{
+      status:'approved',version:row.version+1,updated:new Date(),publicationDate:date,publicationPath:file.path,...(edit && {data})
+    }});
+  } else if (kind === 'profile' || kind === 'remove') {
+    const target = uid(p.uid);
+    const account = await db.read('deskAccounts/'+target);
+    const record = await db.read('deskProfiles/'+target);
+    check(account && record?.data.handle && target !== actor && await digest('reviewer/'+target) !== ownerHash);
+    check(account.data.role === 'member', 'Demote this administrator before changing their public profile.');
+    const {handle,sha} = record.data;
+    check(validHandle(handle) && p.sha === sha);
+    const path = '_authors/'+handle+'.html';
+    expected(snapshot,path,sha);
+    if (kind === 'profile') {
+      const data = validate('profile',p.data,true);
+      const file = profileFile({handle,sha},data);
+      changes.push(file);
+      finish.push({...record,data:{...record.data,sha:blobSHA(file.text),data}});
+    } else {
+      check(p.confirm === handle && typeof p.removePosts === 'boolean');
+      changes.push({path});
+      for (const path of snapshot.files.keys()) {
+        if (!post.test(path)) continue;
+        const text = await snapshot.text(path);
+        const head = text.split('\n---\n')[0];
+        const author = head.split('\n').find(line=>line.startsWith('author_handle:'));
+        if (author !== 'author_handle: '+JSON.stringify(handle)) continue;
+        const credit = 'author_credit: '+JSON.stringify(record.data.data.name);
+        changes.push(p.removePosts ? {path} : {path,text:text.replace(author,()=>credit)});
+      }
+      finish.push({...record,data:{status:'removed'}});
+    }
+  } else throw new Conflict('Unknown job type.');
+  return {changes,finish};
+}

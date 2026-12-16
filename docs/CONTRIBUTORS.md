@@ -1,5 +1,7 @@
 # Contributor desk
 
+New work uses Google. See [Google administration](ADMIN.md) for the current shared dashboard and publisher. Use [draft recovery](https://ilyasferozi.me/recover/) for earlier encrypted local drafts. The previous setup and direct GitHub publishing instructions below cover the transition period and archive.
+
 Use [Write with us](https://ilyasferozi.me/contribute/) over HTTPS. The owner approves profiles before writers can submit articles and reviews every article before it goes live on GitHub Pages. Each published profile has a homepage at `/authors/<handle>/`. Both sign-in methods use the same website and repository. They have separate accounts, drafts and inboxes.
 
 ## Enable Google sign-in as the site owner

@@ -1,0 +1,133 @@
+import { digest, Problem } from './contributor-data.js?v=6';
+
+export const configFromPage = () => JSON.parse(document.getElementById('desk-firebase-config').textContent);
+export const roleError = () => new Problem(403, 'This account cannot access the writing desk. Contact the site owner.');
+export const documentRef = (desk, ...path) => desk.store.doc(desk.db, ...path);
+export const read = async (desk, ...path) => (await desk.store.getDoc(documentRef(desk, ...path))).data();
+export async function rows(desk, collection, ...filters) {
+  const s = desk.store;
+  const snapshot = await s.getDocs(s.query(s.collection(desk.db, collection), ...filters));
+  return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+}
+
+export async function register(desk, identity) {
+  const s = desk.store;
+  const uid = identity.uid;
+  const ref = documentRef(desk, 'deskAccounts', uid);
+  const account = await s.runTransaction(desk.db, async tx => {
+    const previous = (await tx.get(ref)).data();
+    if (previous) {
+      if (!previous.email) tx.update(ref, { email: identity.email });
+      return previous;
+    }
+    const record = {
+      email: identity.email, name: (identity.displayName || identity.email).slice(0,120),
+      role: 'member', blocked: false, created: s.serverTimestamp()
+    };
+    tx.set(ref, record);
+    return record;
+  });
+  if (account.blocked || (await read(desk, 'deskProfiles', uid))?.status) throw roleError();
+  const owner = await digest('reviewer/' + uid) === desk.config.reviewerHash;
+  desk.user = { id: uid, login: identity.displayName || identity.email, owner, admin: owner || account.role === 'admin' };
+  desk.unified = true;
+  if (desk.user.admin) desk.publisherStatus = await read(desk, 'deskSystem', 'publisher');
+}
+
+// The UI follows the same access documents that rules check on every request.
+export function watchAccess(desk, onLoss) {
+  const { id, admin, owner } = desk.user;
+  let stopped = false;
+  async function check() {
+    if (stopped || document.hidden) return;
+    try {
+      const account = await read(desk, 'deskAccounts', id);
+      if (!account || account.blocked || (!owner && admin && account.role !== 'admin') ||
+          (await read(desk, 'deskProfiles', id))?.status) throw roleError();
+    } catch (error) {
+      if (!stopped && (error.code === 'permission-denied' || error instanceof Problem)) {
+        stop();
+        onLoss();
+      }
+    }
+  }
+  const timer = setInterval(check, 60000);
+  document.addEventListener('visibilitychange', check);
+  function stop() {
+    stopped = true;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', check);
+  }
+  return stop;
+}
+
+function audit(desk, tx, action, target) {
+  const event = crypto.randomUUID();
+  tx.set(documentRef(desk, 'deskEvents', event), {
+    actor: desk.user.id, action, target, time: desk.store.serverTimestamp()
+  });
+  return event;
+}
+
+export async function changeAccess(desk, account, change) {
+  if (!desk.user.admin || account.id === desk.user.id) throw roleError();
+  const ref = documentRef(desk, 'deskAccounts', account.id);
+  if (desk.user.owner) await desk.connection.recent();
+  return desk.store.runTransaction(desk.db, async tx => {
+    const current = (await tx.get(ref)).data();
+    if (!current || account.role !== current.role || account.blocked !== current.blocked)
+      throw new Problem(409, 'Account changed. Refresh and try again.');
+    const { role, blocked } = { ...current, ...change };
+    const event = audit(desk, tx, role + (blocked ? '-blocked' : '-active'), account.id);
+    tx.update(ref, { role, blocked, event });
+  });
+}
+
+export async function saveSettings(desk, applications, articles) {
+  const batch = desk.store.writeBatch(desk.db);
+  const event = audit(desk, batch, 'settings', 'desk');
+  batch.set(documentRef(desk, 'deskSystem', 'settings'), { applications, articles, event });
+  await batch.commit();
+}
+
+function addJob(desk, batch, kind, payload, id = crypto.randomUUID()) {
+  if (!desk.user.admin || !desk.publisherStatus?.ready)
+    throw new Problem(503, 'Publishing is waiting for the owner to connect GitHub Actions.');
+  batch.set(documentRef(desk, 'deskJobs', id), {
+    kind, payload, actor: desk.user.id, state: 'queued', created: desk.store.serverTimestamp()
+  });
+  return id;
+}
+
+export async function enqueue(desk, kind, payload) {
+  const batch = desk.store.writeBatch(desk.db);
+  const id = addJob(desk, batch, kind, JSON.parse(JSON.stringify(payload)));
+  await batch.commit();
+  return id;
+}
+
+export async function stagePicture(desk, path, content) {
+  if (!content.length || content.length > 4194304) throw new Problem(400, 'Choose a picture up to 3 MB.');
+  const batch = desk.store.writeBatch(desk.db);
+  const parts = [];
+  for (let start = 0; start < content.length; start += 400000) parts.push(content.slice(start, start + 400000));
+  const id = addJob(desk, batch, 'picture', { path, count: parts.length });
+  parts.forEach((part, index) => batch.set(documentRef(desk, 'deskJobs', id, 'parts', String(index)), { content: part }));
+  await batch.commit();
+  return id;
+}
+
+export async function decide(desk, item, action, feedback) {
+  if (item.uid === desk.user.id) throw new Problem(403, 'Another administrator must review this submission.');
+  const ref = documentRef(desk, 'deskSubmissions', item.id);
+  return desk.store.runTransaction(desk.db, async tx => {
+    const row = (await tx.get(ref)).data();
+    if (row?.status !== 'pending' || row.version !== item.version || row.uid !== item.uid)
+      throw new Problem(409, 'This version has already been reviewed. Refresh the inbox.');
+    const version = row.version + 1;
+    const publish = action === 'approved';
+    const event = publish ? addJob(desk, tx, 'review', { id: item.id, version }) : audit(desk, tx, action, item.id);
+    tx.update(ref, { version, status: publish ? 'publishing' : action, feedback: feedback.trim(),
+      updated: desk.store.serverTimestamp(), event });
+  });
+}

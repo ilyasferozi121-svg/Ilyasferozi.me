@@ -189,5 +189,5 @@
     };
   }
 
-  window.EditorMedia = Object.freeze({ prepare, attributes });
+  (typeof window === 'undefined' ? globalThis : window).EditorMedia = Object.freeze({ prepare, attributes, identify, headerDimensions, checkDimensions });
 })();

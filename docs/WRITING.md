@@ -1,5 +1,9 @@
 # Write and publish as the administrator
 
+Use [Google administration](ADMIN.md) for activation, permissions, private cloud drafts and publication status. Once connected, choose **Continue with Google**. Publishing enters the GitHub Actions queue. The notes below about browser-only drafts, direct GitHub commits and token sign-in apply to the previous owner workflow.
+
+## Previous owner access during migration
+
 Open the [writing desk](https://ilyasferozi.me/write/). The editor verifies the GitHub account `ilyasferozi121-svg` and its administrator permission for `ilyasferozi121-svg/Ilyasferozi.me`; visitors cannot publish articles.
 
 ## Sign in

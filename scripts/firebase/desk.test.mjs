@@ -19,10 +19,10 @@ const post = { title: 'A changing coast', summary: 'Fieldwork', body: 'Notes.\n\
 const denied = err => err.code === 'permission-denied';
 store.setLogLevel('silent');
 
-async function emulator(t) {
+async function emulator(t, unified = false) {
   const directory = await mkdtemp(join(tmpdir(), 'firebase-contributors-'));
   const path = join(directory, 'firestore.rules');
-  const template = await readFile('../../assets/contributor-firestore.rules', 'utf8');
+  const template = await readFile(unified ? '../../assets/desk.rules' : '../../assets/contributor-firestore.rules', 'utf8');
   await writeFile(path, rulesForOwner(template, owner));
   const listener = createServer().listen(0, '127.0.0.1');
   await once(listener, 'listening');
@@ -49,13 +49,15 @@ async function emulator(t) {
   });
 
   return async (uid, provider = 'google.com') => {
-    const app = initializeApp({ projectId: 'demo-ilyas', apiKey: 'test' }, uid);
+    const app = initializeApp({ projectId: 'demo-ilyas', apiKey: 'test' }, uid + '-' + apps.length);
     apps.push(app);
     const db = store.getFirestore(app);
     store.connectFirestoreEmulator(db, '127.0.0.1', port, {
-      mockUserToken: { sub: uid, email_verified: true, firebase: { sign_in_provider: provider } }
+      mockUserToken: { sub: uid, email: uid + "@example.org", email_verified: true, auth_time: Math.floor(Date.now() / 1000), firebase: { sign_in_provider: provider } }
     });
-    const desk = new GoogleDesk({ store, db, signIn: async () => ({ uid }), close: async () => {} }, config);
+    const desk = new GoogleDesk({ store, db, shared: unified, recent: async () => {},
+      signIn: async () => ({ uid, email: uid + '@example.org' }), close: async () => {} }, config);
+    desk.testPort = port;
     await desk.signIn();
     return desk;
   };
@@ -208,4 +210,192 @@ test('photo rules support drafts and block cross-account edits and invalid pictu
   await author.prepare(draft,profile,true);
   assert.equal((await editor.items())[0].data.photo, picture);
   await assert.rejects(store.updateDoc(ref(author),{version:3,updated:store.serverTimestamp(),'data.photo':''}),denied);
+});
+
+import { changeAccess, saveSettings, enqueue, stagePicture, read } from '../../assets/js/desk-access.js';
+
+async function seed(desk, path, fields) {
+  const response = await fetch('http://127.0.0.1:' + desk.testPort + '/v1/projects/demo-ilyas/databases/(default)/documents/' + path,
+    { method: 'PATCH', headers: { authorization: 'Bearer owner', 'Content-Type':'application/json' }, body: JSON.stringify({ fields }) });
+  assert.equal(response.status, 200, await response.text());
+}
+
+test('shared sign-in protects the owner, roles, private drafts and frozen approvals', async t => {
+  const connect = await emulator(t, true);
+  const alice = await connect('alice');
+  const bob = await connect('bob');
+  const chief = await connect(owner);
+  assert.equal(alice.unified, true);
+  assert.equal(chief.user.owner, true);
+  assert.equal(chief.user.admin, true);
+  assert.equal(alice.user.admin, false);
+  const getAccount = async id => ({ id, ...await read(chief, 'deskAccounts', id) });
+  const account = await getAccount('alice');
+  await assert.rejects(store.updateDoc(store.doc(alice.db,'deskAccounts','alice'), {role:'admin'}), denied);
+  await assert.rejects(read(alice, 'deskAccounts','bob'), denied);
+  await assert.rejects(changeAccess(chief, account, { role:'admin' }), denied);
+  await seed(chief, 'deskProfiles/alice', { handle:{stringValue:'alice'} });
+  await changeAccess(chief, account, { role:'admin' });
+  const admin = await connect('alice');
+  assert.ok(admin.user.admin && !admin.user.owner);
+  await assert.rejects(changeAccess(admin, await getAccount(owner), {blocked:true}), denied);
+  await assert.rejects(changeAccess(admin, await getAccount('bob'), {role:'admin'}), denied);
+  await store.setDoc(store.doc(admin.db, 'deskAccounts/alice/library/current'), { content:'private' });
+  await assert.rejects(read(chief, 'deskAccounts/alice/library/current'), denied);
+  await saveSettings(admin, false, true);
+  const draft = await bob.prepare({kind:'profile'}, profile, false);
+  await assert.rejects(read(admin, 'deskSubmissions', draft.id), denied);
+  await assert.rejects(bob.prepare(draft, profile, true), denied);
+  await saveSettings(chief, true, true);
+  const item = await bob.prepare(draft, profile, true);
+  admin.publisherStatus = { ready:true };
+  const job = await stagePicture(admin, 'image.jpg', 'a'.repeat(400100));
+  assert.equal((await read(admin, 'deskJobs', job, 'parts', '1')).content.length, 100);
+  await admin.review(item, 'approved', 'Good');
+  const pending = await read(admin,'deskSubmissions',item.id);
+  assert.equal(pending.status,'publishing');
+  assert.equal((await read(admin,'deskJobs',pending.event)).state,'queued');
+  await assert.rejects(admin.review(item, 'approved',''), /already/);
+  await assert.rejects(bob.prepare(item,profile,true),denied);
+  await changeAccess(admin,await getAccount('bob'),{blocked:true});
+  await assert.rejects(read(bob,'deskSubmissions',item.id), denied);
+  await assert.rejects(connect('bob'),/cannot access/);
+  await changeAccess(chief,await getAccount('alice'),{role:'member'});
+  await assert.rejects(enqueue(admin,'delete',{}),denied);
+  await assert.rejects(saveSettings(admin,true,true),denied);
+});
+
+import { firestore } from '../publisher/storage.mjs';
+import { run } from '../publisher/run.mjs';
+import { DraftCloud } from '../../assets/js/draft-cloud.js';
+import { execFileSync } from 'node:child_process';
+import { mkdir, rm } from 'node:fs/promises';
+import { dirname } from 'node:path';
+
+// An isolated branch exercises the real Firestore REST adapter and Git blob
+// hashes, with no repository credentials or network access beyond localhost.
+async function branch(t) {
+  const cwd = await mkdtemp(join(tmpdir(),'publishing-branch-'));
+  t.after(()=>rm(cwd,{recursive:true,force:true}));
+  function git(...args) {
+    return execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+  }
+  git('init','-b','preflight');
+  git('config','user.name','Desk Test');
+  git('config','user.email','desk@example.org');
+  git('commit','--allow-empty','-m','Start');
+  const head = () => git('rev-parse','HEAD');
+  return {
+    pages: async()=>({status:'built',commit:head()}),
+    async snapshot() {
+      const tree = git('ls-tree','-r','HEAD');
+      const files = new Map(tree ? tree.split('\n').map(line=>[line.split('\t')[1],line.split('\t')[0].split(' ')[2]]) : []);
+      return {head:head(), files, text:path=>readFile(join(cwd,path),'utf8')};
+    },
+    async prepare(snapshot,changes,id) {
+      for (const change of changes) {
+        const path = join(cwd,change.path);
+        await mkdir(dirname(path),{recursive:true});
+        if (change.text !== undefined || change.bytes) await writeFile(path,change.bytes || change.text);
+        else await unlink(path);
+      }
+      git('add','.');
+      return git('commit-tree',git('write-tree'),'-p',snapshot.head,'-m',id);
+    },
+    async advance(sha) {
+      git('update-ref','HEAD',sha,head());
+      if (this.interrupt) { this.interrupt=false; throw new Error('Simulated connection loss'); }
+    },
+    async contains(sha) { return git('merge-base',sha,'HEAD')===sha; },
+    count:()=>Number(git('rev-list','--count','HEAD'))
+  };
+}
+
+test('Spark publisher verifies authority, authors, images, retries and deployment on an isolated branch',async t=>{
+  const connect = await emulator(t,true);
+  const git = await branch(t);
+  const chief = await connect(owner);
+  const writer = await connect('writer');
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+chief.testPort);
+  const publish = () => run(db,git,config.reviewerHash);
+  await publish();
+  chief.publisherStatus = await read(chief,'deskSystem','publisher');
+  const application = await writer.prepare({kind:'profile'},profile,true);
+  await chief.review(application,'approved','');
+  git.interrupt = true;
+  await assert.rejects(publish(),/deferred/);
+  await publish();
+  await publish();
+  assert.equal(git.count(),2);
+  const p = await writer.profile();
+  assert.ok(p.handle.startsWith('sara-khan-'));
+  const publicProfile = '_authors/'+p.handle+'.html';
+  assert.equal((await git.snapshot()).files.get(publicProfile),p.sha);
+  const article = await writer.prepare({kind:'post'},post,true);
+  await chief.review(article,'approved','Accepted');
+  await publish();
+  const approved = await read(chief,'deskSubmissions',article.id);
+  assert.equal(approved.status,'approved');
+  const file = approved.publicationPath;
+  assert.ok((await (await git.snapshot()).text(file)).includes(p.handle));
+  await changeAccess(chief,{id:'writer',...await read(chief,'deskAccounts','writer')},{role:'admin'});
+  const editor = await connect('writer');
+  const values = {title:'Notes from the coast',summary:'Field notes',slug:'coast',body:'## Notes\n\nSome text.',date:'2025-05-10',toc:true};
+  const path = '_posts/2025-05-10-coast.md';
+  const imagePath = 'source-assets/blog/2025/05/'+crypto.randomUUID()+'.jpg';
+  const picture = await stagePicture(editor,imagePath,photo);
+  const id = await enqueue(editor,'article',{path,sha:null,values});
+  await publish();
+  assert.equal((await read(editor,'deskJobs',id)).state,'committed');
+  assert.equal((await read(editor,'deskJobs',picture)).state,'committed');
+  assert.equal(await db.read('deskJobs/'+picture+'/parts/0'),null);
+  const snapshot = await git.snapshot();
+  assert.ok((await snapshot.text(path)).includes(p.handle));
+  assert.ok(snapshot.files.has(imagePath));
+  const stale = await enqueue(chief,'delete',{path,confirm:path.slice(7),sha:'0'.repeat(40)});
+  const invalid = await enqueue(chief,'delete',{path:'_config.yml',confirm:'_config.yml',sha:null});
+  const update = await enqueue(chief,'article',{path,sha:snapshot.files.get(path),values:{...values,title:'Updated'}});
+  const later = await enqueue(editor,'delete',{path,sha:snapshot.files.get(path),confirm:path.slice(7)});
+  await changeAccess(chief,{id:'writer',...await read(chief,'deskAccounts','writer')},{role:'member'});
+  await publish();
+  assert.equal((await read(chief,'deskJobs',id)).state,'deployed');
+  assert.equal((await read(chief,'deskJobs',update)).state,'committed');
+  for (const blocked of [invalid,stale,later]) assert.equal((await read(chief,'deskJobs',blocked)).state,'failed');
+  assert.ok((await (await git.snapshot()).text(path)).includes(p.handle));
+  await enqueue(chief,'remove',{uid:'writer',sha:p.sha,confirm:p.handle,removePosts:false});
+  await publish();
+  const end = await git.snapshot();
+  assert.equal(end.files.has(publicProfile),false);
+  for (const name of [path,file]) assert.match(await end.text(name),/author_credit: "Sara Khan"/);
+  assert.equal((await writer.profile()).status,'removed');
+});
+
+test('cloud library syncs compressed revisions, isolates users and preserves competing changes',async t=>{
+  const connect=await emulator(t,true);
+  const desk=await connect(owner);
+  const storeForDevice = () => {
+    const items = new Map();
+    return {getItem:key=>items.get(key),setItem:(key,v)=>items.set(key,v),removeItem:key=>items.delete(key)};
+  };
+  const device = storeForDevice();
+  const one = new DraftCloud(desk,()=>{},device);
+  const two = new DraftCloud(desk,()=>{},storeForDevice());
+  const first = JSON.stringify({body:'آزمائش',revisions:['first']});
+  device.setItem(one.key,first);
+  await one.restore(JSON.parse);
+  await one.flush();
+  await two.restore(JSON.parse);
+  assert.equal(two.storage.getItem(two.key),first);
+  one.schedule('{"value":2}');
+  await one.flush();
+  const conflict = '{"value":3}';
+  two.storage.setItem(two.key,conflict);
+  two.schedule(conflict);
+  await two.flush();
+  assert.equal(two.pending,conflict);
+  const recovery=new DraftCloud(desk,()=>{},two.storage);
+  await recovery.restore(JSON.parse);
+  assert.equal(two.storage.getItem(two.key+'.conflict'),conflict);
+  assert.equal(two.storage.getItem(two.key),'{"value":2}');
+  one.close(); two.close(); recovery.close();
 });

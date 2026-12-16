@@ -1,0 +1,67 @@
+# Connect Google administration to GitHub Pages
+
+Open [Editorial dashboard](https://ilyasferozi.me/admin/) with the **same Google account that reviews contributions today**. The dashboard recognizes the existing reviewer as permanent owner. It will show the setup panel until the new rules and publisher are connected. Writers can keep using Google while you prepare.
+
+This installation uses the existing Firebase Spark project `my-website-86ff5` and the public GitHub Pages repository. It uses neither Cloud Functions nor Firebase Storage. No DNS change is needed. Keep this Firestore database dedicated to the site. The publisher has database access, including private data, so restrict who can edit the workflow and its code on main.
+
+## 1. Create a GitHub App
+
+1. Open [New GitHub App](https://github.com/settings/apps/new). Pick a unique app name such as **Ilyasferozi Editorial Publisher**. Use `https://ilyasferozi.me` for the homepage. Leave callback URLs blank, disable webhooks and choose installation **Only on this account**.
+2. Under repository permissions give **Contents** read and write and **Pages** read-only. GitHub adds metadata read access automatically. Leave other permissions unset. Create the app.
+3. Record the numeric **App ID**. Under **Install App** choose only **ilyasferozi121-svg/Ilyasferozi.me**. Generate a private key in the app settings.
+4. In [Repository Actions secrets](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/settings/secrets/actions) create **DESK_APP_KEY** with the entire PEM file including the header and footer. Keep it private. Never place it in website code, a variable, chat, an issue or a repository file.
+5. In [Repository Actions variables](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/settings/variables/actions) create **DESK_APP_ID** with the numeric App ID. Leave **DESK_ENABLED** unset for now.
+
+## 2. Give the publisher short-lived Google access
+
+Use [Google Cloud Shell](https://console.cloud.google.com/cloudshell?project=my-website-86ff5) as the project owner. Run the commands below in a fresh Cloud Shell directory. Review the setup script before executing it.
+
+```bash
+git clone --depth 1 https://github.com/ilyasferozi121-svg/Ilyasferozi.me.git
+cd Ilyasferozi.me
+cat scripts/publisher/setup-google.sh
+bash scripts/publisher/setup-google.sh
+```
+
+The script enables Google identity and Firestore APIs and creates a dedicated service account with the Cloud Datastore User role. It restricts Google federation to this repository ID and owner ID, this workflow on main and the scheduled or manually dispatched events. It creates no Google private key. Keep this identity pool dedicated to the publisher. If an organization policy blocks the setup, resolve that policy before continuing. No billing upgrade is part of this procedure.
+
+Copy the printed value beginning with `projects/` into an Actions repository **variable** named **DESK_PROVIDER**. Allow several minutes for IAM changes to propagate.
+
+## 3. Connect the existing Google accounts
+
+1. Confirm that [Editorial publishing](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/actions/workflows/publish.yml) appears in Actions and that repository Actions are enabled. If the workflow file was excluded by an integration permission, add the supplied workflow file at `.github/workflows/publish.yml` on main first.
+2. Finish any interrupted Google publications using the previous review desk. Download the owner's browser draft backup from **Library → Snapshots and backups**. Keep a copy of your existing [Firestore rules](https://console.firebase.google.com/project/my-website-86ff5/firestore/rules).
+3. Open [the dashboard](https://ilyasferozi.me/admin/) in your original reviewer account. Choose **Copy rules**. In the dedicated project, replace the previous desk rules with the personalized rules and click **Publish**. If there are unrelated collections, merge their policies first. Never publish the raw template with the placeholder owner ID.
+4. Create the Actions repository variable **DESK_ENABLED** with value `true`. Choose **Run workflow** on **main** in Editorial publishing. The first successful run registers existing profiles and pending submissions, preserves suspensions and writes a private health record. No automatic approval of pending work takes place.
+5. Refresh the dashboard. Verify the Owner label, connected publisher and existing accounts. Open the Google writing desk on your original device to sync the prior owner library. Keep the backup until you can see it on a second device. If another browser holds an older library, import its backup explicitly.
+6. For the first real publication use a reviewed article you intend to publish. Monitor **Publishing queue**, the GitHub Actions run and the Pages deployment. The next check marks the commit as deployed. After verification, set `google_desk_active: true` in the Jekyll configuration to retire the temporary owner token form.
+
+## Daily use
+
+- **Administrators** lets only the owner appoint or demote an approved author. A sensitive role change may prompt for Google reauthentication. The owner's role cannot be reassigned from the dashboard.
+- **User accounts** shows website accounts, including people who have signed in since activation. **Suspend** immediately denies protected requests. The visible desk rechecks access on focus and at least once per minute while open. This preserves drafts, public articles and the Google login. Firebase project accounts are managed separately in [Authentication](https://console.firebase.google.com/project/my-website-86ff5/authentication/users).
+- **Authors** manages approved profiles. For temporary restrictions use suspension. Removing a profile closes contributor access. Keeping its articles preserves a fixed credit. Removing linked articles requires a separate confirmation.
+- **Review inbox** shows submitted profiles and articles. Another administrator must review changes to an administrator's profile. Drafts stay private to their authors.
+- **Writing desk** saves a local copy and batches cloud updates every five seconds while editing. Use **Sync now** before switching devices. A conflicting local version is available in **Library → Download recovery copy**. A browser profile shared with other people is not private. Use your own device and sign out.
+- **Pictures** uploaded from the admin editor get their own publication requests. They can become public before the article. Uploaded chunks are removed after processing. Guest pictures stay in the reviewed submission.
+- **[Recover earlier GitHub drafts](https://ilyasferozi.me/recover/)** uses the original browser and token to decrypt local copies. The recovery page does not send the token to any service. The owner archive link is for finishing pre-existing encrypted GitHub issues only.
+
+## Operations and recovery
+
+GitHub checks the queue at minutes 7, 22, 37 and 52 of each hour in UTC. Schedules can be delayed, skipped or disabled by GitHub after prolonged inactivity. Check **Publishing queue** for a stale heartbeat after 45 minutes. Dispatch manually if necessary. A committed post is public in GitHub before deployment.
+
+Transient errors keep a processing job retryable. A failed review returns to the inbox. Reopen a changed article before editing again. Failed images need to be uploaded again. If a Pages build fails, inspect the Pages workflow, fix the build and rerun it. Monitor Firestore reads, writes and storage in Firebase Usage and monitor Actions use on GitHub. Free quotas still apply.
+
+To pause publication, set **DESK_ENABLED** to `false` and wait for any current run to finish. Keep the new access rules in place so blocked accounts remain blocked. Retain the database and reconcile pending jobs before switching versions. To revoke access remove the app installation, revoke the app key and remove the service account's IAM bindings.
+
+## Checks
+
+Use Node 24 and run these commands from the repository root. Emulator tests use anonymous fixtures and a disposable local Git repository.
+
+```bash
+npm ci --prefix scripts/firebase
+npm test --prefix scripts/firebase
+node scripts/check-authoring.cjs
+node --test scripts/check-author-management.mjs scripts/check-contributors.mjs scripts/check-writing.mjs
+bundle exec jekyll build
+```

@@ -545,3 +545,8 @@
   .preview-cover figcaption,
   .preview-prose figcaption { color: #333; font-size: 9pt; }
 }
+.cloud-tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; font-size:.8rem; }
+.cloud-tools span { margin-left:auto; color:var(--muted); }
+.cloud-tools .sync-error { color:#8a392c; }
+#previous-login summary { min-height:42px; }
+#editor-google { width:100%; }
