@@ -265,12 +265,33 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
   await assert.rejects(saveSettings(admin,true,true),denied);
 });
 
-import { firestore } from '../publisher/storage.mjs';
+import { firestore, github, RemoteError } from '../publisher/storage.mjs';
 import { run } from '../publisher/run.mjs';
 import { DraftCloud } from '../../assets/js/draft-cloud.js';
 import { execFileSync } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
+
+test('Publisher pins GitHub tree reads to the commit and keeps API errors private', async t=>{
+  const head = 'a'.repeat(40), root = 'b'.repeat(40);
+  const git = github('fake-token');
+  const routes = [
+    ['commits/main',{sha:head,commit:{tree:{sha:root}}}],
+    ['git/trees/'+root+'?recursive=1',{sha:root,truncated:false,tree:[{type:'blob',path:'post.md',sha:'blob'}]}]
+  ];
+  t.mock.method(globalThis,'fetch',async url=>{
+    if (!routes.length) return new Response('private details',{status:403});
+    const [path,body] = routes.shift();
+    assert.equal(url,'https://api.github.com/repos/ilyasferozi121-svg/Ilyasferozi.me/'+path);
+    return Response.json(body);
+  });
+  const snapshot = await git.snapshot();
+  assert.equal(snapshot.head,head);
+  assert.equal(snapshot.tree,root);
+  assert.equal(snapshot.files.get('post.md'),'blob');
+  await assert.rejects(git.pages(),error=>error instanceof RemoteError &&
+    error.message === 'GitHub read Pages build returned HTTP 403');
+});
 
 // An isolated branch exercises the real Firestore REST adapter and Git blob
 // hashes, with no repository credentials or network access beyond localhost.

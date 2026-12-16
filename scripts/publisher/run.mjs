@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { Conflict, RemoteError, firestore, github } from './storage.mjs';
+import { Conflict, PublisherError, RemoteError, firestore, github } from './storage.mjs';
 import { planChanges, privileges } from './changes.mjs';
 
 const heartbeat = 'deskSystem/publisher';
@@ -11,7 +11,7 @@ async function migrate(db) {
   for (const collection of ['deskProfiles','deskSubmissions']) {
     const entries = collection === 'deskProfiles' ? await db.query(collection,null,null,10000)
       : await db.query(collection,'status',['pending','publishing'],10000);
-    if (entries.length === 10000) throw new Error('Review migration size');
+    if (entries.length === 10000) throw new PublisherError('Review migration size');
     for (const entry of entries) {
       const profile = collection === 'deskProfiles';
       const uid = profile ? entry.path.split('/')[1] : entry.data.uid;
@@ -25,7 +25,7 @@ async function migrate(db) {
         await db.write({...entry,data});
       }
       if (!profile && entry.data.status === 'publishing' && !entry.data.event)
-        throw new Error('Resolve interrupted legacy reviews before activating the queue.');
+        throw new PublisherError('Resolve interrupted legacy reviews before activating the queue.');
     }
   }
 }
@@ -96,7 +96,7 @@ export async function run(db,git,ownerHash) {
     await migrate(db);
   }
   const jobs = await db.query('deskJobs','state',['processing','queued','committed'],100);
-  let failures = 0;
+  let deferred;
   const priority = row => row.data.state === 'processing' ? 0 : row.data.kind === 'picture' ? 1 : 2;
   jobs.sort((a,b)=>priority(a)-priority(b) || a.data.created-b.data.created);
   for (const job of jobs) {
@@ -109,19 +109,26 @@ export async function run(db,git,ownerHash) {
       } else await processJob(db,git,job,ownerHash);
     } catch (error) {
       // Remote errors are retryable. Never log tokens, request bodies or submitted text.
-      console.error('Job deferred:',error instanceof RemoteError ? error.message : 'connection or revision conflict');
-      failures++;
+      deferred = error instanceof PublisherError ? error.message : 'connection or revision conflict';
       break;
     }
   }
-  await db.write({path:heartbeat,data:{ready:true,checked:new Date(),failures}});
-  if (failures) throw new Error('Publisher must retry a deferred job');
+  await db.write({path:heartbeat,data:{ready:true,checked:new Date(),failures:deferred ? 1 : 0}});
+  if (deferred) throw new PublisherError('Publisher must retry a deferred job. ' + deferred);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const {GOOGLE_ACCESS_TOKEN,GH_APP_TOKEN,GITHUB_REPOSITORY,GITHUB_REF} = process.env;
-  const config = JSON.parse(await readFile(new URL('../../_data/contributor_firebase.json',import.meta.url),'utf8'));
-  if (!GOOGLE_ACCESS_TOKEN || !GH_APP_TOKEN || GITHUB_REPOSITORY !== 'ilyasferozi121-svg/Ilyasferozi.me' ||
-      GITHUB_REF !== 'refs/heads/main' || config.projectId !== 'my-website-86ff5') throw new Error('Publisher configuration missing');
-  await run(firestore(config.projectId,GOOGLE_ACCESS_TOKEN),github(GH_APP_TOKEN),config.reviewerHash);
+  try {
+    const {GOOGLE_ACCESS_TOKEN,GH_APP_TOKEN,GITHUB_REPOSITORY,GITHUB_REF} = process.env;
+    const config = JSON.parse(await readFile(new URL('../../_data/contributor_firebase.json',import.meta.url),'utf8'));
+    if (!GOOGLE_ACCESS_TOKEN || !GH_APP_TOKEN || GITHUB_REPOSITORY !== 'ilyasferozi121-svg/Ilyasferozi.me' ||
+        GITHUB_REF !== 'refs/heads/main' || config.projectId !== 'my-website-86ff5')
+      throw new PublisherError('Publisher configuration missing or unexpected deployment target');
+    await run(firestore(config.projectId,GOOGLE_ACCESS_TOKEN),github(GH_APP_TOKEN),config.reviewerHash);
+  } catch (error) {
+    const message = error instanceof PublisherError ? error.message :
+      error.name === 'TimeoutError' ? 'Publisher request timed out' : 'Unexpected publisher error';
+    console.error('::error title=Editorial publishing::' + message);
+    process.exitCode = 1;
+  }
 }

@@ -1,9 +1,11 @@
 // The runner receives short-lived tokens from GitHub Actions. Never log responses or request bodies.
 export class Conflict extends Error {}
-export class RemoteError extends Error {
+// Only fixed operation names and HTTP status codes may appear in Actions annotations.
+export class PublisherError extends Error {}
+export class RemoteError extends PublisherError {
   constructor(service, status) { super(service + ' returned HTTP ' + status); this.status = status; }
 }
-async function api(service, token, url, method, body, optional) {
+async function api(service, operation, token, url, method, body, optional) {
   const response = await fetch(url, {
     method, redirect: 'error', signal: AbortSignal.timeout(30000),
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
@@ -11,7 +13,7 @@ async function api(service, token, url, method, body, optional) {
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   if (optional && response.status === 404) return null;
-  if (!response.ok) throw new RemoteError(service, response.status);
+  if (!response.ok) throw new RemoteError(service + ' ' + operation, response.status);
   return response.json();
 }
 const fromFields = fields => Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, decode(value)]));
@@ -44,10 +46,10 @@ export function firestore(project, token, host='https://firestore.googleapis.com
     return root + '/' + path;
   }
   return {
-    async read(path) { return doc(await api('Firestore',token,host+'/v1/'+name(path),'GET',undefined,true)); },
+    async read(path) { return doc(await api('Firestore','read',token,host+'/v1/'+name(path),'GET',undefined,true)); },
     async query(collection, key, values, limit=100) {
       const filter = key && { fieldFilter:{ field:{fieldPath:key}, op:'IN', value:encode(values) } };
-      const result = await api('Firestore',token,url+':runQuery','POST',{
+      const result = await api('Firestore','query',token,url+':runQuery','POST',{
         structuredQuery:{ from:[{collectionId:collection}], ...(filter && {where:filter}), limit }
       });
       return result.filter(v=>v.document).map(v=>doc(v.document));
@@ -58,26 +60,27 @@ export function firestore(project, token, host='https://firestore.googleapis.com
         ...(mask && {updateMask:{fieldPaths:Object.keys(data)}}),
         ...(time !== undefined && {currentDocument: time ? {updateTime:time} : {exists:false}})
       }));
-      await api('Firestore',token,url+':commit','POST',{writes});
+      await api('Firestore','commit',token,url+':commit','POST',{writes});
     }
   };
 }
 
 export function github(token) {
   const url = 'https://api.github.com/repos/ilyasferozi121-svg/Ilyasferozi.me/';
-  const request = (path, method='GET', data) => api('GitHub',token,url+path,method,data);
+  const request = (operation, path, method='GET', data) => api('GitHub',operation,token,url+path,method,data);
   return {
     async snapshot() {
-      const {sha,tree,truncated} = await request('git/trees/main?recursive=1');
-      if (truncated) throw new Error('Incomplete repository tree');
-      const head = await request('commits/main');
-      if (head.commit.tree.sha !== sha) throw new Error('Branch moved during read');
+      // Pin the file list and base tree to the same commit even if main advances.
+      const head = await request('read main','commits/main');
+      const root = head.commit.tree.sha;
+      const {sha,tree,truncated} = await request('read tree','git/trees/'+root+'?recursive=1');
+      if (truncated || sha !== root) throw new PublisherError('Incomplete or mismatched repository tree');
       const files = new Map(tree.filter(f=>f.type==='blob').map(f=>[f.path,f.sha]));
       return {
         head:head.sha, tree:sha, files,
         async text(path) {
           if (!files.has(path)) throw new Conflict('The file is missing. Refresh before retrying.');
-          const blob = await request('git/blobs/'+files.get(path));
+          const blob = await request('read blob','git/blobs/'+files.get(path));
           if (blob.encoding !== 'base64' || blob.size > 1500000) throw new Conflict('Unsupported article size');
           return Buffer.from(blob.content,'base64').toString('utf8');
         }
@@ -87,22 +90,22 @@ export function github(token) {
       const tree = [];
       for (const {path,bytes,text} of changes) {
         const item = {path, mode:'100644', type:'blob'};
-        if (bytes) item.sha = (await request('git/blobs','POST',{content:bytes.toString('base64'),encoding:'base64'})).sha;
+        if (bytes) item.sha = (await request('create blob','git/blobs','POST',{content:bytes.toString('base64'),encoding:'base64'})).sha;
         else if (text !== undefined) item.content = text;
         else item.sha = null;
         tree.push(item);
       }
-      const next = await request('git/trees','POST',{base_tree:snapshot.tree,tree});
-      return (await request('git/commits','POST',{
+      const next = await request('create tree','git/trees','POST',{base_tree:snapshot.tree,tree});
+      return (await request('create commit','git/commits','POST',{
         message:'Editorial publication '+job, tree:next.sha, parents:[snapshot.head]
       })).sha;
     },
-    async advance(sha) { await request('git/refs/heads/main','PATCH',{sha,force:false}); },
+    async advance(sha) { await request('update main','git/refs/heads/main','PATCH',{sha,force:false}); },
     async contains(sha, branch='main') {
       if (!/^[a-f0-9]{40}$/.test(sha) || !(branch==='main'||/^[a-f0-9]{40}$/.test(branch))) throw new Error('Invalid commit');
-      const result = await request('compare/'+sha+'...'+branch+'?per_page=1');
+      const result = await request('compare commits','compare/'+sha+'...'+branch+'?per_page=1');
       return ['identical','ahead'].includes(result.status);
     },
-    async pages() { return request('pages/builds/latest'); }
+    async pages() { return request('read Pages build','pages/builds/latest'); }
   };
 }
