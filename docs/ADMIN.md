@@ -25,7 +25,13 @@ bash scripts/publisher/setup-google.sh
 
 The script enables Google identity and Firestore APIs and creates a dedicated service account with the Cloud Datastore User role. It restricts Google federation to this repository ID and owner ID, this workflow on main and the scheduled or manually dispatched events. It creates no Google private key. Keep this identity pool dedicated to the publisher. If an organization policy blocks the setup, resolve that policy before continuing. No billing upgrade is part of this procedure.
 
-Copy the printed value beginning with `projects/` into an Actions repository **variable** named **DESK_PROVIDER**. Allow several minutes for IAM changes to propagate.
+Set the Actions repository **variable** named **DESK_PROVIDER** to the full path printed by the script. For this project, the default path is
+
+```text
+projects/1064353826809/locations/global/workloadIdentityPools/editorial-publishing/providers/github-actions
+```
+
+The workflow also accepts `1064353826809` as shorthand for this path. The provider must already exist in Google Cloud. Allow several minutes for IAM changes to propagate. When testing a workflow update, use **Run workflow** on **main**. Rerunning a failed job uses the workflow from its original commit.
 
 ## 3. Connect the existing Google accounts
 
