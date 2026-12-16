@@ -22,13 +22,6 @@ noindex: true
     <div>
     <button type="button" class="btn" id="editor-google" disabled>Continue with Google</button>
     <p class="field-hint"><a href="/admin/">Open dashboard</a></p>
-    <details id="previous-login"{% if site.google_desk_active %} hidden{% endif %}><summary>Previous owner sign-in during setup</summary>
-    <form id="administrator-login" class="writer-form signin-form" method="post">
-      <div class="writer-field"><label for="administrator-token">GitHub access token</label><input id="administrator-token" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="token-help" disabled></div>
-      <p class="field-hint" id="token-help">Use a fine-grained token for this repository with Contents read and write permission. It stays in memory until you sign out and is sent only to GitHub. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token in GitHub ↗</a></p>
-      <div class="actions"><button class="btn" id="administrator-login-button" type="submit" disabled>Sign in as administrator</button><a href="{{ '/blogs/' | relative_url }}">Back to Blogs</a></div>
-    </form>
-    </details>
     <p class="signin-status" id="signin-status" role="status" aria-live="polite"></p>
     </div>
   </section>
@@ -218,7 +211,7 @@ noindex: true
             </details>
             <details class="writer-media-tools" id="article-upload">
               <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7M3 16l4-4 4 4 3-3 6 6M16 5h6m-3-3v6M10 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"/></svg>Upload an image</summary>
-              <p class="field-hint">PNG, JPEG, GIF or WebP up to 3 MB. Uploading makes the file public on GitHub immediately.</p>
+              <p class="field-hint">PNG, JPEG, GIF or WebP up to 3 MB. Uploaded images are queued for publication, even if the article is still a draft.</p>
               <div class="writer-field"><label for="article-image-file">Choose an image</label><input id="article-image-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div>
               <div class="writer-field"><label for="upload-alt">Picture description</label><input id="upload-alt" type="text" maxlength="240" placeholder="Describe what the picture shows"></div>
               <div class="writer-field"><label for="upload-caption">Caption <span class="field-optional">Optional</span></label><input id="upload-caption" type="text" maxlength="500"></div><div class="writer-field"><label for="upload-credit">Picture credit <span class="field-optional">Optional</span></label><input id="upload-credit" type="text" maxlength="300"></div><label class="writer-checkbox"><input id="optimize-image" type="checkbox" checked> Optimize pictures and create responsive sizes</label>

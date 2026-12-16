@@ -1,6 +1,5 @@
 import { register, decide, configFromPage } from './desk-access.js';
 import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=6';
-import { Desk } from './contributor-github.js?v=6';
 
 export function publicConfig(input) {
   if (/private_key|client_secret|service_account/i.test(input)) {
@@ -128,7 +127,10 @@ export class GoogleDesk {
   get canPublish() { return this.unified ? !!this.publisherStatus?.ready : this.#publisher?.user?.admin === true; }
 
   async publisher(token) {
+    if (this.connection.shared || this.unified) throw new Problem(403, 'Use the publishing queue.');
     if (!this.user.admin || this.#closed) throw new Problem(403, 'Owner access required.');
+    // Only the offline migration fixtures use the retired adapter. Jekyll excludes it.
+    const { Desk } = await import('./contributor-github.js?v=6');
     const github = new Desk(token);
     try {
       await github.signIn();

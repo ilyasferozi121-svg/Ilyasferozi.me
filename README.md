@@ -38,13 +38,13 @@ The visual editor uses ProseMirror and the guest renderer uses markdown-it. GitH
 
 ## Administrator writing desk
 
-Open [Administration](https://ilyasferozi.me/admin/) with the existing Google reviewer account. The [writing desk](https://ilyasferozi.me/write/) supports full-screen editing, cloud sync, revision snapshots and Markdown backups. After activation, GitHub Actions publishes approved work through a repository-scoped GitHub App. The former owner sign-in is available during migration.
+Open [Administration](https://ilyasferozi.me/admin/) with the existing Google reviewer account. The [writing desk](https://ilyasferozi.me/write/) supports full-screen editing, cloud sync, revision snapshots and Markdown backups. After activation, GitHub Actions publishes approved work through a repository-scoped GitHub App. Sign-in uses Google for owners, administrators and authors. The website never needs a GitHub token for sign-in or publication.
 
 Blog cards on Blogs, the homepage, and related reading share `_includes/post-thumbnail.html`: cover image first, then the first body image, then a decorative placeholder. Responsive cover/body image attributes are reused, and a small self-hosted script reveals the placeholder when an image request fails.
 
 The writing tools include formatting shortcuts, tables, footnotes, references, an internal-link picker, captions/credits, image optimization and responsive sizes, covers, live reading and search previews, SEO fields, and publishing checks. **Upload & insert** immediately creates public files in `source-assets/blog/`; the article remains a draft until published. Animated images are preserved. The public article layout adds a contents list, related articles, and a linked author. Posts automatically receive cover-based social metadata, `BlogPosting` structured data, and sitemap entries. Modification dates reflect actual article saves rather than site rebuilds.
 
-See [the writing guide](docs/WRITING.md) for token setup, drafts, publishing, and direct Markdown authoring. The `_drafts/first-post.md` template remains unpublished.
+See [the writing guide](docs/WRITING.md) for Google sign-in, drafts, publishing and direct Markdown authoring. The `_drafts/first-post.md` template remains unpublished.
 
 Run `node scripts/check-authoring.cjs` for the dependency-free authoring-helper regression checks. Authentication, upload, and publishing browser tests must mock GitHub mutations; do not create test posts or images in the live repository.
 

@@ -227,6 +227,7 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
   const chief = await connect(owner);
   assert.equal(alice.unified, true);
   assert.equal(chief.user.owner, true);
+  await assert.rejects(chief.publisher('fixture-only'), /Use the publishing queue/);
   assert.equal(chief.user.admin, true);
   assert.equal(alice.user.admin, false);
   const getAccount = async id => ({ id, ...await read(chief, 'deskAccounts', id) });

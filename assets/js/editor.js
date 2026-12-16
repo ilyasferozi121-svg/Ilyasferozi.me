@@ -15,10 +15,8 @@
   const syncStatus = document.querySelector('#cloud-status');
   const legacyStorageKey = 'ilyasferozi.blog-draft.v1';
   const repository = 'ilyasferozi121-svg/Ilyasferozi.me';
-  const administratorLogin = 'ilyasferozi121-svg';
   const githubBase = `https://github.com/${repository}`;
   const apiOrigin = 'https://api.github.com';
-  const commitIdentity = { name: 'Mohammad Ilyas', email: '231227306+ilyasferozi121-svg@users.noreply.github.com' };
   const fields = Object.fromEntries(['title', 'date', 'summary', 'tags', 'body', 'cover_image', 'cover_alt', 'cover_caption', 'cover_credit', 'cover_width', 'cover_height', 'cover_srcset', 'cover_sizes', 'seo_title', 'seo_description', 'slug', 'toc', 'last_modified_at'].map(name => [name, form.elements.namedItem(name)]));
   const status = document.querySelector('#draft-status');
   const publishNotice = document.querySelector('#publish-notice');
@@ -28,9 +26,6 @@
   const checkHint = checkList.firstElementChild;
   const toolToggle = document.querySelector('#toggle-tools');
   const extraTools = document.querySelector('#extra-tools');
-  const loginForm = document.querySelector('#administrator-login');
-  const tokenInput = document.querySelector('#administrator-token');
-  const loginButton = document.querySelector('#administrator-login-button');
   const signInView = document.querySelector('#administrator-signin');
   const signInStatus = document.querySelector('#signin-status');
   const workspace = document.querySelector('#administrator-workspace');
@@ -39,19 +34,15 @@
   let uploadController = null;
   let saveTimer;
   let unsavedChanges = false;
-  let administratorToken = '';
   let authenticated = false;
   let sessionGeneration = 0;
   let loginBusy = false;
   let publishBusy = false;
   let deleteBusy = false;
-  let deleteController = null;
   let pendingDeletion = null;
   let deleteReturnTarget = null;
   let articleSelectionGeneration = 0;
   let publishedCurrentDraft = false;
-  let loginController = null;
-  let publishController = null;
   let pendingDraft = null;
   let pendingDraftUnsaved = false;
   let draftLibrary = { version: 2, activeId: '', drafts: [] };
@@ -64,7 +55,6 @@
   let draftGeneration = 0;
   const seenDraftVersions = new Map();
   const deletedDraftIds = new Set();
-  const removedArticlePaths = new Set();
   const validPostPath = path => typeof path === 'string' && /^_posts\/\d{4}-\d{2}-\d{2}-[^/\\\u0000-\u001f]+\.(?:md|markdown)$/i.test(path) && !path.includes('..');
   const validSha = value => typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(value);
 
@@ -137,7 +127,7 @@
     const raw = localStorage.getItem(storageKey);
     if (raw) draftLibrary = parseDraftBackup(raw);
     else {
-      const legacy = (!desk || desk.user.owner) ? localStorage.getItem(legacyStorageKey) : null;
+      const legacy = desk?.user.owner ? localStorage.getItem(legacyStorageKey) : null;
       if (legacy) {
         const item = newDraftRecord(JSON.parse(legacy));
         draftLibrary = { version: 2, activeId: item.id, drafts: [item] };
@@ -166,7 +156,7 @@
       if (item === active || !previous || item.updatedAt >= previous.updatedAt) merged.set(item.id, item);
     }
     if (merged.size > 100) throw new Error('The draft library is full. Download a backup and remove drafts you no longer need.');
-    const next = { version: 2, activeId: draftLibrary.activeId, drafts: [...merged.values()].map(item => item.source && removedArticlePaths.has(item.source.path) ? { ...item, frontmatterLines: item.frontmatterLines?.length ? item.frontmatterLines : [...item.source.frontmatterLines], source: null } : item) };
+    const next = { version: 2, activeId: draftLibrary.activeId, drafts: [...merged.values()] };
     const raw = JSON.stringify(next);
     localStorage.setItem(storageKey, raw);
     cloud?.schedule(raw);
@@ -457,7 +447,7 @@
     document.querySelector('#open-writing-room').disabled = busy || !authenticated;
     document.querySelector('#download-post').disabled = busy || !authenticated;
     publishButton.disabled = busy || !authenticated || publishedCurrentDraft;
-    publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? (desk ? 'Queued' : 'Committed to GitHub') : 'Publish article';
+    publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Queued' : 'Publish article';
     document.querySelector('#upload-image').textContent = uploadBusy ? 'Uploading picture…' : 'Upload & insert';
     document.querySelectorAll('.writer-dashboard button, .writer-dashboard select, .writer-dashboard input').forEach(control => { control.disabled = busy || !authenticated; });
     const selectedPath = document.querySelector('#published-articles').value;
@@ -477,27 +467,12 @@
     document.querySelector('#cancel-delete-article').disabled = busy || !authenticated;
   }
 
-  async function requestGitHub(path, credential, options = {}) {
+  // Public article reads only. All writes go through the approved publishing queue.
+  async function readArticleFile(path, signal) {
     const url = new URL(path, apiOrigin);
-    if (desk && !options.method && url.origin === apiOrigin && path.startsWith('/repos/' + repository + '/')) {
-      return fetch(url, { signal: options.signal, credentials:'omit', redirect:'error', cache:'no-store', referrerPolicy:'no-referrer' });
-    }
-    if (url.origin !== apiOrigin || !credential || desk) throw new GitHubError('Administrator sign-in is required.');
-    return fetch(url.href, {
-      method: options.method || 'GET',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${credential}`,
-        'X-GitHub-Api-Version': '2022-11-28',
-        ...(options.body ? { 'Content-Type': 'application/json' } : {})
-      },
-      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-      signal: options.signal,
-      credentials: 'omit',
-      redirect: 'error',
-      referrerPolicy: 'no-referrer',
-      cache: 'no-store'
-    });
+    if (!desk || !authenticated || url.origin !== apiOrigin || !url.pathname.startsWith('/repos/' + repository + '/'))
+      throw new GitHubError('Administrator sign-in is required.');
+    return fetch(url, { signal, credentials:'omit', redirect:'error', cache:'no-store', referrerPolicy:'no-referrer' });
   }
 
   async function responseJson(response) {
@@ -535,14 +510,13 @@
     closeDeletePanel({ restoreFocus: false });
     const generation = sessionGeneration;
     const requestGeneration = ++libraryGeneration;
-    const credential = administratorToken;
     const controller = new AbortController();
     libraryController = controller; libraryBusy = true; updateEditorControls();
     const notice = document.querySelector('#article-library-status');
     notice.textContent = 'Loading article files from GitHub…'; notice.className = 'media-status';
     const timeout = setTimeout(() => controller.abort(), 30000);
     try {
-      const response = await requestGitHub(`/repos/${repository}/git/trees/main?recursive=1`, credential, { signal: controller.signal });
+      const response = await readArticleFile(`/repos/${repository}/git/trees/main?recursive=1`, controller.signal);
       if (!response.ok) throw new GitHubError('The article library could not be loaded. Check your repository access and try again.', response.status);
       const tree = await responseJson(response);
       if (generation !== sessionGeneration || requestGeneration !== libraryGeneration || controller.signal.aborted) return;
@@ -552,7 +526,6 @@
       notice.textContent = `${articleEntries.length} article ${articleEntries.length === 1 ? 'file' : 'files'} available. Dates and filenames identify each article.`;
     } catch (error) {
       if (generation !== sessionGeneration || requestGeneration !== libraryGeneration) return;
-      if (error instanceof GitHubError && error.statusCode === 401) { signOut('Your GitHub session expired. Sign in again to open articles.'); return; }
       notice.className = 'media-status is-error';
       notice.textContent = error instanceof GitHubError ? error.message : 'The article library could not be reached. Try again; your draft is unchanged.';
     } finally {
@@ -570,13 +543,12 @@
     const generation = sessionGeneration;
     const draftVersion = draftGeneration;
     const selectionVersion = articleSelectionGeneration;
-    const credential = administratorToken;
     const controller = new AbortController();
     libraryController = controller; libraryBusy = true; updateEditorControls();
     const timeout = setTimeout(() => controller.abort(), 30000);
     const notice = document.querySelector('#article-library-status'); notice.textContent = 'Opening your article…';
     try {
-      const response = await requestGitHub(`/repos/${repository}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=main`, credential, { signal: controller.signal });
+      const response = await readArticleFile(`/repos/${repository}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=main`, controller.signal);
       if (!response.ok) throw new GitHubError('GitHub could not open this article. Refresh the article library and try again.', response.status);
       const file = await responseJson(response);
       if (generation !== sessionGeneration || draftVersion !== draftGeneration || controller.signal.aborted) return;
@@ -590,7 +562,6 @@
       values.slug ||= path.split('/').at(-1).replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '');
       const existing = draftLibrary.drafts.find(item => item.source?.path === path);
       const item = newDraftRecord(values);
-      removedArticlePaths.delete(path);
       item.source = { path, sha: file.sha, frontmatterLines: parsed.frontmatterLines, originalValues: { ...values }, url: articleUrl(path, parsed.frontmatterLines, values) };
       if (existing && JSON.stringify(existing.values) === JSON.stringify(existing.source?.originalValues)) {
         item.id = existing.id; item.revisions = existing.revisions; draftLibrary.drafts = draftLibrary.drafts.filter(draft => draft.id !== existing.id);
@@ -599,13 +570,12 @@
       draftLibrary.drafts.push(item); draftLibrary.activeId = item.id;
       applyDraft(item);
       const recoverySaved = saveDraft();
-      notice.textContent = recoverySaved ? (desk ? 'Article opened. Draft changes sync privately until you choose Update article.' : 'Article opened. Changes stay in this browser until you choose Update article.') : 'Article opened, but its browser draft could not be saved. Download your writing before deleting it.';
+      notice.textContent = recoverySaved ? 'Article opened. Draft changes sync privately until you choose Update article.' : 'Article opened, but its browser draft could not be saved. Download your writing before deleting it.';
       const internal = document.querySelector('#internal-link-select');
       if (![...internal.options].some(option => option.value === item.source.url)) internal.append(new Option(values.title || path, item.source.url));
       return recoverySaved ? cleanSource(currentSource) : null;
     } catch (error) {
       if (generation !== sessionGeneration || draftVersion !== draftGeneration) return;
-      if (error instanceof GitHubError && error.statusCode === 401) { signOut('Your GitHub session expired. Sign in again to open articles.'); return; }
       notice.className = 'media-status is-error'; notice.textContent = error instanceof GitHubError ? error.message : 'The article could not be read. Your current draft is unchanged.';
     } finally {
       clearTimeout(timeout);
@@ -627,7 +597,7 @@
     updateEditorControls();
   });
   document.querySelector('#delete-selected-article').addEventListener('click', async () => {
-    if (!canChangeDraft() || (!desk && !administratorToken)) return;
+    if (!canChangeDraft() || !desk) return;
     const path = document.querySelector('#published-articles').value;
     if (!validPostPath(path) || !articleEntries.some(item => item.path === path)) return;
     const generation = sessionGeneration;
@@ -741,128 +711,19 @@
   }
 
   let closeRoom;
-  function signOut(message = '') {
-    if (desk) {
-      stopWatch?.();
-      cloud?.close();
-      workspace.hidden = true;
-      form.inert = true;
-      authenticated = false;
-      sessionGeneration++;
-      desk.connection.close().finally(()=>location.replace('/write/'));
-      return;
-    }
-    closeRoom?.();
-    closeRoom = null;
-    const wasPublishing = publishBusy || uploadBusy || deleteBusy;
-    const hadWriting = authenticated && hasWriting();
-    if (hadWriting) {
-      pendingDraft = draftValues();
-      pendingDraftUnsaved = !saveDraft();
-    }
-    administratorToken = '';
-    authenticated = false;
-    sessionGeneration++;
-    loginController?.abort();
-    publishController?.abort();
-    uploadController?.abort();
-    deleteController?.abort();
-    libraryController?.abort();
-    loginController = null;
-    publishController = null;
-    uploadController = null;
-    deleteController = null;
-    deleteBusy = false;
-    libraryController = null;
-    libraryBusy = false;
-    libraryGeneration++;
-    draftGeneration++;
-    uploadBusy = false;
-    loginBusy = false;
-    tokenInput.value = '';
-    tokenInput.disabled = false;
-    loginButton.disabled = false;
-    loginForm.removeAttribute('aria-busy');
+  function signOut() {
+    if (!desk || !authenticated) return;
+    stopWatch?.();
+    cloud?.close();
     workspace.hidden = true;
     form.inert = true;
-    signInView.hidden = false;
-    document.querySelector('#administrator-identity').textContent = '';
-    resetEditorView();
-    currentSource = null;
-    document.querySelector('#saved-drafts').replaceChildren();
-    document.querySelector('#draft-revisions').replaceChildren();
-    document.querySelector('#published-articles').replaceChildren(new Option('Refresh to load articles', ''));
-    document.querySelector('#editor-mode').textContent = 'Sign in to open your drafts.';
-    setPublishingBusy(false);
-    const detail = wasPublishing ? 'Signed out. If an article save, deletion, or picture upload was in progress, check GitHub before trying again.' : pendingDraftUnsaved ? 'Signed out. Draft storage was unavailable; sign in again in this tab to recover your writing before closing it.' : hadWriting ? 'Signed out. Your saved draft will return after administrator sign-in.' : 'Signed out. Sign in again to open the writing desk.';
-    setSignInStatus(message || detail);
-    tokenInput.focus();
+    authenticated = false;
+    sessionGeneration++;
+    libraryController?.abort();
+    uploadController?.abort();
+    desk.connection.close().finally(()=>location.replace('/write/'));
   }
 
-  loginForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (loginBusy || authenticated || document.querySelector('#previous-login').hidden) return;
-    tokenInput.setCustomValidity(tokenInput.value.trim() ? '' : 'Enter your repository-scoped GitHub access token.');
-    if (!loginForm.reportValidity()) return;
-    const credential = tokenInput.value.trim();
-    tokenInput.value = '';
-    loginBusy = true;
-    loginButton.disabled = true;
-    tokenInput.disabled = true;
-    loginForm.setAttribute('aria-busy', 'true');
-    setSignInStatus('Checking administrator access…');
-    const generation = ++sessionGeneration;
-    const controller = new AbortController();
-    loginController = controller;
-    const timeout = setTimeout(() => controller.abort(), 20000);
-    try {
-      const userResponse = await requestGitHub('/user', credential, { signal: controller.signal });
-      if (!userResponse.ok) {
-        const message = userResponse.status === 401 ? 'GitHub could not authenticate this token. Check that it is correct and has not expired.' : 'GitHub denied sign-in. Check the token’s repository access and try again.';
-        throw new GitHubError(message, userResponse.status);
-      }
-      const user = await responseJson(userResponse);
-      if (generation !== sessionGeneration || controller.signal.aborted) return;
-      if (user?.login !== administratorLogin) throw new GitHubError('This writing desk is available only to the website administrator. Sign in as ilyasferozi121-svg.');
-      const repoResponse = await requestGitHub(`/repos/${repository}`, credential, { signal: controller.signal });
-      if (!repoResponse.ok) throw new GitHubError('GitHub could not verify administrator permissions for this repository. Check the token’s repository access.', repoResponse.status);
-      const repo = await responseJson(repoResponse);
-      if (repo?.permissions?.admin !== true) throw new GitHubError('Administrator permission for this website’s repository is required.');
-      if (generation !== sessionGeneration || controller.signal.aborted) return;
-      administratorToken = credential;
-      authenticated = true;
-      signInView.hidden = true;
-      workspace.hidden = false;
-      form.inert = false;
-      document.querySelector('#administrator-identity').textContent = `Signed in as ${administratorLogin}`;
-      setPublishingBusy(false);
-      restoreDraft();
-      renderPreview();
-      workspace.scrollIntoView({ block: 'start', behavior: 'instant' });
-      document.querySelector('#open-writing-room').focus({ preventScroll: true });
-    } catch (error) {
-      if (generation !== sessionGeneration) return;
-      administratorToken = '';
-      authenticated = false;
-      workspace.hidden = true;
-      form.inert = true;
-      setPublishingBusy(false);
-      const message = controller.signal.aborted ? 'GitHub did not respond in time. Check your connection and try signing in again.' : error instanceof GitHubError ? error.message : 'GitHub could not be reached. Check your connection and try signing in again.';
-      setSignInStatus(message, true);
-    } finally {
-      clearTimeout(timeout);
-      if (loginController === controller) {
-        loginController = null;
-        loginBusy = false;
-        tokenInput.value = '';
-        tokenInput.disabled = false;
-        loginButton.disabled = false;
-        loginForm.removeAttribute('aria-busy');
-      }
-    }
-  });
-
-  tokenInput.addEventListener('input', () => tokenInput.setCustomValidity(''));
   document.querySelector('#administrator-logout').addEventListener('click', async () => {
     if (desk) {
       if (unsavedChanges && !saveDraft()) return;
@@ -871,46 +732,6 @@
     }
     signOut();
   });
-
-  function utf8Base64(value) {
-    const bytes = new TextEncoder().encode(value);
-    const chunks = [];
-    for (let offset = 0; offset < bytes.length; offset += 8192) chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)));
-    return btoa(chunks.join(''));
-  }
-
-  function confirmCreatedPost(result, expectedPath) {
-    const sha = result?.commit?.sha;
-    if (typeof sha !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(sha) || !validSha(result?.content?.sha) || result?.content?.path !== expectedPath || typeof result?.content?.html_url !== 'string') return null;
-    try {
-      const contentUrl = new URL(result.content.html_url);
-      if (contentUrl.origin !== 'https://github.com' || contentUrl.username || contentUrl.password || !decodeURIComponent(contentUrl.pathname).startsWith(`/${repository}/blob/`) || !decodeURIComponent(contentUrl.pathname).endsWith(`/${expectedPath}`)) return null;
-    } catch {
-      return null;
-    }
-    return sha;
-  }
-
-  function showPublished(sha, path) {
-    const heading = document.createElement('p');
-    heading.textContent = 'Your article was committed to GitHub. ';
-    const link = document.createElement('a');
-    link.href = `${githubBase}/commit/${sha}`;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = `View commit ${sha.slice(0, 7)} ↗`;
-    heading.append(link);
-    const deployment = document.createElement('p');
-    deployment.textContent = 'GitHub Pages will build the website next. Your changes appear after deployment finishes.';
-    const file = document.createElement('p');
-    const filename = document.createElement('code');
-    filename.textContent = path;
-    file.append('Article file: ', filename);
-    publishNotice.replaceChildren(heading, deployment, file);
-    publishNotice.classList.remove('is-error');
-    publishNotice.dataset.state = 'success';
-    publishNotice.hidden = false;
-  }
 
   function showDeleteStatus(message, state) {
     const notice = document.querySelector('#delete-article-status');
@@ -941,20 +762,8 @@
     else fields.title.focus();
   }
 
-  function confirmDeletedPost(result) {
-    if (!result || result.content !== null || !Object.prototype.hasOwnProperty.call(result, 'content') || !validSha(result.commit?.sha)) return null;
-    const sha = result.commit.sha;
-    if (result.commit.html_url !== undefined) {
-      try {
-        const url = new URL(result.commit.html_url);
-        if (url.origin !== 'https://github.com' || url.username || url.password || url.pathname !== `/${repository}/commit/${sha}` || url.search || url.hash) return null;
-      } catch { return null; }
-    }
-    return sha;
-  }
-
   function openDeletePanel(origin) {
-    if (!canChangeDraft() || !currentSource || (!desk && !administratorToken)) return;
+    if (!canChangeDraft() || !currentSource || !desk) return;
     const source = cleanSource(currentSource);
     if (!source) return;
     if (!saveDraft(true)) {
@@ -990,95 +799,19 @@
     if (event.key === 'Escape') { event.preventDefault(); closeDeletePanel(); }
   });
   document.querySelector('#confirm-delete-article').addEventListener('click', async () => {
-    if (!canChangeDraft() || !currentSource || !pendingDeletion || (!desk && !administratorToken)) return;
+    if (!canChangeDraft() || !currentSource || !pendingDeletion || !desk) return;
     const source = pendingDeletion;
     if (source.session !== sessionGeneration || source.draftVersion !== draftGeneration || source.draftId !== draftLibrary.activeId || source.path !== currentSource.path || source.sha !== currentSource.sha) { showDeleteStatus('This article selection changed. Close this confirmation and open it again for the current article.', 'error'); return; }
     if (document.querySelector('#delete-article-confirmation').value !== source.filename) { showDeleteStatus('Type the exact filename shown above before deleting.', 'error'); return; }
     if (!saveDraft(true)) { showDeleteStatus('Your recovery draft could not be saved in this browser. Download it before deleting the published article.', 'error'); return; }
-    if (desk) {
-      deleteBusy = true;
-      updateEditorControls();
-      try {
-        await access.enqueue(desk,'delete',{ path:source.path,sha:source.sha,confirm:source.filename });
-        closeDeletePanel({restoreFocus:false});
-        queueNotice('Article removal queued. Your local recovery draft is retained.');
-      } catch (error) { showDeleteStatus(error.message,'error'); }
-      finally { deleteBusy = false; updateEditorControls(); }
-      return;
-    }
-    const credential = administratorToken;
-    const generation = sessionGeneration;
-    const draftVersion = draftGeneration;
-    const draftId = draftLibrary.activeId;
-    const controller = new AbortController();
-    deleteController = controller;
     deleteBusy = true;
     updateEditorControls();
-    document.querySelector('#delete-article-panel').setAttribute('aria-busy', 'true');
-    showDeleteStatus('Checking that the published article has not changed…', 'pending');
-    const timeout = setTimeout(() => controller.abort(), 60000);
-    let deleteAttempted = false;
-    const currentSession = () => {
-      if (generation !== sessionGeneration || draftVersion !== draftGeneration || draftId !== draftLibrary.activeId || !authenticated || currentSource?.path !== source.path || currentSource?.sha !== source.sha) return false;
-      if (controller.signal.aborted) throw new GitHubError('The deletion could not be confirmed in time. Check GitHub before trying again; your browser draft is kept.');
-      return true;
-    };
     try {
-      const contentsPath = `/repos/${repository}/contents/${source.path.split('/').map(encodeURIComponent).join('/')}`;
-      const existing = await requestGitHub(`${contentsPath}?ref=main`, credential, { signal: controller.signal });
-      if (!currentSession()) return;
-      if (!existing.ok) throw new GitHubError('GitHub could not verify the published article. Refresh the article library before trying again; your draft is kept.', existing.status);
-      const latest = await responseJson(existing);
-      if (!currentSession()) return;
-      if (latest.path !== source.path || latest.sha !== source.sha) throw new GitHubError('This article changed on GitHub after you opened it. Nothing was deleted. Download your draft, then reopen the current article before deciding whether to delete it.', 409);
-      showDeleteStatus('Removing the article file from GitHub…', 'pending');
-      deleteAttempted = true;
-      const response = await requestGitHub(contentsPath, credential, {
-        method: 'DELETE', signal: controller.signal,
-        body: { message: `Delete blog: ${source.title}`, sha: source.sha, branch: 'main', author: commitIdentity, committer: commitIdentity }
-      });
-      if (!currentSession()) return;
-      if (response.status !== 200) throw new GitHubError('GitHub did not confirm article deletion. Check the repository before trying again; your draft is kept.', response.status);
-      const result = await responseJson(response);
-      if (!currentSession()) return;
-      const commit = confirmDeletedPost(result);
-      if (!commit) throw new GitHubError('GitHub returned an incomplete deletion confirmation. Check the repository before trying again; your draft is kept.');
-      removedArticlePaths.add(source.path);
-      draftLibrary.drafts = draftLibrary.drafts.map(item => item.source?.path === source.path ? { ...item, frontmatterLines: item.frontmatterLines?.length ? item.frontmatterLines : [...item.source.frontmatterLines], source: null } : item);
-      currentSource = null;
-      publishedCurrentDraft = false;
-      draftGeneration++;
-      pendingDeletion = null;
-      articleEntries = articleEntries.filter(item => item.path !== source.path);
-      const removedUrls = new Set([source.url, articleUrl(source.path), articleUrl(source.path, source.frontmatterLines, source.originalValues)].filter(Boolean).map(url => url.replace(/\/$/, '')));
-      for (const option of [...document.querySelector('#internal-link-select').options]) if (removedUrls.has(option.value.replace(/\/$/, ''))) option.remove();
-      fillArticleChoices();
-      const recoverySaved = saveDraft(true);
-      renderPreview();
-      document.querySelector('#delete-article-heading').textContent = 'Article removed from GitHub';
-      document.querySelector('#delete-article-confirmation').value = '';
-      document.querySelector('#cancel-delete-article').textContent = 'Close';
-      document.querySelector('#delete-published').setAttribute('aria-expanded', 'false');
-      document.querySelector('#delete-selected-article').setAttribute('aria-expanded', 'false');
-      showDeleteStatus(recoverySaved ? 'The article was deleted from GitHub. Your writing is saved as an independent browser draft. The public page and listings update after GitHub Pages deploys. Picture files were kept.' : 'The article was deleted from GitHub. Your writing is still open, but the browser could not save the recovery draft. Download Markdown or all drafts before closing this page. Public pages update after deployment; picture files were kept.', 'success');
-      const link = document.createElement('a'); link.href = `${githubBase}/commit/${commit}`; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'View deletion commit';
-      document.querySelector('#delete-article-status').append(' ', link);
-      if (recoverySaved) setStatus('Recovery draft saved. It is separate from the deleted article; publishing it would create an article again.');
-      document.querySelector('#delete-article-status').tabIndex = -1;
-      document.querySelector('#delete-article-status').focus();
-    } catch (error) {
-      if (generation !== sessionGeneration || draftVersion !== draftGeneration || draftId !== draftLibrary.activeId) return;
-      if (error instanceof GitHubError && error.statusCode === 401) { signOut('Your GitHub session expired. Your draft is kept. If deletion was in progress, check GitHub before trying again.'); return; }
-      let message;
-      if (error instanceof GitHubError && error.statusCode === 403) message = 'GitHub denied this request. Check that your token has Contents read and write permission. Your article draft is kept.';
-      else if (error instanceof GitHubError && [409, 422].includes(error.statusCode)) message = deleteAttempted ? 'The article changed or GitHub refused the deletion. Check the repository before retrying; your draft is kept.' : error.message;
-      else if (error instanceof GitHubError) message = error.message;
-      else message = deleteAttempted ? 'The deletion request could not be confirmed. Check GitHub before retrying; the article may already have been removed. Your draft is kept.' : 'GitHub could not be reached. Nothing was deleted by this request; your draft is kept.';
-      showDeleteStatus(message, 'error');
-    } finally {
-      clearTimeout(timeout);
-      if (deleteController === controller) { deleteController = null; deleteBusy = false; document.querySelector('#delete-article-panel').removeAttribute('aria-busy'); updateEditorControls(); }
-    }
+      await access.enqueue(desk,'delete',{ path:source.path,sha:source.sha,confirm:source.filename });
+      closeDeletePanel({restoreFocus:false});
+      queueNotice('Article removal queued. Your local recovery draft is retained.');
+    } catch (error) { showDeleteStatus(error.message,'error'); }
+    finally { deleteBusy = false; updateEditorControls(); }
   });
 
   let editorSelection = { start: 0, end: 0 };
@@ -1229,7 +962,7 @@
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
-        savedLabel: 'Saved in this browser', safeImageUrl, queuedPictures: desk ? queuedPictures : null,
+        savedLabel: 'Saved in this browser', safeImageUrl, queuedPictures,
         async uploadImage(file, check, progress) {
           const result = await uploadPicture({ file, progress, responsive: false, plan: image => check(image.src) });
           return result?.attributes.src;
@@ -1310,19 +1043,18 @@
   // Verify the entire plan before the first public write. Both editing
   // views insert the result only after every file is confirmed by GitHub.
   async function uploadPicture({ file, optimize = true, responsive = true, plan, progress }) {
-    if (!canChangeDraft() || (!desk && !administratorToken)) throw new GitHubError('Sign in again to upload an image.');
+    if (!canChangeDraft() || !desk) throw new GitHubError('Sign in again to upload an image.');
     const originalBody = fields.body.value;
     const generation = sessionGeneration;
     const draftVersion = draftGeneration;
     const draftId = draftLibrary.activeId;
-    const credential = administratorToken;
     const controller = new AbortController();
     uploadController = controller;
     uploadBusy = true;
     updateEditorControls();
     progress(optimize ? 'Preparing your picture…' : 'Checking your picture…');
     const timeout = setTimeout(() => controller.abort(), 90000);
-    let putAttempted = false;
+    let queuedCount = 0;
     const currentSession = () => {
       if (generation !== sessionGeneration || draftVersion !== draftGeneration || draftId !== draftLibrary.activeId || !authenticated) return false;
       if (controller.signal.aborted) throw new GitHubError('The upload timed out.');
@@ -1344,32 +1076,18 @@
         const image = uploads[index];
         const chunks = [];
         for (let offset = 0; offset < image.bytes.length; offset += 8192) chunks.push(String.fromCharCode(...image.bytes.subarray(offset, offset + 8192)));
-        progress(uploads.length > 1 ? `Uploading picture size ${index + 1} of ${uploads.length} to GitHub…` : 'Uploading your picture to GitHub…');
-        if (desk) {
-          progress('Queuing picture…');
-          await access.stagePicture(desk,image.path,btoa(chunks.join('')));
-          queuedPictures.set(image.url,URL.createObjectURL(new Blob([image.bytes],{type:image.mime})));
-          continue;
-        }
-        putAttempted = true;
-        const response = await requestGitHub(`/repos/${repository}/contents/${image.path}`, credential, {
-          method: 'PUT', signal: controller.signal,
-          body: { message: 'Add article picture', content: btoa(chunks.join('')), branch: 'main', author: commitIdentity, committer: commitIdentity }
-        });
+        progress(uploads.length > 1 ? `Queuing picture size ${index + 1} of ${uploads.length}…` : 'Queuing picture…');
+        await access.stagePicture(desk,image.path,btoa(chunks.join('')));
         if (!currentSession()) return;
-        if (response.status === 403) throw new GitHubError('GitHub denied the upload. Check that your token has Contents read and write permission for this repository.', 403);
-        if (response.status !== 201) throw new GitHubError('GitHub did not confirm the picture upload.', response.status);
-        const result = await responseJson(response);
-        if (!currentSession()) return;
-        if (!confirmCreatedPost(result, image.path)) throw new GitHubError('GitHub returned an incomplete picture upload confirmation.');
+        queuedPictures.set(image.url,URL.createObjectURL(new Blob([image.bytes],{type:image.mime})));
+        queuedCount++;
       }
       if (!currentSession()) return;
       if (fields.body.value !== originalBody) throw new GitHubError('The article changed during the upload. Choose its insertion point again.');
       return { attributes, uploads, prepared };
     } catch (error) {
       if (generation !== sessionGeneration || draftVersion !== draftGeneration || draftId !== draftLibrary.activeId) return;
-      const partial = putAttempted ? ' Your article is unchanged. Some picture files may already be public in GitHub; check the repository before retrying.' : '';
-      if (error instanceof GitHubError && error.statusCode === 401) { signOut(`Your GitHub session expired. Sign in again before uploading a picture.${partial}`); return; }
+      const partial = queuedCount ? ' Some picture sizes are already queued. Check the dashboard before retrying.' : '';
       const message = controller.signal.aborted ? 'The upload timed out.' : error instanceof Error ? error.message : 'The picture could not be prepared or uploaded.';
       throw new GitHubError(`${message}${partial}`);
     } finally {
@@ -1383,7 +1101,7 @@
   }
 
   document.querySelector('#upload-image').addEventListener('click', async () => {
-    if (!canChangeDraft() || (!desk && !administratorToken)) return;
+    if (!canChangeDraft() || !desk) return;
     const notice = document.querySelector('#upload-status');
     const fileInput = document.querySelector('#article-image-file');
     const file = fileInput.files[0];
@@ -1426,18 +1144,18 @@
         fields.cover_sizes.value = uploads.length > 1 ? '(max-width: 920px) calc(100vw - 40px), 880px' : '';
         fields.cover_image.closest('details').open = true;
         fields.cover_image.dispatchEvent(new Event('input', { bubbles: true }));
-      } else if (!editBody(imageMarkdown, selection.start, selection.end)) throw new GitHubError('The picture files were uploaded, but their article insertion could not be completed.');
+      } else if (!editBody(imageMarkdown, selection.start, selection.end)) throw new GitHubError('The pictures were queued. Insert them again from the dashboard after publication.');
       fileInput.value = '';
       notice.className = 'media-status is-success';
       const savings = prepared.compressed && prepared.originalBytes > prepared.outputBytes ? Math.round((1 - prepared.outputBytes / prepared.originalBytes) * 100) : 0;
       const detail = prepared.animated ? ' Animation was preserved.' : uploads.length > 1 ? ` ${uploads.length} responsive sizes were created.` : '';
-      notice.textContent = desk ? 'Picture queued. It will become public on the next publishing run.' : `Picture uploaded and added.${detail}${savings ? ` The main picture is ${savings}% smaller.` : ''} GitHub Pages will make it available after deployment finishes.`;
+      notice.textContent = `Picture queued for publication.${detail}${savings ? ` The main picture is ${savings}% smaller.` : ''} GitHub Pages will make it available after deployment finishes.`;
     } catch (error) { fail(error.message); }
   });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!authenticated || (!desk && !administratorToken)) { setSignInStatus('Sign in as the administrator before publishing.', true); return; }
+    if (!authenticated || !desk) { setSignInStatus('Sign in as the administrator before publishing.', true); return; }
     if (!canChangeDraft() || publishedCurrentDraft || !validate()) return;
     if (runPublishChecks().some(check => check.severity === 'error')) { setPublishMessage('Resolve the issues marked Fix before publishing. Your draft is kept here.', true); document.querySelector('#publish-checks').scrollIntoView({ block: 'center' }); return; }
     if (currentSource && !substantiveChanges()) { setPublishMessage('This article has no changes to save. Its publication and updated dates have been kept.'); return; }
@@ -1448,85 +1166,13 @@
     try { post = preparedPost(modifiedAt); } catch { setPublishMessage('This article’s metadata cannot be saved safely in this editor. Download your draft or edit the original file in GitHub.', true); return; }
     const postPath = source ? source.path : `_posts/${post.filename}`;
     if (!validPostPath(postPath)) { setPublishMessage('Choose a valid title, date, and article URL before publishing.', true); return; }
-    if (desk) {
-      setPublishingBusy(true);
-      try {
-        await access.enqueue(desk,'article',{path:postPath,sha:source?.sha || null,values:post.values});
-        publishedCurrentDraft = true;
-        queueNotice('Article queued. Reopen it from Published articles after deployment to make further updates.');
-      } catch (error) { setPublishMessage(error.message,true); }
-      finally { setPublishingBusy(false); }
-      return;
-    }
-    const contentsPath = `/repos/${repository}/contents/${postPath.split('/').map(encodeURIComponent).join('/')}`;
-    const generation = sessionGeneration;
-    const draftVersion = draftGeneration;
-    const credential = administratorToken;
-    const controller = new AbortController();
-    publishController = controller;
-    const timeout = setTimeout(() => controller.abort(), 60000);
-    let putAttempted = false;
     setPublishingBusy(true);
-    setPublishMessage(source ? 'Checking that the published article has not changed…' : 'Checking that this article has a unique address…');
-    const currentSession = () => generation === sessionGeneration && draftVersion === draftGeneration && !controller.signal.aborted;
     try {
-      if (!source) {
-        const indexResponse = await requestGitHub(`/repos/${repository}/git/trees/main?recursive=1`, credential, { signal: controller.signal });
-        if (!indexResponse.ok) throw new GitHubError('GitHub could not check existing article addresses. Try again before publishing.', indexResponse.status);
-        const index = await responseJson(indexResponse);
-        if (!currentSession()) return;
-        if (!Array.isArray(index.tree) || index.truncated) throw new GitHubError('GitHub returned an incomplete article index. The editor will not publish until address uniqueness can be checked.');
-        const slug = post.values.slug;
-        const sameSlug = index.tree.some(item => item.type === 'blob' && validPostPath(item.path) && content.slugify(item.path.split('/').at(-1).replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '')) === content.slugify(slug));
-        const candidateUrl = articleUrl(postPath, activeDraft()?.frontmatterLines || [], post.values).replace(/\/$/, '');
-        const knownUrl = [...document.querySelector('#internal-link-select').options].some(option => option.value.replace(/\/$/, '') === candidateUrl);
-        if (sameSlug || knownUrl) throw new GitHubError('An article already uses this web address, even if its publication date is different. Choose another URL ending, or open the existing article to update it.', 409);
-      }
-      const existing = await requestGitHub(`${contentsPath}?ref=main`, credential, { signal: controller.signal });
-      if (!currentSession()) return;
-      if (source) {
-        if (!existing.ok) throw new GitHubError('The original article could not be checked. It may have been removed; refresh the library before trying again.', existing.status);
-        const latest = await responseJson(existing);
-        if (!currentSession()) return;
-        if (latest.path !== postPath || latest.sha !== source.sha) throw new GitHubError('This article changed on GitHub after you opened it. Your draft is kept here. Download it, then reopen the current article and merge your changes.', 409);
-      } else {
-        if (existing.ok) throw new GitHubError('An article with this filename already exists. Choose another URL ending or open the existing article.', 409);
-        if (existing.status !== 404) throw new GitHubError('GitHub could not check this article’s filename.', existing.status);
-      }
-      setPublishMessage(source ? 'Saving the article update to GitHub…' : 'Creating your article in GitHub…');
-      putAttempted = true;
-      const response = await requestGitHub(contentsPath, credential, {
-        method: 'PUT', signal: controller.signal,
-        body: { message: `${source ? 'Update' : 'Publish'} blog: ${fields.title.value.trim()}`, content: utf8Base64(post.markdown), branch: 'main', author: commitIdentity, committer: commitIdentity, ...(source ? { sha: source.sha } : {}) }
-      });
-      if (!currentSession()) return;
-      if (response.status !== (source ? 200 : 201)) throw new GitHubError('GitHub did not confirm the article save. Check the repository before retrying.', response.status);
-      const result = await responseJson(response);
-      if (!currentSession()) return;
-      const sha = confirmCreatedPost(result, postPath);
-      if (!sha) throw new GitHubError('GitHub returned an incomplete confirmation. Check the repository before trying again; the article may already have been saved.');
-      fields.last_modified_at.value = modifiedAt || fields.last_modified_at.value;
-      const parsed = content.parsePost(post.markdown);
-      removedArticlePaths.delete(postPath);
-      currentSource = { path: postPath, sha: result.content.sha, frontmatterLines: parsed.frontmatterLines, originalValues: cleanValues(draftValues()), url: source?.url || articleUrl(postPath, parsed.frontmatterLines, post.values) };
+      await access.enqueue(desk,'article',{path:postPath,sha:source?.sha || null,values:post.values});
       publishedCurrentDraft = true;
-      saveDraft();
-      showPublished(sha, postPath);
-    } catch (error) {
-      if (generation !== sessionGeneration || draftVersion !== draftGeneration) return;
-      if (error instanceof GitHubError && error.statusCode === 401) { signOut('Your GitHub session is no longer valid. Your draft has been kept; sign in again before publishing.'); return; }
-      let message;
-      if (error instanceof GitHubError && error.statusCode === 403) message = 'GitHub denied this request. Check that your token has Contents read and write permission for this repository.';
-      else if (error instanceof GitHubError && error.statusCode === 429) message = 'GitHub temporarily limited requests. Your draft is kept here; try again later.';
-      else if (error instanceof GitHubError && error.statusCode === 409 && !putAttempted) message = error.message;
-      else if (error instanceof GitHubError && [409, 422].includes(error.statusCode)) message = 'The article changed or its address is already in use. Your draft is kept here. Check GitHub before retrying; the editor will not overwrite a newer version.';
-      else if (error instanceof GitHubError) message = error.message;
-      else message = putAttempted ? 'The save request could not be confirmed. Check GitHub before retrying; the article may already have been saved. Your draft is kept here.' : 'GitHub could not be reached. Your draft is kept here; check your connection and try again.';
-      setPublishMessage(message, true);
-    } finally {
-      clearTimeout(timeout);
-      if (publishController === controller) { publishController = null; setPublishingBusy(false); }
-    }
+      queueNotice('Article queued. Reopen it from Published articles after deployment to make further updates.');
+    } catch (error) { setPublishMessage(error.message,true); }
+    finally { setPublishingBusy(false); }
   });
 
   form.addEventListener('input', event => {
@@ -1584,19 +1230,18 @@
 
   async function googleSession(automatic) {
     if (authenticated || loginBusy) return;
+    loginBusy = true;
     googleLogin.disabled = true;
     let candidate;
     try {
-      const auth = await import('./contributor-firebase.js?v=7');
+      const auth = await import('./contributor-firebase.js?v=8');
       candidate = await auth.sharedDesk();
-      if (authenticated || loginBusy || (automatic && !candidate.connection.hasSession())) return;
-      loginForm.inert = true;
+      if (automatic && !candidate.connection.hasSession()) return;
       setSignInStatus('Checking your account…');
       await candidate.signIn();
       if (!candidate.user.admin) { location.replace('/contribute/'); return; }
       if (!candidate.unified) {
-        document.querySelector('#previous-login').open = true;
-        setSignInStatus('Complete the owner setup in the dashboard or use your previous owner sign-in.');
+        setSignInStatus('Open the dashboard to finish Google setup before writing.');
         return;
       }
       access = await import('./desk-access.js');
@@ -1627,7 +1272,6 @@
       pendingDraft = null;
       seenDraftVersions.clear();
       deletedDraftIds.clear();
-      removedArticlePaths.clear();
       signInView.hidden = true;
       workspace.hidden = false;
       form.inert = false;
@@ -1655,18 +1299,17 @@
     } catch (error) {
       if (!automatic || candidate) setSignInStatus(error.message || 'Could not start Google sign-in.',true);
       if (candidate && !desk) await candidate.connection.close().catch(()=>{});
-    } finally { loginForm.inert = false; googleLogin.disabled = false; }
+    } finally { loginBusy = false; googleLogin.disabled = false; }
   }
-  googleLogin.onclick = () => googleSession(false);
   window.addEventListener('pageshow', e=>{ if (e.persisted && desk) location.reload(); });
   document.addEventListener('visibilitychange',()=>{ if (document.hidden && cloud) cloud.flush(); });
 
-  // The token field and sign-in button remain disabled if this script cannot load.
   // No draft data is read or restored before successful administrator verification.
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  tokenInput.value = '';
-  tokenInput.disabled = loginButton.disabled = document.querySelector('#previous-login').hidden;
-  googleSession(true);
+  if (window.isSecureContext && window.crypto?.subtle) {
+    googleLogin.onclick = () => googleSession(false);
+    googleSession(true);
+  } else setSignInStatus('Open the HTTPS version of this site to sign in.', true);
 })();

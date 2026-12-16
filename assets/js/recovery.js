@@ -3,7 +3,10 @@ const form = document.querySelector('#recovery');
 const status = document.querySelector('#result');
 const list = document.querySelector('#exports');
 const token = document.querySelector('#old-token');
-form.querySelector('button').disabled = false;
+if (!window.isSecureContext || !window.crypto?.subtle) {
+  token.disabled = true;
+  status.textContent = 'Open the HTTPS version of this site to recover a draft.';
+} else form.querySelector('button').disabled = false;
 form.onsubmit = async event => {
   event.preventDefault();
   list.replaceChildren();

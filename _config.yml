@@ -3,8 +3,6 @@ description: Academic portfolio and writing on international relations, diplomac
 url: https://ilyasferozi.me
 baseurl: ""
 lang: en
-# Retire the original owner form after the first verified deployment.
-google_desk_active: false
 timezone: Asia/Karachi
 markdown: kramdown
 highlighter: rouge
@@ -23,3 +21,9 @@ exclude:
   - Gemfile.lock
   - vendor
   - scripts
+  # Retain prior migration fixtures for local tests only.
+  - assets/js/contributor-github.js
+  - assets/js/contributor-setup.js
+  - assets/js/author-management.js
+  - assets/js/author-directory.js
+  - assets/contributor-firestore.rules

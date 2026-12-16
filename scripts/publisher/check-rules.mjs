@@ -35,7 +35,10 @@ export async function checkRules(token, request = fetch) {
     return response.json();
   }
   const { rulesetName } = await get(release);
-  if (!/^projects\/my-website-86ff5\/rulesets\/[\w-]+$/.test(rulesetName))
+  const parts = rulesetName?.split('/');
+  const projectNumber = config.appId.split(':')[1];
+  if (parts?.length !== 4 || parts[0] !== 'projects' || ![project,projectNumber].includes(parts[1]) ||
+      parts[2] !== 'rulesets' || !/^[\w-]+$/.test(parts[3]))
     throw new CheckError('Unexpected ruleset reference.');
   const rules = await get(rulesetName);
   if (!matchesRules(rules.source?.files, template, config.reviewerHash))
@@ -47,10 +50,10 @@ export async function checkRules(token, request = fetch) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     await checkRules(process.env.GOOGLE_ACCESS_TOKEN);
-    console.log('::notice title=Firestore rules::The deployed default Firestore rules and owner match the tested template.');
+    console.log('The deployed default Firestore rules and owner match the tested template.');
   } catch (error) {
     const reason = error instanceof CheckError ? error.message : 'Unable to read the Firebase Rules release.';
-    console.error('::warning title=Firestore rules not verified::' + reason + ' See docs/ADMIN.md.');
+    console.error('Firestore rules could not be verified. ' + reason + ' See docs/ADMIN.md.');
     process.exitCode = 1;
   }
 }

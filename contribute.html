@@ -19,7 +19,7 @@ noindex: true
       <p class="page-lead">Share your perspective on international relations, diplomacy, and the environment.</p>
       <ol class="desk-steps">
         <li><strong>Introduce yourself.</strong> Add your own profile picture, fill out your details and submit them for approval.</li>
-        <li><strong>Write your essay.</strong> Once approved, save drafts{% unless google %} in this browser{% endunless %} and send your work for review.</li>
+        <li><strong>Write your essay.</strong> Once approved, save drafts and send your work for review.</li>
         <li><strong>Follow the decision.</strong> Check back for feedback. Only approved pieces appear on your author page.</li>
       </ol>
     </div>
@@ -30,26 +30,9 @@ noindex: true
       <button class="btn secondary desk-google" type="button" disabled id="desk-google">Continue with Google</button>
       <p class="desk-note">Google submissions go directly to the editor through Firebase. Your email address stays off your public profile.</p>
       <p><a href="/recover/">Recover a previous GitHub draft</a></p>
-      <details id="legacy-login" hidden><summary>Owner archive for previous GitHub submissions</summary>
       {% else %}
-      <h2>Sign in with GitHub</h2>
+      <p>Google sign-in is unavailable. Please contact the site owner.</p>
       {% endif %}
-      <form id="desk-login" method="post">
-      <p>Use the owner token and review key only for existing encrypted issues.</p>
-      <label>Personal access token<input type="password" id="desk-token" required disabled autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="key-privacy"></label>
-      <p id="key-privacy" class="desk-note">Your token stays in this tab and goes directly to GitHub. You’ll need the same token and browser to reopen saved drafts. Sign out when finished.</p>
-      <div class="actions"><button class="btn" disabled>Sign in</button><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a token</a></div>
-      </form>
-      {% if google %}</details>{% endif %}
-      <details id="google-setup"{% if google %} hidden{% endif %}>
-        <summary>Site owner review</summary>
-        {% if google %}
-        <p>Sign in with your reviewer Google account and choose Manage authors or Review submissions. To publish, connect an owner GitHub token with Contents read and write access for this repository.</p>
-        {% else %}
-        <p>To <a href="#google-setup">set up Google sign-in</a>, sign in above with your owner GitHub token. Give it Contents read and write access for Ilyasferozi.me. The setup guide will help you create a Firebase project and choose your reviewer account.</p>
-        {% endif %}
-        <p>For the separate GitHub inbox, also allow Issues read and write access and keep your private review key safe.</p>
-      </details>
       <noscript>JavaScript is required for the contributor desk.</noscript>
     </div>
   </div>

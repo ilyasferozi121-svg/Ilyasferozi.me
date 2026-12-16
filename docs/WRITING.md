@@ -1,25 +1,15 @@
 # Write and publish as the administrator
 
-Use [Google administration](ADMIN.md) for activation, permissions, private cloud drafts and publication status. Once connected, choose **Continue with Google**. Publishing enters the GitHub Actions queue. The notes below about browser-only drafts, direct GitHub commits and token sign-in apply to the previous owner workflow.
-
-## Previous owner access during migration
-
-Open the [writing desk](https://ilyasferozi.me/write/). The editor verifies the GitHub account `ilyasferozi121-svg` and its administrator permission for `ilyasferozi121-svg/Ilyasferozi.me`; visitors cannot publish articles.
-
 ## Sign in
 
-1. [Create a fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new). Select `ilyasferozi121-svg` as resource owner, only the `Ilyasferozi.me` repository, and **Contents: Read and write** permission. Set an expiration.
-2. Enter the token in the writing desk’s masked field, then choose **Sign in as administrator**. Do not put tokens in articles, screenshots, or chat.
-3. Sign out when finished. Reloading or closing the page also ends the website session. Revoke a token separately in GitHub’s settings when necessary.
-
-The token stays in page memory and is sent only to `https://api.github.com`. It is excluded from drafts, downloads, browser storage, and URLs. A read-only token can verify the account but cannot publish; a 403 response can indicate missing repository write permission.
+Open the [writing desk](https://ilyasferozi.me/write/) and select **Continue with Google**. Use the owner account or an account appointed as an administrator. See [Google administration](ADMIN.md) for setup, permissions, private drafts and security checks. Use **Sign out** when finished, especially on shared devices. The writing desk does not accept personal GitHub tokens.
 
 ## Write in full screen
 
 After signing in, choose **Full-screen editor** to work on the current draft. For a separate article, select **New draft** first. The editor fills the window on phones and computers. Type the title, then press Enter to begin your article.
 
 - Select text and tap **Bold**, **Italic** or **Link**. Use the paragraph menu for headings and subheadings. On phones, **More tools** (•••) also holds lists and quotations.
-- Choose **Insert image** beside **Link**. Pick a file or enter an HTTPS image address or site path. Describe the image for readers who use a screen reader. **Upload & insert** publishes the file to GitHub immediately. Tap the image in the visual editor to edit the description, replace the image or remove it from your draft.
+- Choose **Insert image** beside **Link**. Pick a file or enter an HTTPS image address or site path. Describe the image for readers who use a screen reader. **Upload & insert** queues the image for public release. Tap the image in the visual editor to edit the description, replace the image or remove it from your draft.
 - Use **Details** for the introduction, topics and publication date. **Preview** shows the article. Select the pen icon to return to writing.
 - The desk saves changes in this browser as you write. **Save draft** or Ctrl/Command+S saves immediately. The footer shows the save status, word count and reading time.
 - **Done** returns to the desk. To check your settings before publishing, choose **Details** and **Continue to publishing**. Only **Publish article** or **Update article** sends the article to GitHub.
@@ -43,7 +33,7 @@ Existing frontmatter is preserved when supported. The editor refuses an update w
 1. Sign in at the writing desk, open **Library** and choose **Refresh articles**.
 2. In **Published articles**, select the article and choose **Delete selected article** beside **Open article**.
 3. The writing desk loads that selected article and shows its title and filename in the nearby confirmation panel. Check both, then type the exact filename shown.
-4. Choose **Delete published article** in that confirmation panel. The editor rechecks the loaded file’s SHA and stops if the article changed in GitHub. **Cancel** closes the panel without removing anything.
+4. Choose **Delete published article** in that confirmation panel. The publisher rechecks the loaded file’s SHA and stops if the article changed in GitHub. **Cancel** closes the panel without removing anything.
 
 Choosing an article or opening the confirmation does not delete it. Existing draft writing is saved before switching articles. You can also open an article normally and use the delete button below its publishing actions. Both controls use the same confirmation and protection checks.
 
@@ -85,7 +75,7 @@ The full-screen toolbar inserts a single image in the body. The file can take a 
 
 Insert an HTTPS image URL or a site path beginning with `/`, with useful alternative text. For a device image, choose PNG, JPEG, GIF, or WebP up to 3 MB, describe it, and select body or cover. The editor verifies the file contents and image dimensions. Optimized static pictures receive smaller responsive variants without upscaling. Animated pictures are preserved.
 
-**Upload & insert immediately publishes image files in the public repository**, even while the article is a local draft. All required upload confirmations must succeed before the editor inserts the picture. A failed multi-file upload may leave an unreferenced public file; check the repository before retrying. Removing an image from a draft does not delete its uploaded files. Never upload confidential images.
+**Upload & insert queues images for publication**, even while the article is a local draft. All required upload confirmations must succeed before the editor inserts the picture. A failed multi-file upload may leave an unreferenced public file; check the repository before retrying. Removing an image from a draft does not delete its uploaded files. Never upload confidential images.
 
 Add captions and credits with the image tools. The portable caption convention is an emphasized paragraph immediately after a standalone image:
 
@@ -103,11 +93,9 @@ Open **Search & article URL** in **Article settings** to add a search title, a u
 
 Choose a clear, descriptive title and slug, write an accurate description, use a logical heading hierarchy, link to relevant pages, and describe informative images. Run publishing checks for metadata, headings, image descriptions, references, and internal links. External links require manual verification; a browser cannot reliably inspect every other site. Review spelling, source accuracy, and the publishing reminders before submitting. Checks help catch omissions and do not promise rankings.
 
-Publish creates `_posts/YYYY-MM-DD-slug.md` on `main`; updates modify the existing path with conflict protection. The editor verifies GitHub’s returned commit before reporting success. GitHub Pages then builds the website. A confirmation from GitHub means the file was committed, not that deployment has finished. If a response is lost, inspect the repository before retrying.
+Publishing queues a new `_posts/YYYY-MM-DD-slug.md` file on `main`. Updates retain the existing path and check the original revision. Follow the **Publishing queue** in the dashboard to see whether a request has been committed and deployed. Queued images can become public before the article.
 
 Published articles automatically receive canonical and social metadata, cover-based sharing images when supplied, `BlogPosting` structured data, and sitemap entries. Owner posts link to About. Guest bylines link to the approved profile. See the [contributor guide](CONTRIBUTORS.md) for guest submissions. The original publication date stays intact. An actual update supplies `last_modified_at`; merely rebuilding the website does not make an article appear newly updated.
-
-Article publishing, deletion, and image commits explicitly use **Mohammad Ilyas** and GitHub’s noreply identity for both author and committer. For edits made with other tools, also enable **Keep my email addresses private** and **Block command line pushes that expose my email** in [GitHub email settings](https://github.com/settings/emails).
 
 ## Edit Markdown in GitHub
 

@@ -1,4 +1,4 @@
-import { friendlyGoogleError, rulesForOwner, sharedDesk } from './contributor-firebase.js?v=7';
+import { friendlyGoogleError, rulesForOwner, sharedDesk } from './contributor-firebase.js?v=8';
 import { changeAccess, enqueue, read, rows, saveSettings, watchAccess } from './desk-access.js';
 import { digest, Problem, validate } from './contributor-data.js?v=6';
 
@@ -104,9 +104,61 @@ function navigation() {
   select.onchange = () => location.assign(select.value);
 }
 
+async function ownerRules() {
+  if (!desk.user.owner) throw new Problem(403,'Owner access required.');
+  const uid = desk.user.id;
+  const response = await fetch('/assets/desk.rules',{cache:'no-store'});
+  if (!response.ok) throw new Problem(500,'Cannot load the rules. Refresh and try again.');
+  return rulesForOwner(await response.text(),uid);
+}
+
+function securitySettings() {
+  const box = panel('Account security');
+  const google = link('Google 2-Step Verification','https://myaccount.google.com/signinoptions/two-step-verification');
+  box.append(row('Google account','Protect your sign-in and keep recovery codes offline.',google));
+  if (!desk.user.owner) return box;
+
+  const github = link('GitHub security','https://github.com/settings/security');
+  const download = link('Download ruleset','/assets/protect-main.json');
+  download.download = 'protect-main.json';
+  box.append(row('GitHub account','Enable two-factor authentication and retire unused personal tokens.',github),
+    row('Protect main','Import this ruleset to block branch deletion and force pushes. The publisher can still update articles.',
+      download,link('Open rulesets',repo+'/settings/rules')));
+
+  const compare = el('details');
+  const open = link('Open Firestore rules','https://console.firebase.google.com/project/'+desk.config.projectId+'/firestore/rules');
+  open.target = '_blank';
+  open.rel = 'noopener noreferrer';
+  const label = el('label','Published rules from the default database');
+  const input = el('textarea');
+  input.rows = 5;
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  input.placeholder = 'Paste the published rules here';
+  label.append(input);
+  const result = el('p');
+  result.setAttribute('role','status');
+  input.oninput = () => { result.textContent = ''; };
+  const check = button('Compare rules',async()=>{
+    const supplied = input.value.trim().replace(/\r\n/g,'\n');
+    if (!supplied) { result.textContent = 'Paste the full published rules first.'; return; }
+    input.value = '';
+    result.textContent = '';
+    const expected = (await ownerRules()).trim().replace(/\r\n/g,'\n');
+    result.textContent = supplied === expected
+      ? 'The pasted rules match the tested template for your owner account.'
+      : 'The pasted rules differ. Review the published version and owner ID before making changes.';
+  });
+  const hint = el('p','Copy the current published version from Firebase. This comparison stays in your browser and makes no changes. ');
+  hint.append(open);
+  compare.append(el('summary','Check Firestore rules'),hint,label,check,result);
+  box.append(compare);
+  return box;
+}
+
 async function setup() {
   const box = panel('Connect the publishing workflow');
-  box.append(el('p','Your current writing desk stays available during setup. Complete these steps with your existing reviewer account.'));
+  box.append(el('p','Complete these steps with your existing reviewer account to enable Google publishing.'));
   const steps = el('ol');
   const guide = el('li','Configure the GitHub App and Google workload identity using the ');
   guide.append(link('owner setup guide',repo+'/blob/main/docs/ADMIN.md'));
@@ -118,9 +170,7 @@ async function setup() {
   field.readOnly = true;
   field.rows = 6;
   field.setAttribute('aria-label','Personalized Firestore rules');
-  const response = await fetch('/assets/desk.rules',{cache:'no-store'});
-  if (!response.ok) throw new Problem(500,'Cannot load the rules. Refresh and try again.');
-  field.value = rulesForOwner(await response.text(),desk.user.id);
+  field.value = await ownerRules();
   box.append(steps,field,button('Copy rules',async () => {
     field.select();
     await navigator.clipboard.writeText(field.value);
@@ -259,7 +309,7 @@ function queuePanel(jobs, compact = false) {
 }
 async function pageContent() {
   const s = desk.store;
-  if (!desk.unified) return [await setup()];
+  if (!desk.unified) return [await setup(),securitySettings()];
   const latest = () => rows(desk,'deskJobs',s.orderBy('created','desc'),s.limit(section === 'overview'?5:50));
   if (section === 'articles') return [await articles()];
   if (section === 'queue') return [queuePanel(await latest())];
@@ -293,7 +343,7 @@ async function pageContent() {
       await saveSettings(desk,applications.checked,articles.checked);
       status('Settings saved.');
     },'btn'));
-    return [box];
+    return [box,securitySettings()];
   }
   const [accounts,items,jobs] = await Promise.all([directory(),desk.items(),latest()]);
   const cards = el('div','','metrics');
@@ -363,7 +413,9 @@ async function signIn(automatic) {
   } finally { login.disabled = false; }
 }
 $('sign-out').onclick = signOut;
-login.onclick = () => signIn(false);
+if (window.isSecureContext && window.crypto?.subtle) {
+  login.onclick = () => signIn(false);
+  signIn(true);
+} else status('Open the HTTPS version of this site to sign in.',true);
 window.addEventListener('pageshow',event=>{ if (event.persisted) location.reload(); });
 window.addEventListener('hashchange',()=>{ render(); $('heading').focus(); });
-signIn(true);

@@ -1,6 +1,6 @@
 # Connect Google administration to GitHub Pages
 
-Open [Editorial dashboard](https://ilyasferozi.me/admin/) with the **same Google account that reviews contributions today**. The dashboard recognizes the existing reviewer as permanent owner. It will show the setup panel until the new rules and publisher are connected. Writers can keep using Google while you prepare.
+Open [Editorial dashboard](https://ilyasferozi.me/admin/) with the **same Google account that reviews contributions today**. The dashboard recognizes the existing reviewer as permanent owner. It will show the setup panel until the new rules and publisher are connected. Complete owner setup before inviting writers.
 
 This installation uses the existing Firebase Spark project `my-website-86ff5` and the public GitHub Pages repository. It uses neither Cloud Functions nor Firebase Storage. No DNS change is needed. Keep this Firestore database dedicated to the site. The publisher has database access, including private data, so restrict who can edit the workflow and its code on main.
 
@@ -36,11 +36,11 @@ The workflow also accepts `1064353826809` as shorthand for this path. The provid
 ## 3. Connect the existing Google accounts
 
 1. Confirm that [Editorial publishing](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/actions/workflows/publish.yml) appears in Actions and that repository Actions are enabled. If the workflow file was excluded by an integration permission, add the supplied workflow file at `.github/workflows/publish.yml` on main first.
-2. Finish any interrupted Google publications using the previous review desk. Download the owner's browser draft backup from **Library → Snapshots and backups**. Keep a copy of your existing [Firestore rules](https://console.firebase.google.com/project/my-website-86ff5/firestore/rules).
+2. Resolve any interrupted publications and keep a backup of local drafts. Keep a copy of your existing [Firestore rules](https://console.firebase.google.com/project/my-website-86ff5/firestore/rules).
 3. Open [the dashboard](https://ilyasferozi.me/admin/) in your original reviewer account. Choose **Copy rules**. In the dedicated project, replace the previous desk rules with the personalized rules and click **Publish**. If there are unrelated collections, merge their policies first. Never publish the raw template with the placeholder owner ID.
 4. Create the Actions repository variable **DESK_ENABLED** with value `true`. Choose **Run workflow** on **main** in Editorial publishing. The first successful run registers existing profiles and pending submissions, preserves suspensions and writes a private health record. No automatic approval of pending work takes place.
 5. Refresh the dashboard. Verify the Owner label, connected publisher and existing accounts. Open the Google writing desk on your original device to sync the prior owner library. Keep the backup until you can see it on a second device. If another browser holds an older library, import its backup explicitly.
-6. For the first real publication use a reviewed article you intend to publish. Monitor **Publishing queue**, the GitHub Actions run and the Pages deployment. The next check marks the commit as deployed. After verification, set `google_desk_active: true` in the Jekyll configuration to retire the temporary owner token form.
+6. For the first real publication use a reviewed article you intend to publish. Monitor **Publishing queue**, the GitHub Actions run and the Pages deployment. The next check marks the commit as deployed. The website accepts only Google sign-in. Revoke old writing tokens in GitHub after checking they are unused by other tools.
 
 ## Daily use
 
@@ -50,13 +50,13 @@ The workflow also accepts `1064353826809` as shorthand for this path. The provid
 - **Review inbox** shows submitted profiles and articles. Another administrator must review changes to an administrator's profile. Drafts stay private to their authors.
 - **Writing desk** saves a local copy and batches cloud updates every five seconds while editing. Use **Sync now** before switching devices. A conflicting local version is available in **Library → Download recovery copy**. A browser profile shared with other people is not private. Use your own device and sign out.
 - **Pictures** uploaded from the admin editor get their own publication requests. They can become public before the article. Uploaded chunks are removed after processing. Guest pictures stay in the reviewed submission.
-- **[Recover earlier GitHub drafts](https://ilyasferozi.me/recover/)** uses the original browser and token to decrypt local copies. The recovery page does not send the token to any service. The owner archive link is for finishing pre-existing encrypted GitHub issues only.
+- **[Recover earlier GitHub drafts](https://ilyasferozi.me/recover/)** uses the original browser and token to decrypt local copies. The recovery page does not send the token to any service. Use a revoked or expired token for local recovery. The old GitHub issue inbox is retired.
 
 ## Security checks
 
 - Turn on [Google 2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification) for the owner and each administrator. Enable [GitHub two-factor authentication](https://github.com/settings/security) for repository users. Keep recovery codes offline.
-- In [GitHub Rulesets](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/settings/rules), choose **New ruleset → Import a ruleset** and select [protect-main.json](../.github/rulesets/protect-main.json). Check that the target is `main`, enforcement is **Active**, and **Restrict deletions** and **Block force pushes** are checked. Save and confirm both rules are active. These settings preserve ordinary updates by the publisher. Keep repository write access limited to the owner and trusted integrations. Site editors only need Google access.
-- On manual runs, the publisher tries to read the active default Firestore rules using its existing credentials. Check the **Firestore rules** annotation separately from the publishing result. A warning means verification did not pass. The usual database role may lack permission to read rules. Do not grant the publishing service account additional roles for this check.
+- In [GitHub Rulesets](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/settings/rules), choose **New ruleset → Import a ruleset** and select [protect-main.json](../assets/protect-main.json). Check that the target is `main`, enforcement is **Active**, and **Restrict deletions** and **Block force pushes** are checked. Save and confirm both rules are active. These settings preserve ordinary updates by the publisher. Keep repository write access limited to the owner and trusted integrations. Site editors only need Google access.
+- Open **Settings → Account security** in the [editorial dashboard](https://ilyasferozi.me/admin/#settings) to download the ruleset or choose **Check Firestore rules**. Paste a copy of the currently published rules from Firebase and select **Compare rules**. The comparison runs locally against your personalized template. It checks the pasted copy only.
 - To compare the live release with the tested template using your own account, open [Google Cloud Shell](https://shell.cloud.google.com/) as the Firebase project owner. Run the following in a clean checkout with Node 22 or newer. The checker only reads the published rules and checks the owner against the configured hash. It accepts line ending and outer whitespace differences. No rules, owner IDs or credentials are printed.
 
 ```bash
@@ -83,6 +83,7 @@ Use Node 24 and run these commands from the repository root. Emulator tests use 
 npm ci --prefix scripts/firebase
 npm test --prefix scripts/firebase
 node scripts/check-authoring.cjs
+node --test scripts/publisher/check-rules.test.mjs
 node --test scripts/check-author-management.mjs scripts/check-contributors.mjs scripts/check-writing.mjs
 bundle exec jekyll build
 ```
