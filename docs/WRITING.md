@@ -12,7 +12,7 @@ The token stays in page memory and is sent only to `https://api.github.com`. It 
 
 ## Write in full screen
 
-After signing in, choose **Full-screen editor** to work on the current draft. For a separate article, select **Start a new draft** first. The editor fills the window on phones and computers. Type the title, then press Enter to begin your article.
+After signing in, choose **Full-screen editor** to work on the current draft. For a separate article, select **New draft** first. The editor fills the window on phones and computers. Type the title, then press Enter to begin your article.
 
 - Select text and tap **Bold**, **Italic** or **Link**. Use the paragraph menu for headings and subheadings. On phones, **More tools** (•••) also holds lists and quotations.
 - Choose **Insert image** beside **Link**. Pick a file or enter an HTTPS image address or site path. Describe the image for readers who use a screen reader. **Upload & insert** publishes the file to GitHub immediately. Tap the image in the visual editor to edit the description, replace the image or remove it from your draft.
@@ -24,7 +24,7 @@ After signing in, choose **Full-screen editor** to work on the current draft. Fo
 
 ## Article library and drafts
 
-Open **Articles, drafts & backups** to see your published articles and saved drafts.
+Open **Library** to find published articles, local drafts, snapshots and backups. The link to review guest submissions is here too.
 
 The writing desk separates browser drafts from published repository articles. Start a new draft for each article, switch between saved drafts, and use saved versions to recover earlier writing. The old single browser draft is migrated when available. Autosave and revision snapshots are browser-local, not a cloud backup. Use Markdown downloads and draft-library backup export to keep independent copies; import creates recoverable writing without publishing it.
 
@@ -36,12 +36,12 @@ Existing frontmatter is preserved when supported. The editor refuses an update w
 
 ### Delete a published article
 
-1. Sign in at the writing desk and choose **Refresh articles**.
+1. Sign in at the writing desk, open **Library** and choose **Refresh articles**.
 2. In **Published articles**, select the article and choose **Delete selected article** beside **Open article**.
 3. The writing desk loads that selected article and shows its title and filename in the nearby confirmation panel. Check both, then type the exact filename shown.
 4. Choose **Delete published article** in that confirmation panel. The editor rechecks the loaded file’s SHA and stops if the article changed in GitHub. **Cancel** closes the panel without removing anything.
 
-Choosing an article or opening the confirmation does not delete it. Existing draft writing is saved before switching articles. You can also open an article normally and use the delete button beside its publishing actions; both controls use the same confirmation and protection checks.
+Choosing an article or opening the confirmation does not delete it. Existing draft writing is saved before switching articles. You can also open an article normally and use the delete button below its publishing actions. Both controls use the same confirmation and protection checks.
 
 A confirmed deletion removes the article file from `main`. GitHub Pages then rebuilds the Blogs page, homepage previews, related reading, and sitemap without that article. The site can continue to show the old version until deployment finishes. The local writing is retained as a separate recovery draft, and published versions remain recoverable through GitHub history. Deleting an article does not erase repository history or delete image files, which may be used by other articles. **Delete draft** only removes a browser draft; it does not delete a published article.
 
@@ -49,11 +49,11 @@ If a response is interrupted or cannot be confirmed, check the `_posts` folder o
 
 ## Write and format
 
-Add an article title, Pakistan-time publication date, short introduction, topics, and body. New publication dates must be today or earlier. The introduction appears to readers and in article listings. Topics are comma-separated and help select related reading.
+Start with the article title and text. Under **Article settings**, open **Summary, topics & date** to add an introduction and topics or change the publication date. Choose today or an earlier date in Pakistan time. The introduction appears to readers and in article listings. Topics are comma-separated and help select related reading.
 
-On the main desk, use the Markdown toolbar and its **More tools** menu for headings, emphasis, links, lists, quotations, code, dividers, pictures, tables, citations, and references. Ctrl/Command+B, I, and K format selected text. The internal-link picker offers public pages and published articles. The writing view can show both editor and preview, focus on writing, or show just the preview.
+On the main desk, use the Markdown toolbar and its **More tools** (•••) menu for headings, emphasis, links, lists, quotations, code, dividers, pictures, tables, citations, and references. Ctrl/Command+B, I, and K format selected text. The internal-link picker offers public pages and published articles. The writing view can show both editor and preview, focus on writing, or show just the preview.
 
-The editor writes portable Markdown. The safe preview covers the supported formatting; it does not execute pasted HTML or Liquid. Review publishing checks and the deployed article, especially when importing advanced Markdown. A word count and estimated reading time describe the draft; they are not ranking targets.
+Select **Markdown help** next to the word count for examples. The preview shows supported formatting without running pasted HTML or Liquid. In **Before publishing**, choose **Check article** to review the current draft. Run it again after edits. Choose **Download Markdown** to keep a copy.
 
 ### Sources and academic writing
 
@@ -77,7 +77,7 @@ The published page builds an optional contents list from at least two section he
 
 ### Pictures, captions, and covers
 
-The full-screen toolbar inserts a single image in the body. The file can take a moment to appear on the site while GitHub Pages deploys it. For responsive image sizes, captions, credits or a cover, select **Done** and use the picture controls on the main desk.
+The full-screen toolbar inserts a single image in the body. The file can take a moment to appear on the site while GitHub Pages deploys it. For responsive image sizes, captions, credits or a cover, select **Done** and open **Article settings** on the main desk. Choose **Upload an image** for a file from your device. Choose **Cover image** to paste a cover URL or edit its details.
 
 Insert an HTTPS image URL or a site path beginning with `/`, with useful alternative text. For a device image, choose PNG, JPEG, GIF, or WebP up to 3 MB, describe it, and select body or cover. The editor verifies the file contents and image dimensions. Optimized static pictures receive smaller responsive variants without upscaling. Animated pictures are preserved.
 
@@ -95,7 +95,7 @@ Uploaded static images also include inline kramdown attributes with dimensions a
 
 ## Search appearance and publishing
 
-The SEO panel supports a separate optional search title, a unique description, and a readable URL slug for a new article. The visible article title and introduction remain separate. Search and social previews are illustrative: Google and social platforms decide the actual appearance and may choose other text or cache older images. There is no guaranteed title/description character cutoff or preferred article word count.
+Open **Search & article URL** in **Article settings** to add a search title, a unique description and a readable URL ending for a new article. The visible article title and introduction remain separate. Search and social previews are illustrative: Google and social platforms decide the actual appearance and may choose other text or cache older images. There is no guaranteed title/description character cutoff or preferred article word count.
 
 Choose a clear, descriptive title and slug, write an accurate description, use a logical heading hierarchy, link to relevant pages, and describe informative images. Run publishing checks for metadata, headings, image descriptions, references, and internal links. External links require manual verification; a browser cannot reliably inspect every other site. Review spelling, source accuracy, and the publishing reminders before submitting. Checks help catch omissions and do not promise rankings.
 

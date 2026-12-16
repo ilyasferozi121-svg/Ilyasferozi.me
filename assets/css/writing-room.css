@@ -132,21 +132,9 @@ html:has(.writing-room[open]), body:has(.writing-room[open]) { overflow: hidden;
 .btn.open-room { background:var(--teal); border-color:var(--teal); border-radius:6px; gap:10px; line-height:1.35; }
 .btn.open-room:hover { background:#104a46; border-color:#104a46; }
 .open-room::before { content:""; width:15px; height:15px; background:linear-gradient(currentColor,currentColor) top left,linear-gradient(currentColor,currentColor) top left,linear-gradient(currentColor,currentColor) top right,linear-gradient(currentColor,currentColor) top right,linear-gradient(currentColor,currentColor) bottom left,linear-gradient(currentColor,currentColor) bottom left,linear-gradient(currentColor,currentColor) bottom right,linear-gradient(currentColor,currentColor) bottom right; background-size:6px 2px,2px 6px; background-repeat:no-repeat; }
-.desk-article-head, .writer-launch { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
-.desk-article-head h2, .writer-launch h1, .writer-launch .actions { margin:0; }
-.writer-launch .actions { gap:22px; }
-.writer-launch h1 { color:#123f43; font:700 clamp(2.35rem,5vw,3.4rem)/1.2 var(--serif); letter-spacing:-.035em; }
-.page-admin:has(#administrator-workspace:not([hidden])) .page-hero { display:none; }
-.page-admin #administrator-workspace { padding-top:20px; }
-.page-admin .administrator-session { background:transparent; padding:0; border:0; margin-bottom:16px; flex-direction:row; align-items:center; }
-.writer-drawer { border-block:1px solid var(--line); margin-bottom:20px; }
-.writer-drawer > summary { cursor:pointer; padding-block:13px; color:var(--teal); font-size:.9rem; font-weight:650; }
-.writer-drawer[open] > summary { margin-bottom:10px; }
-.writer-extra summary { display:list-item; padding:6px 9px; cursor:pointer; font-size:.82rem; color:var(--teal); }
-.writer-extra[open] { flex-basis:100%; }
-.writer-extra[open] button { margin-bottom:4px; }
+.desk-article-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+.desk-article-head h2 { margin:0; }
 .guest-reading { padding-top:12px; }
 @media (max-width:560px) {
-  .writer-launch .actions { width:100%; flex-direction:column-reverse; gap:8px; }
   .desk-article-head .open-room { padding:11px; font-size:.8rem; }
 }

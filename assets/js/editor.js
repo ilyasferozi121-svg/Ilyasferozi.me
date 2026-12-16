@@ -18,6 +18,11 @@
   const status = document.querySelector('#draft-status');
   const publishNotice = document.querySelector('#publish-notice');
   const publishButton = document.querySelector('#publish-post');
+  const publishLabel = publishButton.querySelector('span');
+  const checkList = document.querySelector('#publish-check-list');
+  const checkHint = checkList.firstElementChild;
+  const toolToggle = document.querySelector('#toggle-tools');
+  const extraTools = document.querySelector('#extra-tools');
   const loginForm = document.querySelector('#administrator-login');
   const tokenInput = document.querySelector('#administrator-token');
   const loginButton = document.querySelector('#administrator-login-button');
@@ -178,7 +183,7 @@
     revisions.replaceChildren(new Option('Choose a snapshot', ''), ...(activeDraft()?.revisions || []).map((revision, index) => new Option(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(revision.savedAt)), String(index))));
     if ([...revisions.options].some(option => option.value === old)) revisions.value = old;
     const mode = document.querySelector('#editor-mode');
-    mode.replaceChildren(document.createTextNode(currentSource ? `Editing published article: ${currentSource.path}. Its address stays fixed. ` : 'New article draft'));
+    mode.replaceChildren(document.createTextNode(currentSource ? `Editing ${currentSource.path}. The address stays fixed. ` : 'Unpublished draft'));
     if (currentSource) {
       const history = document.createElement('a');
       history.id = 'published-history';
@@ -223,7 +228,7 @@
       unsavedChanges = false;
       pendingDraftUnsaved = false;
       renderDraftLibrary();
-      setStatus('Draft saved in this browser. Up to 20 snapshots are kept per draft; download a backup to keep a separate copy.');
+      setStatus('Draft saved in this browser.');
       return true;
     } catch (error) {
       unsavedChanges = true;
@@ -244,7 +249,7 @@
       pendingDraft = null;
       pendingDraftUnsaved = false;
       if (needsSaving) { unsavedChanges = true; if (!saveDraft()) return; }
-      setStatus('Draft library restored from this browser. Drafts stay on this device; download a backup for safekeeping.');
+      setStatus('Autosave on this device');
     } catch {
       libraryLoaded = true;
       const item = newDraftRecord(pendingDraft || draftValues());
@@ -379,17 +384,16 @@
     const knownPaths = new Set([...document.querySelector('#internal-link-select').options].map(option => option.value));
     knownPaths.add(currentSource?.url || articleUrl(null, [], draftValues()));
     const checks = content.checkContent(draftValues(), { knownPaths, baseUrl: 'https://ilyasferozi.me' });
-    const list = document.querySelector('#publish-check-list');
-    list.replaceChildren(...checks.map(check => {
+    checkList.replaceChildren(...checks.map(check => {
       const item = document.createElement('li');
       item.className = `is-${check.severity === 'error' ? 'error' : 'warning'}`;
       item.textContent = `${check.severity === 'error' ? 'Fix' : 'Review'}: ${check.message}`;
       return item;
     }));
-    if (!checks.length) { const item = document.createElement('li'); item.className = 'is-pass'; item.textContent = 'Ready: no issues found in the checks this editor can perform.'; list.append(item); }
+    if (!checks.length) { const item = document.createElement('li'); item.className = 'is-pass'; item.textContent = 'Automated checks passed.'; checkList.append(item); }
     const reminder = document.createElement('li');
-    reminder.textContent = 'Review accuracy, source citations, and external links before publishing. External destinations are not checked automatically.';
-    list.append(reminder);
+    reminder.textContent = 'Verify facts, citations and external links yourself.';
+    checkList.append(reminder);
     return checks;
   }
 
@@ -442,7 +446,7 @@
     document.querySelector('#open-writing-room').disabled = busy || !authenticated;
     document.querySelector('#download-post').disabled = busy || !authenticated;
     publishButton.disabled = busy || !authenticated || publishedCurrentDraft;
-    publishButton.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Committed to GitHub' : 'Publish article';
+    publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Committed to GitHub' : 'Publish article';
     document.querySelector('#upload-image').textContent = uploadBusy ? 'Uploading picture…' : 'Upload & insert';
     document.querySelectorAll('.writer-dashboard button, .writer-dashboard select, .writer-dashboard input').forEach(control => { control.disabled = busy || !authenticated; });
     const selectedPath = document.querySelector('#published-articles').value;
@@ -451,7 +455,7 @@
     document.querySelector('#delete-selected-article').disabled = busy || !authenticated || !hasSelectedArticle;
     fields.slug.readOnly = Boolean(currentSource);
     fields.date.readOnly = Boolean(currentSource);
-    if (!busy && authenticated && !publishedCurrentDraft) publishButton.textContent = currentSource ? 'Update article' : 'Publish article';
+    if (!busy && authenticated && !publishedCurrentDraft) publishLabel.textContent = currentSource ? 'Update article' : 'Publish article';
     const deleteButton = document.querySelector('#delete-published');
     deleteButton.hidden = !authenticated || !currentSource;
     deleteButton.disabled = busy || !authenticated || !currentSource;
@@ -695,9 +699,11 @@
     fields.cover_image.setCustomValidity('');
     fields.cover_alt.setCustomValidity('');
     editorSelection = { start: 0, end: 0 };
-    document.querySelector('#writer-insert-panel').hidden = true;
+    showInsertPanel();
     document.querySelector('#insert-status').textContent = '';
     document.querySelector('#upload-status').textContent = '';
+    checkList.replaceChildren(checkHint);
+    showExtraTools(false);
     document.querySelector('#writer-view').value = 'split';
     document.querySelector('#writer-grid').dataset.view = 'split';
     unsavedChanges = false;
@@ -1058,6 +1064,10 @@
     return value.trim().replace(/\r?\n/g, ' ').replace(/[\\\[\]]/g, '\\$&');
   }
 
+  function showInsertPanel(id) {
+    form.querySelectorAll('.writer-insert-panel').forEach(panel => { panel.hidden = panel.id !== id; });
+  }
+
   function openInsertPanel(kind) {
     insertionKind = kind;
     const image = kind === 'image';
@@ -1067,7 +1077,8 @@
     document.querySelector('#insert-url').value = '';
     document.querySelector('#insert-label').value = selected;
     document.querySelector('#insert-status').textContent = '';
-    document.querySelector('#writer-insert-panel').hidden = false;
+    document.querySelector('#picture-hint').hidden = !image;
+    showInsertPanel('writer-insert-panel');
     document.querySelector('#insert-url').focus();
   }
 
@@ -1076,10 +1087,10 @@
     const { start, end } = editorSelection;
     const selected = fields.body.value.slice(start, end);
     if (command === 'link' || command === 'image') return openInsertPanel(command);
-    if (command === 'internal') { document.querySelector('#internal-link-panel').hidden = false; document.querySelector('#internal-link-select').focus(); return; }
+    if (command === 'internal') { showInsertPanel('internal-link-panel'); document.querySelector('#internal-link-select').focus(); return; }
     if (command === 'footnote' || command === 'reference') {
       citationKind = command;
-      document.querySelector('#academic-tools').hidden = false;
+      showInsertPanel('academic-tools');
       document.querySelector('#citation-title').value = selected;
       document.querySelector('#citation-status').textContent = '';
       document.querySelector('#citation-title').focus(); return;
@@ -1110,9 +1121,23 @@
   }
 
   ['select', 'keyup', 'click', 'blur'].forEach(type => fields.body.addEventListener(type, rememberSelection));
+  function showExtraTools(open) {
+    extraTools.hidden = !open;
+    toolToggle.setAttribute('aria-expanded', String(open));
+  }
+  toolToggle.addEventListener('click', () => showExtraTools(extraTools.hidden));
+  toolToggle.closest('.editor-toolbar').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !extraTools.hidden) {
+      showExtraTools(false);
+      toolToggle.focus();
+    }
+  });
   document.querySelectorAll('[data-editor-command]').forEach(control => {
     control.addEventListener('mousedown', event => event.preventDefault());
-    control.addEventListener('click', () => formatArticle(control.dataset.editorCommand));
+    control.addEventListener('click', () => {
+      showExtraTools(false);
+      formatArticle(control.dataset.editorCommand);
+    });
   });
   fields.body.addEventListener('keydown', event => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -1454,10 +1479,11 @@
       fields.cover_alt.setCustomValidity('');
     }
     if (event.target === fields.cover_image && event.isTrusted) ['cover_width', 'cover_height', 'cover_srcset', 'cover_sizes'].forEach(key => { fields[key].value = ''; });
+    if (!checkHint.isConnected) checkList.replaceChildren(checkHint);
     unsavedChanges = true;
     publishedCurrentDraft = false;
     publishButton.disabled = false;
-    publishButton.textContent = currentSource ? 'Update article' : 'Publish article';
+    publishLabel.textContent = currentSource ? 'Update article' : 'Publish article';
     publishNotice.hidden = true;
     if (!document.querySelector('.writing-room[open]')) renderPreview();
     clearTimeout(saveTimer);
@@ -1470,7 +1496,7 @@
     if (draftLibrary.drafts.length >= 100) { setStatus('Your draft library is full. Download a backup and remove an unused draft first.', true); return; }
     const item = newDraftRecord(); draftLibrary.drafts.push(item); draftLibrary.activeId = item.id;
     pendingDraft = null; pendingDraftUnsaved = false; applyDraft(item); saveDraft();
-    setStatus('New draft created. Your other drafts are kept in the library.'); fields.title.focus();
+    fields.title.focus();
   });
   window.addEventListener('storage', event => {
     if (!authenticated || event.key !== storageKey) return;
