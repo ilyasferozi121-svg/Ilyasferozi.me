@@ -14,7 +14,7 @@ noindex: true
     <a data-path="{{ post.path | escape }}" data-credit="{{ author_name | escape }}" href="{{ post.url | relative_url | escape }}">{{ post.title | escape }}</a>
     {% endfor %}
   </div>
-  <div id="welcome" class="access-card">
+  <div id="welcome" data-login-view class="access-card">
     <div class="eyebrow">Mohammad Ilyas · Administration</div>
     <h1>Editorial dashboard</h1>
     <p>Sign in with your Google account to review submissions, manage authors and publish articles.</p>

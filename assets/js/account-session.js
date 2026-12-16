@@ -1,5 +1,5 @@
-import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=9';
-import { watchAccess } from './desk-access.js?v=2';
+import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=10';
+import { watchAccess } from './desk-access.js?v=3';
 import { accountFor, quickLinks } from './account-model.js';
 
 const marker = 'ilyas.account.active';
@@ -67,14 +67,42 @@ function showMenu(account) {
   };
 }
 
-// Each page has one connection and one access watcher. Desks supply their own
-// draft guard and cleanup. Public headers can restore an identity but never prompt.
+const root = document.documentElement;
+function finishRestore() {
+  root.removeAttribute('data-account-pending');
+}
+
+function showRetry(message, signOut) {
+  root.dataset.accountPending = 'retry';
+  const wait = document.querySelector('.account-wait');
+  wait.querySelector('p').textContent = message;
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn';
+  retry.textContent = 'Try again';
+  retry.onclick = () => location.reload();
+  wait.append(retry);
+  if (signOut) {
+    const out = document.createElement('button');
+    out.type = 'button';
+    out.className = 'btn secondary';
+    out.textContent = 'Sign out';
+    out.onclick = signOut;
+    wait.append(out);
+  }
+}
+
+// Firebase owns the session. A browser hint only chooses which persistence to
+// restore and lets anonymous public pages skip loading the SDK.
 export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } = {}) {
   const login = document.querySelector('[data-google-login]');
   const remember = document.querySelector('#remember-device');
+  const profileRemember = document.querySelector('#profile-remember');
   const notice = document.querySelector('.account-message');
   const report = message => { if (notice) notice.textContent = message; };
+  if (ready && !login) return finishRestore();
   if (!window.isSecureContext || !window.crypto?.subtle) {
+    finishRestore();
     report('Use HTTPS in a current browser to sign in.');
     if (notice && location.protocol === 'http:') {
       const secure = document.createElement('a');
@@ -86,11 +114,20 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
     }
     return;
   }
-  let local = hasHint(true) && !hasHint(false);
+  // Respect existing tab-only sessions. New sign-ins remember the device by default.
+  let local = !hasHint(false);
   let desk, stopAccess, stopAuth, hideMenu;
   let busy = false, leaving = false;
   function disable(value) {
     if (login) login.disabled = remember.disabled = value;
+  }
+
+  function resetView() {
+    stopAccess?.();
+    stopAuth?.();
+    hideMenu?.();
+    hideMenu = null;
+    clear?.();
   }
 
   async function leave(reason) {
@@ -105,10 +142,7 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
         return;
       }
     }
-    stopAccess?.();
-    stopAuth?.();
-    hideMenu?.();
-    clear?.();
+    resetView();
     if (reason !== 'switched') {
       try {
         await desk.connection.close();
@@ -117,7 +151,8 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
         window.alert('Could not confirm sign-out. Check your connection and try again.');
       }
     }
-    if (login) location.replace('/profile/');
+    // A change in another tab must never navigate this one to another tool.
+    if (login && reason !== 'switched') location.replace('/profile/');
     else location.reload();
   }
 
@@ -129,18 +164,22 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       if (!desk) desk = await sharedDesk(local);
       if (!interactive && !desk.connection.hasSession()) {
         hint(local,false);
+        // A closed tab session can leave a stale hint. Use the default for the next login.
+        if (login && !local) {
+          if (hasHint(true)) { location.reload(); return; }
+          await desk.connection.remember(true);
+          local = true;
+        }
         return;
       }
-      // A remembered session can expire independently of its browser hint.
-      // Always honor the visible checkbox when starting a fresh sign-in.
       if (interactive && local !== remember.checked) {
         await desk.connection.remember(remember.checked);
         local = remember.checked;
       }
-      report('Checking your account…');
+      if (interactive) report('Signing in…');
       await desk.signIn({ interactive, readOnly:!login });
       const uid = desk.user.id;
-      if (uid !== desk.connection.currentId()) throw new Error('Account changed');
+      if (uid !== desk.connection.currentId()) return leave('switched');
       hint(local,true);
       stopAuth = desk.connection.observe(id => {
         if (id !== uid) leave('switched');
@@ -152,24 +191,34 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       }
       const account = accountFor(desk);
       hideMenu = showMenu(account);
+      if (profileRemember) {
+        profileRemember.checked = local;
+        profileRemember.disabled = false;
+      }
       report('');
       await ready?.(desk,account);
     } catch (error) {
       if (leaving) return;
-      stopAuth?.();
-      stopAccess?.();
-      hideMenu?.();
-      hideMenu = null;
-      if (desk && login) {
-        clear?.();
+      resetView();
+      const active = desk?.connection.hasSession();
+      const denied = error.status === 403 || error.code === 'permission-denied' ||
+        ['auth/user-disabled','auth/user-token-expired','auth/invalid-user-token'].includes(error.code);
+      if (active && denied) {
         hint(local,false);
         await desk.connection.close().catch(()=>{});
+      } else if (login && (active || (!desk && hasHint(local)))) {
+        // A dropped connection or an unavailable draft library is not a logout.
+        // Keep private views closed until a fresh access check succeeds.
+        if (active) hint(local,true);
+        showRetry(friendlyGoogleError(error), active ? () => leave('retry') : null);
+        return;
       }
       if (login) report(friendlyGoogleError(error));
-      else document.querySelector('.account-enter').textContent = 'Profile';
+      else if (!denied) document.querySelector('.account-enter').textContent = 'Profile';
     } finally {
       busy = false;
-      if (!hideMenu || !desk?.connection.hasSession()) disable(false);
+      if (root.dataset.accountPending !== 'retry') finishRestore();
+      if (!hideMenu) disable(false);
     }
   }
 
@@ -183,19 +232,33 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
     window.addEventListener('storage', event => {
       if (event.key === marker && event.newValue && !busy && !leaving && !hideMenu) location.reload();
     });
-    remember.checked = false;
-    remember.onchange = async () => {
-      disable(true);
+    remember.checked = true;
+    async function changeDuration(event) {
+      const input = event.currentTarget;
+      const signedIn = input === profileRemember;
+      const message = signedIn ? document.querySelector('#profile-duration') : notice;
+      const enabled = input.checked;
+      input.disabled = true;
+      if (!signedIn) login.disabled = true;
       try {
         desk ||= await sharedDesk(local);
-        await desk.connection.remember(remember.checked);
-        local = remember.checked;
-        report('');
+        await desk.connection.remember(enabled);
+        if (signedIn) {
+          hint(local,false);
+          hint(enabled,true);
+        }
+        local = enabled;
+        message.textContent = !signedIn ? '' : enabled ? 'Sign-in saved on this device.' : 'Signed in for this tab only.';
       } catch {
-        remember.checked = local;
-        report('Could not change sign-in duration. Check your browser storage settings.');
-      } finally { disable(false); }
-    };
+        input.checked = local;
+        message.textContent = 'Could not change sign-in duration. Check your browser storage settings.';
+      } finally {
+        input.disabled = false;
+        if (!signedIn) login.disabled = false;
+      }
+    }
+    remember.onchange = changeDuration;
+    if (profileRemember) profileRemember.onchange = changeDuration;
     login.onclick = () => start(true);
   }
   await start(false);

@@ -15,10 +15,15 @@ let started = false;
 function restore() {
   if (!window.isSecureContext || started || !enter) return;
   try {
-    if (!sessionStorage.getItem(marker) && !localStorage.getItem(marker)) return;
+    if (!sessionStorage.getItem(marker) && !localStorage.getItem(marker)) {
+      document.documentElement.removeAttribute('data-account-pending');
+      return;
+    }
   } catch { return; }
+  document.documentElement.setAttribute('data-account-pending','');
   started = true;
-  import('./account-session.js').then(({mountAccount}) => mountAccount()).catch(() => {
+  import('./account-session.js?v=2').then(({mountAccount}) => mountAccount()).catch(() => {
+    document.documentElement.removeAttribute('data-account-pending');
     started = false;
   });
 }

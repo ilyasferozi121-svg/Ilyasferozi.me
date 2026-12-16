@@ -5,7 +5,11 @@
   if (!form) return;
   const content = window.IlyasEditorContent;
   const media = window.EditorMedia;
-  if (!content || !media) { document.querySelector('#signin-status').textContent = 'The writing tools could not load. Refresh the page before signing in.'; return; }
+  if (!content || !media) {
+    document.documentElement.removeAttribute('data-account-pending');
+    document.querySelector('#signin-status').textContent = 'The writing tools could not load. Refresh the page before signing in.';
+    return;
+  }
 
   const ownerStorage = 'ilyasferozi.blog-drafts.v2';
   let storageKey = ownerStorage;
@@ -1235,7 +1239,7 @@
   async function openWriter(candidate) {
     if (!candidate.user.admin) { location.replace('/contribute/'); return; }
     if (!candidate.unified) { location.replace('/admin/'); return; }
-    access = await import('./desk-access.js?v=2');
+    access = await import('./desk-access.js?v=3');
     const { DraftCloud } = await import('./draft-cloud.js');
     const library = new DraftCloud(candidate,(message,error=false)=>{
       syncStatus.textContent = message;
@@ -1301,8 +1305,11 @@
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=2').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
-  })).catch(()=>setSignInStatus('Could not load Google sign-in. Refresh and try again.',true));
+  })).catch(()=>{
+    document.documentElement.removeAttribute('data-account-pending');
+    setSignInStatus('Could not load Google sign-in. Refresh and try again.',true);
+  });
 })();

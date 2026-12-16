@@ -38,11 +38,11 @@
 }
 .account-login .google-continue:hover { background:#f3f8f6; border-color:var(--teal); }
 .account-login .google-continue:disabled { opacity:.62; cursor:wait; }
-.account-login label.remember-device {
+:is(.account-login,.profile-session) label.remember-device {
   display:flex; align-items:center; gap:9px; margin:7px 0 0; min-height:44px; color:var(--muted);
   font:500 .85rem/1.5 var(--sans); cursor:pointer;
 }
-.account-login label.remember-device input[type=checkbox] {
+:is(.account-login,.profile-session) label.remember-device input[type=checkbox] {
   width:17px; height:17px; padding:0; margin:0; accent-color:var(--teal); cursor:pointer; flex:none;
 }
 .account-login .account-message:not(:empty) { margin:8px 0; font-size:.88rem; color:#7a452d; }
@@ -60,3 +60,26 @@
   .account-avatar { width:34px; height:34px; }
 }
 @media(max-width:374px) { .nav:has(.account-nav) .brand-portrait { display:none; } }
+
+/* The signed-out controls must not be clickable while Firebase restores a session. */
+.account-wait { display:none; }
+@media (scripting: enabled) {
+  [data-account-pending] :is([data-login-view], .account-enter) { display:none !important; }
+  [data-account-pending] main:has([data-login-view]:not([hidden]) [data-google-login]) .account-wait {
+    display:grid; justify-items:center; gap:14px; text-align:center; margin:clamp(42px,15vh,150px) auto;
+    width:min(390px,90%); font-size:.94rem; color:var(--muted);
+  }
+  .account-wait p { margin:0; }
+  [data-account-pending=""] .account-nav:has(.account-toggle[hidden])::before {
+    content:""; display:block; width:36px; height:36px; margin:4px; border-radius:50%; background:#e3ebe7;
+  }
+  [data-account-pending=""] .account-wait::before {
+    content:""; display:block; width:22px; height:22px; margin:10px;
+    border:2px solid #c5dbd8; border-top-color:var(--teal); border-radius:50%;
+    animation:account-loading .8s linear infinite;
+  }
+  @keyframes account-loading { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    [data-account-pending] .account-wait::before { animation:none !important; }
+  }
+}

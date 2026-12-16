@@ -9,8 +9,8 @@ desk_script: account-profile.js
 noindex: true
 ---
 <div class="wrap profile-page">
-  <a id="reading-return" class="reading-return" hidden>← Back to reading</a>
-  <section id="profile-welcome" aria-labelledby="welcome-heading">
+  <a id="reading-return" data-login-view class="reading-return" hidden>← Back to reading</a>
+  <section id="profile-welcome" data-login-view aria-labelledby="welcome-heading">
     <div class="profile-landscape" aria-hidden="true"></div>
     <div class="profile-invitation">
       <p class="eyebrow">Writing desk</p>
@@ -22,5 +22,10 @@ noindex: true
     </div>
   </section>
   <section id="private-profile" aria-label="My profile" hidden></section>
+  <div class="profile-session">
+    <label class="remember-device"><input id="profile-remember" type="checkbox" autocomplete="off" disabled>Remember me on this device</label>
+    <button class="profile-out" type="button" data-sign-out>Sign out</button>
+    <span id="profile-duration" role="status"></span>
+  </div>
   <template id="published-index">{% for post in site.posts %}<a href="{{ post.url | relative_url | escape }}" data-author="{{ post.author_handle | escape }}">{{ post.title | escape }}</a>{% endfor %}</template>
 </div>

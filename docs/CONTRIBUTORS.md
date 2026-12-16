@@ -4,7 +4,7 @@ Use [Write with us](https://ilyasferozi.me/contribute/) over HTTPS. Sign in with
 
 ### Write with Google
 
-Choose **Sign in** in the header, then **Continue with Google** and choose a verified account. Leave **Remember me on this device** unchecked on shared devices. Your picture opens a menu with **My profile** and **Sign out**. Use [My profile](https://ilyasferozi.me/profile/) to check your application status, drafts, submissions and feedback. Only your approved author page and published articles are public.
+Choose **Sign in** in the header, then **Continue with Google** and choose a verified account. New sign-ins remember this browser by default. Uncheck **Remember me on this device** on shared devices. You can also change this setting at the bottom of **My profile** without signing in again. Your picture opens a menu with **My profile** and **Sign out**. Use [My profile](https://ilyasferozi.me/profile/) to check your application status, drafts, submissions and feedback. Only your approved author page and published articles are public.
 
 Choose **Complete your profile** to fill out the application. Select **Save draft** to resume on another device or **Submit for review** to send the current version to the editor. Use **Refresh** to check for feedback. After your profile is approved, choose **New article**. Authors using Google never need a GitHub account, repository or access token.
 

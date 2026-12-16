@@ -1,4 +1,4 @@
-import { register, decide, configFromPage } from './desk-access.js?v=2';
+import { register, decide, configFromPage } from './desk-access.js?v=3';
 import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=6';
 
 export function publicConfig(input) {
@@ -26,7 +26,7 @@ export function rulesForOwner(template, uid) {
 }
 
 // Load the pinned browser SDK only for Google sign-in or owner setup.
-export async function connectGoogle(config, shared = false, remember = false) {
+export async function connectGoogle(config, shared = false, remember = true) {
   const base = 'https://www.gstatic.com/firebasejs/13.5.1/';
   const [core, authSDK, store] = await Promise.all([
     import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore-lite.js')
@@ -68,13 +68,15 @@ export async function connectGoogle(config, shared = false, remember = false) {
 export async function verifyRules({ store, db }) {
   // The owner-only probe is readable even when it does not exist. The other
   // probe must fail, so a database in open test mode cannot be activated.
-  await store.getDoc(store.doc(db, 'deskCheck', 'owner'));
-  try { await store.getDoc(store.doc(db, 'deskCheck', 'forbidden')); }
-  catch (error) {
-    if (error.code === 'permission-denied') return;
-    throw error;
+  async function verifyDenied() {
+    try { await store.getDoc(store.doc(db, 'deskCheck', 'forbidden')); }
+    catch (error) {
+      if (error.code === 'permission-denied') return;
+      throw error;
+    }
+    throw new Problem(403, 'This database allows public access. Publish the owner rules before continuing.');
   }
-  throw new Problem(403, 'This database allows public access. Publish the owner rules before continuing.');
+  await Promise.all([store.getDoc(store.doc(db, 'deskCheck', 'owner')), verifyDenied()]);
 }
 
 export function friendlyGoogleError(error) {
@@ -112,16 +114,15 @@ export class GoogleDesk {
     if (!identity) throw new Problem(401, 'Sign in with Google.');
     if (readOnly) return register(this, identity, true);
     const admin = await digest('reviewer/' + identity.uid) === this.config.reviewerHash;
-    if (admin) await verifyRules(this.connection);
-    this.user = { admin, owner: admin, id: identity.uid, login: identity.displayName || 'Google account' };
-    if (this.connection.shared) {
-      try { await this.store.getDoc(this.store.doc(this.db, 'deskCheck', 'roles')); }
-      catch (error) {
-        if (error.code === 'permission-denied') return; // pre-migration project
+    // Check independent rules in parallel. Do not grant access until all succeed.
+    const roles = this.connection.shared && this.store.getDoc(this.store.doc(this.db, 'deskCheck', 'roles'))
+      .then(() => true, error => {
+        if (error.code === 'permission-denied') return false; // pre-migration project
         throw error;
-      }
-      await register(this, identity);
-    }
+      });
+    const [unified] = await Promise.all([roles, admin && verifyRules(this.connection)]);
+    this.user = { admin, owner: admin, id: identity.uid, login: identity.displayName || 'Google account' };
+    if (unified) await register(this, identity);
   }
 
   close() {
@@ -306,7 +307,7 @@ export class GoogleDesk {
 
 
 let sharedConnection;
-export async function sharedDesk(remember = false) {
+export async function sharedDesk(remember = true) {
   const config = configFromPage();
   sharedConnection ||= connectGoogle(config, true, remember).catch(error => { sharedConnection = null; throw error; });
   return new GoogleDesk(await sharedConnection, config);

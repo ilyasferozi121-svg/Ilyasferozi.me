@@ -1,6 +1,6 @@
-import { mountAccount, avatar } from './account-session.js';
+import { mountAccount, avatar } from './account-session.js?v=2';
 import { articleGroups, labels, publisherState } from './account-model.js';
-import { read } from './desk-access.js?v=2';
+import { read } from './desk-access.js?v=3';
 
 const welcome = document.querySelector('#profile-welcome');
 const page = document.querySelector('#private-profile');
@@ -217,10 +217,7 @@ async function render(desk, account) {
       ]));
     }
   }
-  const out = el('button','Sign out','profile-out');
-  out.type = 'button';
-  out.dataset.signOut = '';
-  page.replaceChildren(...content,out);
+  page.replaceChildren(...content);
   page.hidden = false;
   welcome.hidden = true;
 }

@@ -14,7 +14,11 @@ export async function register(desk, identity, readOnly = false) {
   const s = desk.store;
   const uid = identity.uid;
   const ref = documentRef(desk, 'deskAccounts', uid);
-  const account = readOnly ? await read(desk, 'deskAccounts', uid) : await s.runTransaction(desk.db, async tx => {
+  // Reserve the registration transaction for new or incomplete accounts.
+  let [account, profile] = await Promise.all([
+    read(desk, 'deskAccounts', uid), read(desk, 'deskProfiles', uid)
+  ]);
+  if (!readOnly && !account?.email) account = await s.runTransaction(desk.db, async tx => {
     const previous = (await tx.get(ref)).data();
     if (previous) {
       if (!previous.email) tx.update(ref, { email: identity.email });
@@ -27,9 +31,8 @@ export async function register(desk, identity, readOnly = false) {
     tx.set(ref, record);
     return record;
   });
-  if (!account || account.blocked) throw roleError();
-  desk.approvedProfile = await read(desk, 'deskProfiles', uid);
-  if (desk.approvedProfile?.status) throw roleError();
+  if (!account || account.blocked || profile?.status) throw roleError();
+  desk.approvedProfile = profile;
   const owner = await digest('reviewer/' + uid) === desk.config.reviewerHash;
   desk.user = { id: uid, login: identity.displayName || 'Google account', photo: identity.photoURL, owner, admin: owner || account.role === 'admin' };
   desk.unified = true;

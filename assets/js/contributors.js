@@ -1,7 +1,7 @@
 import { Problem, validate, validPhoto } from './contributor-data.js?v=6';
-import { friendlyGoogleError } from './contributor-firebase.js?v=9';
-import { read } from './desk-access.js?v=2';
-import { mountAccount } from './account-session.js';
+import { friendlyGoogleError } from './contributor-firebase.js?v=10';
+import { read } from './desk-access.js?v=3';
+import { mountAccount } from './account-session.js?v=2';
 import { labels } from './account-model.js';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
@@ -27,7 +27,7 @@ const postFields = [
 const management = byId('desk-manage');
 const tools = byId('desk-tools');
 const list = byId('desk-items');
-let desk;
+let desk, signedInDesk, personalDesk, previousHash;
 let state;
 let busy = false;
 let dirty = false;
@@ -62,7 +62,7 @@ function clearDesk() {
   closeRoom?.();
   closeRoom = null;
   management.hidden = true;
-  desk = state = null;
+  signedInDesk = personalDesk = desk = state = null;
   dirty = false;
   work.replaceChildren();
   list.replaceChildren();
@@ -401,11 +401,46 @@ byId('desk-refresh').onclick = () => {
   if (discard()) run(async () => { await refresh(); return 'Up to date.'; });
 };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
-window.addEventListener('hashchange', () => {
-  if (state && !busy && discard()) {
-    dirty = false;
-    location.reload();
+function deskFor(target) {
+  return /^#(profile|photo|new|item-[a-f0-9-]+)$/.test(target) ? personalDesk : signedInDesk;
+}
+
+function showDesk(next, items, target) {
+  desk = next;
+  previousHash = target;
+  state = { user:desk.user, profile:desk.user.admin ? null : desk.approvedProfile, items };
+  render(target);
+  notify('');
+}
+
+window.addEventListener('hashchange', async () => {
+  if (!state) return;
+  if (busy || closeRoom || !discard()) {
+    history.replaceState(null, '', location.pathname + location.search + previousHash);
+    return;
   }
+  dirty = false;
+  const target = location.hash;
+  if (signedInDesk.user.admin && target === '#authors') { location.replace('/admin/#authors'); return; }
+  // Same desk, different tool. Keep the current session and loaded drafts.
+  const next = deskFor(target);
+  if (next === desk) {
+    previousHash = target;
+    render(target);
+    return;
+  }
+  // An administrator's own drafts and the editorial inbox use different queries.
+  const current = desk;
+  await run(async () => {
+    try {
+      const items = await next.items();
+      if (current !== desk) return;
+      showDesk(next,items,target);
+    } catch (error) {
+      history.replaceState(null, '', location.pathname + location.search + previousHash);
+      throw error;
+    }
+  });
 });
 mountAccount({
   async ready(current, account) {
@@ -414,11 +449,14 @@ mountAccount({
       throw new Problem(503,'The site owner needs to finish Google setup before you can use the desk.');
     }
     if (account.admin && location.hash === '#authors') { location.replace('/admin/#authors'); return; }
-    const personal = /^#(profile|photo|new|item-[a-f0-9-]+)$/.test(location.hash);
-    desk = account.admin && account.author && personal ? current.authorView() : current;
-    desk.settings = await read(desk,'deskSystem','settings');
-    await refresh(location.hash);
-    notify('Signed in with Google.');
+    signedInDesk = current;
+    personalDesk = account.admin && account.author ? current.authorView() : current;
+    const target = location.hash;
+    const next = deskFor(target);
+    const [settings, items] = await Promise.all([read(current,'deskSystem','settings'), next.items()]);
+    if (current !== signedInDesk) return;
+    personalDesk.settings = current.settings = settings;
+    showDesk(next,items,target);
   },
   beforeSignOut() {
     if (busy) notify('Wait for the current operation to finish before signing out.');

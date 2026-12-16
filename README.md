@@ -27,11 +27,13 @@ The transparent portrait favicon is available at `/favicon.ico` and `/favicon.pn
 
 ## Guest authors and editorial review
 
-Choose **Sign in** in the header to open [My profile](https://ilyasferozi.me/profile/). The account menu uses the approved site picture, then the Google picture or initials. Google sign-in is limited to the current tab by default. **Remember me on this device** keeps the account signed in across browser sessions. Use it only on a personal device. Choose **Sign out** from the photo menu when finished.
+Choose **Sign in** in the header to open [My profile](https://ilyasferozi.me/profile/). The account menu uses the approved site picture, then the Google picture or initials. New sign-ins remember this browser by default. On a shared device, uncheck **Remember me on this device** to limit sign-in to the current tab. You can change this setting at the bottom of **My profile**. Choose **Sign out** from the photo menu when finished.
 
 New users can apply to write. Approved contributors can edit their profile, save drafts, check feedback and submit articles. Administrators also get the editorial dashboard and publishing tools. Only the owner can appoint administrators. Administrators review profiles and articles separately. Each approved author has a homepage at `/authors/<handle>/`.
 
 Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. The [contributor guide](docs/CONTRIBUTORS.md) also covers the earlier review system.
+
+With a local Jekyll build, Python Playwright and Chromium installed, run `python3 scripts/check-session.py _site` to test sign-in restoration and navigation on a mobile viewport. The test serves the local build and simulates authentication and storage requests.
 
 ## Full-screen article editor
 
