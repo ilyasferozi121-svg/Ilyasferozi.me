@@ -52,6 +52,21 @@ The workflow also accepts `1064353826809` as shorthand for this path. The provid
 - **Pictures** uploaded from the admin editor get their own publication requests. They can become public before the article. Uploaded chunks are removed after processing. Guest pictures stay in the reviewed submission.
 - **[Recover earlier GitHub drafts](https://ilyasferozi.me/recover/)** uses the original browser and token to decrypt local copies. The recovery page does not send the token to any service. The owner archive link is for finishing pre-existing encrypted GitHub issues only.
 
+## Security checks
+
+- Turn on [Google 2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification) for the owner and each administrator. Enable [GitHub two-factor authentication](https://github.com/settings/security) for repository users. Keep recovery codes offline.
+- In [GitHub Rulesets](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/settings/rules), choose **New ruleset → Import a ruleset** and select [protect-main.json](../.github/rulesets/protect-main.json). Check that the target is `main`, enforcement is **Active**, and **Restrict deletions** and **Block force pushes** are checked. Save and confirm both rules are active. These settings preserve ordinary updates by the publisher. Keep repository write access limited to the owner and trusted integrations. Site editors only need Google access.
+- On manual runs, the publisher tries to read the active default Firestore rules using its existing credentials. Check the **Firestore rules** annotation separately from the publishing result. A warning means verification did not pass. The usual database role may lack permission to read rules. Do not grant the publishing service account additional roles for this check.
+- To compare the live release with the tested template using your own account, open [Google Cloud Shell](https://shell.cloud.google.com/) as the Firebase project owner. Run the following in a clean checkout with Node 22 or newer. The checker only reads the published rules and checks the owner against the configured hash. It accepts line ending and outer whitespace differences. No rules, owner IDs or credentials are printed.
+
+```bash
+git clone --depth 1 https://github.com/ilyasferozi121-svg/Ilyasferozi.me.git desk-check
+cd desk-check
+GOOGLE_ACCESS_TOKEN="$(gcloud auth print-access-token)" node scripts/publisher/check-rules.mjs
+```
+
+If the comparison fails, review the [published rules](https://console.firebase.google.com/project/my-website-86ff5/firestore/rules) before changing them. Back up the current release first. Use the personalized owner rules from the dashboard for this dedicated database. Publishing the raw template would remove owner access.
+
 ## Operations and recovery
 
 GitHub checks the queue at minutes 7, 22, 37 and 52 of each hour in UTC. Schedules can be delayed, skipped or disabled by GitHub after prolonged inactivity. Check **Publishing queue** for a stale heartbeat after 45 minutes. Dispatch manually if necessary. A committed post is public in GitHub before deployment.
