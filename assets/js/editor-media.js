@@ -111,7 +111,7 @@
     return { bytes, ...format, width, height };
   }
 
-  async function prepare(file, { signal, optimize = true } = {}) {
+  async function prepare(file, { signal, optimize = true, responsive = true } = {}) {
     aborted(signal);
     if (!file || !file.size || file.size > maxBytes) throw new Error('Choose a PNG, JPEG, GIF, or WebP picture up to 3 MB.');
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -141,7 +141,7 @@
         if (ratio < 1 || candidate.bytes.length < bytes.length * 0.9) primary = { suffix: '', ...candidate };
       }
       const files = [primary];
-      for (const target of [768, 384]) {
+      for (const target of responsive ? [768, 384] : []) {
         if (target >= primary.width) continue;
         const variantHeight = Math.max(1, Math.round(primary.height * target / primary.width));
         const variant = await encode(bitmap, target, variantHeight, format.mime, signal);

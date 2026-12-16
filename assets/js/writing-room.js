@@ -1,7 +1,8 @@
-import { createEditor, visualDocument } from './writing/engine.js';
-import { articleBody, safeLink } from './writing/markdown.js';
+import { createEditor, visualDocument } from './writing/engine.js?v=2';
+import { addPicture, articleBody, articleLength, packPictures, safeLink } from './writing/markdown.js?v=2';
 
 const icons = {
+  image: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 17l5-5 4 4 4-6 5 7M11 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
   pen: 'M5 19l3.2-.7L20 6.5a1.9 1.9 0 0 0 0-2.7l-.8-.8a1.9 1.9 0 0 0-2.7 0L4.7 14.8 4 19zM14 6l4 4M12 21h9',
   preview: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   details: 'M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm7 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-1 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
@@ -71,7 +72,8 @@ function formatSource(source, name) {
 
 // The two desks own authentication, storage, approval and publishing. This
 // view only edits the current form and calls its existing save operation.
-export function openWritingRoom({ fields, save, status, savedLabel, onClose, initialDirty }) {
+export function openWritingRoom({ fields, save, status, savedLabel, onClose, initialDirty,
+  pictures, articlePicture, safeImageUrl, uploadImage }) {
   if (document.querySelector('.writing-room[open]') || !fields.body.isConnected) return;
   const dialog = document.querySelector('#writing-room-template').content.firstElementChild.cloneNode(true);
   const find = selector => dialog.querySelector(selector);
@@ -80,6 +82,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
   const scroller = find('.room-scroller'), reader = find('.room-reader'), bar = find('.room-bar');
   const info = find('.room-state'), count = find('.room-count'), style = find('select');
   const details = find('.room-details'), more = find('.room-more'), link = find('.room-link');
+  const imageForm = find('.room-image');
   const address = link.elements.href, label = link.elements.label;
   const small = matchMedia('(max-width: 740px)');
   const lifecycle = new AbortController();
@@ -128,8 +131,8 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
   function stats() {
     const body = fields.body.value;
     const words = body.replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu)?.length || 0;
-    const left = fields.body.maxLength - body.length;
-    count.textContent = left < 500 ? left + ' characters left' :
+    const left = fields.body.maxLength - articleLength(body, pictures);
+    count.textContent = left < 1000 ? left + ' characters left' :
       words.toLocaleString() + (words === 1 ? ' word' : ' words') + ' · ' + Math.ceil(words / 200) + ' min read';
   }
   function sync(field, value) {
@@ -150,7 +153,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     }
   }
   function setMode(markdown) {
-    const doc = !markdown && visualDocument(fields.body.value);
+    const doc = !markdown && visualDocument(fields.body.value, pictures);
     if (!markdown && !doc && raw) { warn('This draft uses advanced Markdown. Keep editing in source view to preserve it.'); return; }
     editor?.destroy();
     raw = !doc;
@@ -164,12 +167,17 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       if (!markdown) message('Markdown view preserves this draft’s advanced formatting.');
     } else {
       editor = createEditor(mount, doc, {
+        pictures, previewImage, openImage,
         limit: fields.body.maxLength, change: value => sync(fields.body, value), update:reflect, link:openLink, warn
       });
     }
   }
   function closePanels() {
-    link.hidden = more.hidden = details.hidden = true;
+    imageForm.hidden = link.hidden = more.hidden = details.hidden = true;
+    selectedFile = preparedImage = null;
+    imageFile.value = '';
+    showThumbnail(null);
+    action('image').setAttribute('aria-expanded', 'false');
     action('more').setAttribute('aria-expanded', 'false');
     action('details').setAttribute('aria-expanded', 'false');
   }
@@ -201,6 +209,11 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
   }
   function preview() {
     closePanels();
+    let html;
+    if (!admin && !reading) {
+      try { html = articleBody(packPictures(fields.body.value, pictures)); }
+      catch (error) { warn(error.message); return; }
+    }
     reading = !reading;
     action('preview').querySelector('path').setAttribute('d', reading ? icons.pen : icons.preview);
     action('preview').setAttribute('aria-pressed', String(reading));
@@ -221,8 +234,13 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       summary.textContent = fields.summary.value;
       summary.hidden = !summary.textContent;
       const body = document.createElement('div');
-      if (admin) window.IlyasEditorContent.renderMarkdown(fields.body.value, body);
-      else body.innerHTML = articleBody(fields.body.value);
+      if (admin) {
+        window.IlyasEditorContent.renderMarkdown(fields.body.value, body);
+        for (const img of body.querySelectorAll('img')) {
+          const url = localUploads.get(img.getAttribute('src'));
+          if (url) img.src = url;
+        }
+      } else body.innerHTML = html;
       if (!fields.body.value.trim()) body.textContent = 'Your article will appear here as you write.';
       for (const anchor of body.querySelectorAll('a')) { anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
       reader.replaceChildren(heading, summary, body);
@@ -318,6 +336,145 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
   listen(document, 'fullscreenchange', () => {
     action('fullscreen').querySelector('span').textContent = document.fullscreenElement ? 'Exit browser full screen' : 'Browser full screen';
   });
+  const imageFile = imageForm.elements.picture, description = imageForm.elements.description;
+  const imageUrl = imageForm.elements.url, thumbnail = find('.room-image-choice img');
+  const imageStatus = find('.room-image-status'), submitImage = find('.room-image [type=submit]');
+  const localUploads = new Map();
+  const previewImage = src => admin ? localUploads.get(src) || safeImageUrl(src) : pictures.get(src);
+  let originalImage, selectedFile, preparedImage, imageRange;
+  if (admin) {
+    imageUrl.parentNode.hidden = false;
+    imageFile.accept += ',image/gif';
+  }
+  find('.room-image-note').textContent = admin ?
+    'JPG, PNG, WebP or GIF up to 3 MB. Uploading makes the file public on GitHub immediately, even while the article is a draft.' :
+    'JPG, PNG or WebP up to 12 MB. A compressed copy stays with your article and becomes public only after approval.';
+
+  function imageMessage(text, error = false) {
+    imageStatus.textContent = text;
+    imageStatus.classList.toggle('is-warning', error);
+  }
+  function showThumbnail(src) {
+    thumbnail.hidden = !src;
+    if (src) thumbnail.src = src;
+    else thumbnail.removeAttribute('src');
+  }
+  function openImage() {
+    closePanels();
+    imageForm.reset();
+    originalImage = raw ? null : editor.selectedImage();
+    imageRange = raw ? selection(source) : null;
+    selectedFile = preparedImage = null;
+    description.value = originalImage?.alt || '';
+    showThumbnail(originalImage && previewImage(originalImage.src));
+    find('.room-image h2').textContent = originalImage ? 'Edit image' : 'Insert image';
+    action('remove-image').hidden = !originalImage;
+    submitImage.disabled = false;
+    submitImage.textContent = originalImage ? 'Apply changes' : 'Insert image';
+    imageMessage('');
+    imageForm.hidden = false;
+    imageForm.scrollTop = 0;
+    action('image').setAttribute('aria-expanded', 'true');
+    imageFile.focus({ preventScroll:true });
+  }
+  function cancelImage() {
+    closePanels();
+    focusBody();
+  }
+  action('image').onmousedown = event => event.preventDefault();
+  action('image').onclick = () => imageForm.hidden ? openImage() : cancelImage();
+  action('cancel-image').onclick = action('close-image').onclick = cancelImage;
+  action('remove-image').onclick = () => {
+    editor.removeImage();
+    cancelImage();
+  };
+  imageUrl.oninput = () => {
+    selectedFile = preparedImage = null;
+    imageFile.value = '';
+    showThumbnail(null);
+    imageMessage('');
+    submitImage.disabled = false;
+    submitImage.textContent = 'Insert image';
+  };
+  imageFile.onchange = async () => {
+    const file = imageFile.files[0];
+    selectedFile = file;
+    preparedImage = null;
+    imageUrl.value = '';
+    showThumbnail(null);
+    submitImage.disabled = true;
+    if (!file) { imageMessage('Choose an image.'); return; }
+    imageMessage('Preparing preview…');
+    try {
+      let data;
+      if (admin) {
+        if (!imageFile.accept.split(',').includes(file.type) || !file.size || file.size > 3 * 1024 * 1024) {
+          throw new Error('Choose a JPG, PNG, WebP or GIF up to 3 MB.');
+        }
+        data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Cannot read this file.'));
+          reader.readAsDataURL(file);
+        });
+      } else {
+        const replaced = pictures.get(originalImage?.src)?.length || 0;
+        data = await articlePicture(file, fields.body.maxLength - articleLength(fields.body.value, pictures) + replaced - 320);
+      }
+      if (selectedFile !== file || !dialog.open) return;
+      showThumbnail(data);
+      await thumbnail.decode();
+      if (selectedFile !== file || !dialog.open) return;
+      preparedImage = data;
+      imageMessage('');
+      submitImage.textContent = admin ? 'Upload & insert' : 'Insert image';
+      submitImage.disabled = false;
+    } catch (error) {
+      if (selectedFile !== file) return;
+      showThumbnail(null);
+      imageMessage(error.name === 'EncodingError' ? 'Cannot open this image. Choose another file.' : error.message, true);
+    }
+  };
+  imageForm.onsubmit = async event => {
+    event.preventDefault();
+    if (saving || submitImage.disabled) return;
+    const alt = description.value.trim();
+    if (!alt) { imageMessage('Describe the picture first.', true); description.focus(); return; }
+    const markup = src => '\n\n![' + alt.replace(/[\\\[\]*_]/g, '\\$&') + '](' + src + ')\n\n';
+    const check = src => {
+      if (!raw) return editor.checkImage({ src, alt });
+      const next = source.value.slice(0, imageRange.from) + markup(src) + source.value.slice(imageRange.to);
+      if (articleLength(next, pictures) > source.maxLength) throw new Error('Shorten the article before adding this image.');
+    };
+    let src = originalImage?.src;
+    try {
+      if (selectedFile && preparedImage) {
+        if (admin) {
+          saving = true;
+          for (const part of [scroller, bar, find('.room-header')]) part.inert = true;
+          src = await uploadImage(selectedFile, check, imageMessage);
+          if (!src || !dialog.open) return;
+          localUploads.set(src, preparedImage);
+        } else src = addPicture(pictures, preparedImage);
+      } else if (admin && imageUrl.value.trim()) {
+        src = safeImageUrl(imageUrl.value);
+        if (!src) throw new Error('Use an HTTPS image address or a site path beginning with /.');
+      }
+      if (!src) throw new Error('Choose an image first.');
+      if (raw) {
+        check(src);
+        if (!insert(source, imageRange, markup(src))) throw new Error('Article limit reached.');
+      } else editor.insertImage({ src, alt, title: originalImage?.title || null });
+      closePanels();
+    } catch (error) {
+      imageMessage(error.message || 'The image could not be added. Try again.', true);
+      imageStatus.scrollIntoView({block:'nearest'});
+    } finally {
+      saving = false;
+      for (const part of [scroller, bar, find('.room-header')]) part.inert = false;
+      if (dialog.open && imageForm.hidden) focusBody();
+    }
+  };
   action('cancel').onclick = () => { closePanels(); focusBody(); };
   action('unlink').onclick = () => { closePanels(); editor.applyLink(range, '', ''); };
   address.oninput = () => address.setCustomValidity('');
@@ -336,11 +493,13 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     } else editor.applyLink(range, text, url);
   };
   dialog.onpointerdown = event => {
-    if (!event.target.closest('.room-float, [data-action="more"], [data-action="details"]')) closePanels();
+    if (saving) return;
+    if (!event.target.closest('.room-float, [data-action="image"], [data-action="more"], [data-action="details"]')) closePanels();
   };
   dialog.oncancel = event => {
     event.preventDefault();
-    if (!link.hidden || !more.hidden || !details.hidden) { closePanels(); focusBody(); }
+    if (saving) return;
+    if (!imageForm.hidden || !link.hidden || !more.hidden || !details.hidden) { closePanels(); focusBody(); }
     else if (reading) preview();
     else finish();
   };
@@ -368,4 +527,5 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     finish(false, true);
     throw error;
   }
+  return () => finish(false, true);
 }

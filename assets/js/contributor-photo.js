@@ -1,6 +1,6 @@
-import { photoLimit, validPhoto } from './contributor-data.js?v=5';
+import { photoLimit, validPhoto } from './contributor-data.js?v=6';
+import { jpegPrefix as jpeg, pictureLimit, validJpeg } from './writing/markdown.js?v=2';
 
-const jpeg = 'data:image/jpeg;base64,';
 const maxBytes = 12 * 1024 * 1024;
 
 export function portrait(data, alt = '') {
@@ -12,7 +12,7 @@ export function portrait(data, alt = '') {
   return image;
 }
 
-async function readPhoto(file) {
+async function readPhoto(file, profile = true) {
   if (!file.size || file.size > maxBytes) throw new Error('Choose a picture up to 12 MB.');
   // Accept only raster image signatures, regardless of the name or MIME type.
   const head = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()));
@@ -24,18 +24,39 @@ async function readPhoto(file) {
   try { image = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
   catch { throw new Error('Could not open this picture. Try a different JPG, PNG or WebP file.'); }
   try {
-    if (Math.min(image.width, image.height) < 128) throw new Error('Choose a picture at least 128 pixels wide and tall.');
+    if (profile && Math.min(image.width, image.height) < 128) throw new Error('Choose a picture at least 128 pixels wide and tall.');
     const source = document.createElement('canvas');
     const scale = Math.min(1, 2048 / Math.max(image.width, image.height));
     source.width = Math.round(image.width * scale);
     source.height = Math.round(image.height * scale);
-    if (Math.min(source.width, source.height) < 64) throw new Error('Choose a less panoramic picture.');
+    if (Math.min(source.width, source.height) < (profile ? 64 : 1)) throw new Error('Choose a less panoramic picture.');
     const context = source.getContext('2d', { alpha: false });
     context.fillStyle = '#fff';
     context.fillRect(0, 0, source.width, source.height);
     context.drawImage(image, 0, 0, source.width, source.height);
     return source;
   } finally { image.close(); }
+}
+
+// Re-encode locally to remove metadata. Keep the entire picture and adjust
+// quality and dimensions to fit the same private channel as the article.
+export async function articlePicture(file, remaining) {
+  const budget = Math.min(pictureLimit, remaining - jpeg.length);
+  const source = await readPhoto(file, false);
+  const canvas = document.createElement('canvas');
+  for (const edge of [1024, 800, 640, 512, 384, 288, 192]) {
+    const scale = Math.min(1, edge / Math.max(source.width, source.height));
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.84, 0.69, 0.55]) {
+      const url = canvas.toDataURL('image/jpeg', quality);
+      if (url.startsWith(jpeg) && validJpeg(url.slice(jpeg.length), budget)) return url;
+    }
+  }
+  throw new Error('There is too little draft space for this image. Shorten the article or remove another image.');
 }
 
 function cropPhoto(source, zoom, horizontal, vertical) {

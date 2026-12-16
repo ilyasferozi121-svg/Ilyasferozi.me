@@ -30,6 +30,14 @@ Once your profile is approved, select **New article** or reopen an editable draf
 
 You can also edit Markdown directly in the article field. Pasting into the visual editor inserts plain text. The review and published page use the same formatting rules. External images, raw HTML and Liquid directives cannot run in guest articles.
 
+### Add an image to an article
+
+1. Place the cursor where the image belongs. Tap the picture icon beside **Link** in the full-screen toolbar.
+2. Choose a JPG, PNG or WebP file up to 12 MB. Check the preview and write a short image description for screen readers.
+3. Choose **Insert image** and **Save draft**. Tap a picture in the visual editor to change the description, replace it or remove it. Use **Undo** to restore a picture you just removed.
+
+The browser compresses a copy to JPEG and strips the original file metadata. Transparent areas become white. The copy shares the article’s 40,000-character limit with your text. If you run out of space, remove an image or shorten the article. In Markdown view, keep each image reference intact. Reviewers can see the image once you submit the article. It becomes public with the approved post.
+
 ### Add or change your profile picture
 
 1. Sign in at [Write with us](https://ilyasferozi.me/contribute/) using the account you used for your profile. Choose **Choose picture** on a new profile, or **Add profile picture** or **Change profile picture** on an existing one.

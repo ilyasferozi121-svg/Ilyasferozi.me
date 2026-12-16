@@ -15,11 +15,12 @@ The token stays in page memory and is sent only to `https://api.github.com`. It 
 After signing in, choose **Full-screen editor** to work on the current draft. For a separate article, select **Start a new draft** first. The editor fills the window on phones and computers. Type the title, then press Enter to begin your article.
 
 - Select text and tap **Bold**, **Italic** or **Link**. Use the paragraph menu for headings and subheadings. On phones, **More tools** (•••) also holds lists and quotations.
+- Choose **Insert image** beside **Link**. Pick a file or enter an HTTPS image address or site path. Describe the image for readers who use a screen reader. **Upload & insert** publishes the file to GitHub immediately. Tap the image in the visual editor to edit the description, replace the image or remove it from your draft.
 - Use **Details** for the introduction, topics and publication date. **Preview** shows the article. Select the pen icon to return to writing.
 - The desk saves changes in this browser as you write. **Save draft** or Ctrl/Command+S saves immediately. The footer shows the save status, word count and reading time.
 - **Done** returns to the desk. To check your settings before publishing, choose **Details** and **Continue to publishing**. Only **Publish article** or **Update article** sends the article to GitHub.
 
-**More tools** includes **Edit Markdown** and, where supported, **Browser full screen** to hide the browser controls. Advanced drafts with footnotes, images, tables or custom markup open in Markdown view so the source stays intact. Select **Done** to use the citation, media and search tools on the main desk.
+**More tools** includes **Edit Markdown** and, where supported, **Browser full screen** to hide the browser controls. Advanced drafts with footnotes, responsive image attributes, tables or custom markup open in Markdown view so the source stays intact. Select **Done** to use the citation, media and search tools on the main desk.
 
 ## Article library and drafts
 
@@ -75,6 +76,8 @@ Use a References section when appropriate. Include original sources, dates, and 
 The published page builds an optional contents list from at least two section headings, provides accessible footnotes and horizontally scrollable tables, and suggests related articles. Disable the contents option for short articles when appropriate.
 
 ### Pictures, captions, and covers
+
+The full-screen toolbar inserts a single image in the body. The file can take a moment to appear on the site while GitHub Pages deploys it. For responsive image sizes, captions, credits or a cover, select **Done** and use the picture controls on the main desk.
 
 Insert an HTTPS image URL or a site path beginning with `/`, with useful alternative text. For a device image, choose PNG, JPEG, GIF, or WebP up to 3 MB, describe it, and select body or cover. The editor verifies the file contents and image dimensions. Optimized static pictures receive smaller responsive variants without upscaling. Animated pictures are preserved.
 

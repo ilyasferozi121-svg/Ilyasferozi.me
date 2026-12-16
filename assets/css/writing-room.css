@@ -72,17 +72,29 @@ html:has(.writing-room[open]), body:has(.writing-room[open]) { overflow: hidden;
 .room-state { color:var(--teal); text-align:right; overflow-wrap:anywhere; max-height:20vh; overflow:auto; }
 .room-state.is-warning { color:#973e20; font-weight:650; }
 .room-float { z-index:4; background:white; box-shadow:0 12px 36px #172b3a22; border:1px solid var(--line); border-radius:12px; padding:18px; overflow:auto; }
-.room-more, .room-link { position:absolute; top:calc(100% + 6px); max-height:calc(var(--room-height, 100dvh) - 126px); }
+.room-more, .room-link, .room-image { position:absolute; top:calc(100% + 6px); max-height:calc(var(--room-height, 100dvh) - 126px); }
 .room-more { padding:6px; width:min(248px, 94%); right:max(3%, calc(50% - 317px)); }
 .room-more button { width:100%; justify-content:flex-start; padding:9px 12px; gap:12px; font-weight:500; }
 .room-more [data-group=compact]:not(:empty) { border-bottom:1px solid var(--line); margin-bottom:4px; padding-bottom:4px; }
-.room-link { width:min(420px, 96%); right:50%; transform:translateX(50%); }
+.room-link, .room-image { width:min(420px, 96%); right:50%; transform:translateX(50%); }
 .room-link > div { display:flex; flex-wrap:wrap; gap:5px; }
 .room-float label { font-size:13px; display:block; margin-bottom:16px; font-weight:650; }
 .room-float :is(textarea,input) { font:400 16px/1.55 var(--sans); display:block; width:100%; color:var(--ink); margin-top:6px; padding:9px; border:1px solid #bccac7; border-radius:5px; }
 .room-float :is(textarea,input):focus { outline:2px solid var(--teal); }
+.room-image .room-aside-title { margin-bottom:10px; }
+.room-image-choice { display:flex; align-items:center; gap:12px; padding:12px; background:#f4f7f5; border-radius:8px; }
+.room-image-choice img { width:76px; height:68px; object-fit:contain; background:#fff; border-radius:5px; }
+.room-image-choice label { flex:1; min-width:0; margin:0; }
+.room-image-choice input[type=file] { padding:0; border:none; font-size:13px; cursor:pointer; }
+.room-image-choice input::file-selector-button { color:var(--teal); font:inherit; font-weight:650; border:1px solid #acc4bc; background:white; border-radius:6px; padding:9px; cursor:pointer; }
+.room-image-note, .room-image-status { margin:10px 0 14px; color:var(--muted); font-size:13px; }
+.room-image-status:empty { display:none; }
+.room-image-status.is-warning, .room-image [data-action=remove-image] { color:#933e21; }
+.room-image-actions { display:flex; gap:4px; flex-wrap:wrap; }
+.room-document img:not(.ProseMirror-separator), .room-reader img, .guest-reading img { display:block; max-width:100%; height:auto; margin:16px auto; border-radius:5px; }
+.room-document img:not(.ProseMirror-separator) { cursor:pointer; }
 .room-details { position:absolute; top:calc(60px + env(safe-area-inset-top)); right:var(--room-pad); max-height:calc(var(--room-height, 100dvh) - 70px - env(safe-area-inset-top)); width:min(390px, 94%); padding:22px; }
-.room-details h2 { margin:0; font:700 1.65rem var(--serif); }
+.room-details h2, .room-image h2 { margin:0; font:700 1.65rem var(--serif); }
 .room-aside-title { margin-bottom:22px; }
 .room-details p { color:var(--muted); font-size:13px; margin-top:-7px; margin-bottom:20px; }
 .room-details .room-next-note { margin:10px 0 0; }
@@ -101,8 +113,13 @@ html:has(.writing-room[open]), body:has(.writing-room[open]) { overflow: hidden;
   .room-title { font-size:2.1rem; margin-bottom:20px; }
   .room-footer { font-size:11px; gap:6px; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); }
   .room-details { right:3%; }
-  .room-link, .room-more { max-height:calc(var(--room-height, 100dvh) - 110px); }
+  .room-link, .room-more, .room-image { max-height:calc(var(--room-height, 100dvh) - 110px); }
   .room-float button { min-height:42px; }
+}
+@media (max-width:400px) {
+  .room-tools select { width:clamp(86px,27vw,105px); }
+  .room-tools button { min-width:30px; }
+  .room-image { padding:12px; }
 }
 @media (max-width:365px) { .room-identity,.room-save svg {display:none} .room-controls{width:100%; justify-content:space-between;} }
 @media (max-height:450px) {

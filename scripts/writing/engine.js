@@ -1,16 +1,20 @@
-import { EditorState, Plugin } from 'prosemirror-state';
+import { EditorState, NodeSelection, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { history, undo, redo, undoDepth, redoDepth } from 'prosemirror-history';
+import { closeHistory, history, undo, redo, undoDepth, redoDepth } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap, toggleMark, setBlockType, wrapIn, lift, chainCommands, exitCode } from 'prosemirror-commands';
 import { liftListItem, wrapInList, splitListItem, sinkListItem } from 'prosemirror-schema-list';
 import { inputRules, wrappingInputRule, textblockTypeInputRule, undoInputRule } from 'prosemirror-inputrules';
 import { defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer, schema } from 'prosemirror-markdown';
-import { markdown, safeLink } from './markdown.js';
+import { markdown, safeLink, imageText, articleLength } from './markdown.js';
 
 const { nodes, marks } = schema;
 const parser = new MarkdownParser(schema, markdown, {
-  ...defaultMarkdownParser.tokens, softbreak: { node: 'hard_break' }
+  ...defaultMarkdownParser.tokens,
+  image: {node: 'image', getAttrs: token => ({
+    src: token.attrGet('src'), title: token.attrGet('title') || null, alt: imageText(token)
+  })},
+  softbreak: { node: 'hard_break' }
 });
 const serializer = new MarkdownSerializer({
   ...defaultMarkdownSerializer.nodes,
@@ -25,8 +29,8 @@ const serialize = doc => serializer.serialize(doc, { tightLists: true });
 
 // Keep Kramdown extensions, media, references and custom blocks intact.
 // A failed round trip always keeps the original Markdown in the source editor.
-export function visualDocument(source) {
-  if (/!\[|\{[:{%]|\[\^|^ {0,3}\[[^\n\]]+\]:|<\/?[a-z!][^>]*>|^\s*\|?\s*:?-{3,}:?\s*\|/im.test(source)) return null;
+export function visualDocument(source, pictures) {
+  if (/\{[:{%]|\[\^|^ {0,3}\[[^\n\]]+\]:|<\/?[a-z!][^>]*>|^\s*\|?\s*:?-{3,}:?\s*\|/im.test(source)) return null;
   // The administrator's original editor also accepts relative paths and
   // mailto links. Keep those out of the stricter shared visual link parser.
   for (const match of source.matchAll(/\]\(([^\s)]*)/g)) {
@@ -34,6 +38,13 @@ export function visualDocument(source) {
   }
   try {
     const doc = parser.parse(source);
+    let usable = true;
+    doc.descendants(node => {
+      if (node.type !== nodes.image) return;
+      const src = node.attrs.src;
+      if (pictures ? !pictures.has(src) : !safeLink(src) || !/^(?:https:\/\/|\/)/i.test(src)) usable = false;
+    });
+    if (!usable) return null;
     return markdown.render(source) === markdown.render(serialize(doc)) ? doc : null;
   } catch { return null; }
 }
@@ -71,7 +82,7 @@ function linkRange(state) {
   return { from: left, to: right, href: found.attrs.href };
 }
 
-export function createEditor(mount, doc, { change, update, link, limit, warn }) {
+export function createEditor(mount, doc, { change, update, link, limit, warn, pictures, previewImage, openImage }) {
   const commands = {
     undo, redo, bold: toggleMark(marks.strong), italic: toggleMark(marks.em), code: toggleMark(marks.code),
     paragraph: setBlockType(nodes.paragraph), heading: setBlockType(nodes.heading, { level: 2 }),
@@ -109,7 +120,7 @@ export function createEditor(mount, doc, { change, update, link, limit, warn }) 
     filterTransaction(tr) {
       if (!tr.docChanged) return true;
       const source = serialize(tr.doc);
-      if (source.length > limit) { warn('Article limit reached. Shorten your text or paste a smaller section.'); return false; }
+      if (articleLength(source, pictures) > limit) { warn('Article limit reached. Shorten your text or paste a smaller section.'); return false; }
       sizes.set(tr.doc, source);
       return true;
     }
@@ -117,6 +128,22 @@ export function createEditor(mount, doc, { change, update, link, limit, warn }) 
   const view = new EditorView(mount, {
     state: EditorState.create({ doc, plugins: [guard, history(), inputRules({rules}), keymap(shortcuts), keymap(baseKeymap)] }),
     attributes: { role:'textbox', 'aria-label':'Article text', 'aria-multiline':'true', spellcheck:'true', autocapitalize:'sentences' },
+    handleClickOn(view, pos, node, nodePos, event, direct) {
+      if (!direct || node.type !== nodes.image) return false;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
+      openImage();
+      return true;
+    },
+    nodeViews: {
+      image(node) {
+        const dom = document.createElement('img');
+        dom.alt = node.attrs.alt || '';
+        dom.title = node.attrs.title || dom.alt;
+        const src = previewImage(node.attrs.src);
+        if (src) dom.src = src;
+        return { dom };
+      }
+    },
     // Paste plain text from external applications. Never import arbitrary
     // HTML, remote images or executable links into an authenticated page.
     handleDOMEvents: {
@@ -154,8 +181,28 @@ export function createEditor(mount, doc, { change, update, link, limit, warn }) 
       undo: undoDepth(state) > 0, redo: redoDepth(state) > 0
     });
   }
+  function imageTransaction(attrs) {
+    const { state } = view;
+    if (state.selection.$from.parent.type.spec.code) throw new Error('Place the cursor outside the code block to add an image.');
+    const tr = state.tr.replaceSelectionWith(nodes.image.create(attrs), false);
+    if (!tr.docChanged || articleLength(serialize(tr.doc), pictures) > limit) {
+      throw new Error('There is too little space for this image. Shorten your article first.');
+    }
+    return tr;
+  }
   reflect();
   return {
+    selectedImage() {
+      const node = view.state.selection.node;
+      return node?.type === nodes.image ? node.attrs : null;
+    },
+    checkImage: imageTransaction,
+    insertImage(attrs) {
+      view.dispatch(closeHistory(imageTransaction(attrs)).scrollIntoView());
+    },
+    removeImage() {
+      if (view.state.selection.node?.type === nodes.image) view.dispatch(closeHistory(view.state.tr.deleteSelection()).scrollIntoView());
+    },
     focus: () => view.focus(),
     destroy: () => view.destroy(),
     command(name) {

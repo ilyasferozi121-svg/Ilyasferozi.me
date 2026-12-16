@@ -23,6 +23,7 @@
         <button data-command="bold" title="Bold (Ctrl or Command + B)" aria-label="Bold" aria-pressed="false" data-icon="bold"></button>
         <button data-command="italic" title="Italic (Ctrl or Command + I)" aria-label="Italic" aria-pressed="false" data-icon="italic"></button>
         <button data-command="link" title="Add or edit link (Ctrl or Command + K)" aria-label="Link" aria-pressed="false" data-icon="link"></button>
+        <button data-action="image" data-icon="image" title="Insert image" aria-label="Insert image" aria-expanded="false" aria-controls="room-image"></button>
         <span class="room-divider room-wide"></span>
         <div class="room-wide" data-group="lists"></div>
         <button data-action="more" data-icon="more" title="More tools" aria-label="More tools" aria-controls="room-more" aria-expanded="false"></button>
@@ -35,6 +36,25 @@
         <button data-action="source" data-icon="source"><span>Edit Markdown</span></button>
         <button data-action="fullscreen" data-icon="expand"><span>Browser full screen</span></button>
       </div>
+      <form id="room-image" class="room-image room-float" aria-label="Article image" hidden>
+        <div class="room-aside-title">
+          <h2>Insert image</h2>
+          <button type="button" data-action="close-image" data-icon="close" aria-label="Close image panel"></button>
+        </div>
+        <div class="room-image-choice">
+          <img alt="Selected image preview" hidden>
+          <label><span>Choose image</span><input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label>
+        </div>
+        <p class="room-image-note"></p>
+        <label class="room-image-url" hidden>Or use an image address<input name="url" placeholder="https://example.com/photo.jpg" inputmode="url" autocomplete="off"></label>
+        <label>Image description (alt text)<input name="description" required maxlength="250" placeholder="Describe what the picture shows"></label>
+        <p class="room-image-status" role="status"></p>
+        <div class="room-image-actions">
+          <button type="submit" class="room-save">Insert image</button>
+          <button type="button" data-action="remove-image" hidden>Remove image</button>
+          <button type="button" data-action="cancel-image">Cancel</button>
+        </div>
+      </form>
       <form class="room-link room-float" aria-label="Insert a link" hidden>
         <label>Link text<input name="label" required autocomplete="off"></label>
         <label>Address<input name="href" required inputmode="url" placeholder="https://example.com" autocomplete="off"></label>

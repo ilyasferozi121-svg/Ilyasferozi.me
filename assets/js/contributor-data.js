@@ -1,4 +1,4 @@
-import { articleBody } from './writing/markdown.js';
+import { articleBody, validJpeg } from './writing/markdown.js?v=2';
 
 // Only approved fields cross from the reviewed submission to Jekyll. The
 // renderer handles article formatting. Authors cannot set front matter, HTML,
@@ -20,26 +20,7 @@ const fields = {
 // inside GitHub's issue body limit. Only inline, square photos are accepted.
 export const photoLimit = 20000;
 export function validPhoto(value) {
-  if (typeof value !== 'string' || value.length > photoLimit || value.length % 4 !== 0 ||
-      !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
-  let jpg;
-  try { jpg = atob(value); } catch { return false; }
-  const word = i => jpg.charCodeAt(i) * 256 + jpg.charCodeAt(i + 1);
-  if (word(0) !== 0xffd8 || word(jpg.length - 2) !== 0xffd9) return false;
-  let square = false;
-  for (let i = 2; i + 4 < jpg.length;) {
-    const marker = word(i);
-    const size = word(i + 2);
-    if (size < 2 || i + 2 + size > jpg.length) return false;
-    if (marker === 0xffda) return square;
-    if (marker === 0xffc0 || marker === 0xffc2) {
-      const height = word(i + 5);
-      if (square || size < 11 || height !== word(i + 7) || height < 128 || height > 384) return false;
-      square = true;
-    } else if (![0xffe0, 0xffe2, 0xffdb, 0xffc4, 0xffdd].includes(marker)) return false;
-    i += size + 2;
-  }
-  return false;
+  return validJpeg(value, photoLimit, true);
 }
 
 // Existing approved profiles and unfinished drafts may predate photos.

@@ -2,22 +2,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { googlePublication, publication } from '../assets/js/contributor-data.js';
-import { articleBody, safeLink } from '../assets/js/writing/markdown.js';
+import { articleBody, articleLength, jpegPrefix, packPictures, safeLink, unpackPictures } from '../assets/js/writing/markdown.js';
+import { photo } from './photo-fixture.mjs';
 import { visualDocument } from '../assets/js/writing/engine.js';
 
+const image = '![Fieldwork & research](' + jpegPrefix + photo + ')';
 const body = [
   '## Field notes', 'A **bold** choice with *emphasis* and a [source](https://example.org/notes).',
-  '* One\n* Two', '1. First\n2. Second', '> A quotation', '---', 'A short `example`'
+  image, '* One\n* Two', '1. First\n2. Second', '> A quotation', '---', 'A short `example`'
 ].join('\n\n');
 
 test('the visual editor reopens formatted articles and single line breaks', () => {
   assert.ok(visualDocument(''));
-  const document = visualDocument(body);
+  const { text, pictures } = unpackPictures(body);
+  const document = visualDocument(text, pictures);
   assert.equal(document.firstChild.type.name, 'heading');
   assert.equal(document.firstChild.attrs.level, 2);
-  assert.equal(document.child(2).type.name, 'bullet_list');
-  assert.equal(document.child(3).type.name, 'ordered_list');
-  assert.equal(document.child(4).type.name, 'blockquote');
+  assert.equal(document.child(2).firstChild.type.name, 'image');
+  assert.equal(document.child(2).firstChild.attrs.alt, 'Fieldwork & research');
+  assert.equal(document.child(3).type.name, 'bullet_list');
+  assert.equal(document.child(4).type.name, 'ordered_list');
+  assert.equal(document.child(5).type.name, 'blockquote');
   assert.equal(visualDocument('First line\nNext line').firstChild.child(1).type.name, 'hard_break');
 });
 
@@ -39,6 +44,7 @@ test('review, Google approval and GitHub approval produce the same formatted art
     ...item, id: crypto.randomUUID(), updated: { toDate: () => new Date('2026-01-02') }
   }, profile);
   const preview = articleBody(body);
+  assert.ok(preview.includes('<img src="' + jpegPrefix + photo + '" alt="Fieldwork &amp; research">'));
   assert.ok(git.text.endsWith(preview));
   assert.ok(google.text.endsWith(preview));
   for (const tag of ['h2', 'strong', 'em', 'ul', 'ol', 'blockquote', 'code']) assert.ok(preview.includes('<' + tag + '>'), tag);
@@ -58,4 +64,34 @@ test('contributor content cannot embed HTML, Liquid directives, external media o
   for (const value of ['https://someone@example.org', 'javascript:alert(1)', '//example.org', '/\\evil', 'data:,hi', 'file:///tmp/x']) {
     assert.equal(safeLink(value), false);
   }
+});
+
+test('image data is scoped to a single contributor draft and counts toward the saved size', () => {
+  const { text, pictures } = unpackPictures(body);
+  assert.equal(pictures.size, 1);
+  assert.doesNotMatch(text, /base64/);
+  assert.equal(packPictures(text, pictures), body);
+  assert.equal(articleLength(text, pictures), body.length);
+  assert.throws(() => packPictures(text, new Map()), /missing/);
+  assert.throws(() => packPictures(text + 'a'.repeat(40001 - body.length), pictures), /too large/);
+  assert.equal(packPictures('Image removed', pictures), 'Image removed');
+  const edited = text.replace('Fieldwork & research', 'After revision');
+  assert.match(articleBody(packPictures(edited, pictures)), /alt="After revision"/);
+});
+
+test('admin images reopen visually while guests can only display validated pictures in their draft', () => {
+  for (const url of ['/source-assets/blog/image.png', 'https://example.org/photo.jpg']) {
+    const text = '![Map](' + url + ')';
+    assert.equal(visualDocument(text).firstChild.firstChild.attrs.src, url);
+    assert.equal(visualDocument(text, new Map()), null);
+    assert.doesNotMatch(articleBody(text), /<img/);
+  }
+  for (const url of [jpegPrefix + 'ZmFrZQ==', jpegPrefix + photo.repeat(18), 'data:image/svg+xml;base64,PHN2Zz4=', '//example.org/photo.jpg']) {
+    const text = '![Invalid](' + url + ')';
+    assert.equal(unpackPictures(text).pictures.size, 0);
+    assert.doesNotMatch(articleBody(text), /<img/);
+  }
+  const alt = articleBody(image.replace('Fieldwork & research', '" quoted {{ site.title }} <b>'));
+  assert.doesNotMatch(alt, /alt=""|[{}]|<b>/);
+  assert.match(alt, /&quot; quoted/);
 });

@@ -720,7 +720,10 @@
     renderPreview();
   }
 
+  let closeRoom;
   function signOut(message = '') {
+    closeRoom?.();
+    closeRoom = null;
     const wasPublishing = publishBusy || uploadBusy || deleteBusy;
     const hadWriting = authenticated && hasWriting();
     if (hadWriting) {
@@ -1155,15 +1158,20 @@
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=1');
+      const { openWritingRoom } = await import('./writing-room.js?v=2');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
-      openWritingRoom({
+      closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
-        savedLabel: 'Saved in this browser',
+        savedLabel: 'Saved in this browser', safeImageUrl,
+        async uploadImage(file, check, progress) {
+          const result = await uploadPicture({ file, progress, responsive: false, plan: image => check(image.src) });
+          return result?.attributes.src;
+        },
         save() {
           if (!canChangeDraft() || !saveDraft()) throw new Error(status.textContent);
         },
         onClose(next) {
+          closeRoom = null;
           renderPreview();
           if (next) {
             if (grid.dataset.view === 'preview') grid.dataset.view = viewPicker.value = 'write';
@@ -1231,6 +1239,75 @@
   });
   document.querySelector('#cancel-internal-link').addEventListener('click', () => { document.querySelector('#internal-link-panel').hidden = true; fields.body.focus(); });
 
+  // Verify the entire plan before the first public write. Both editing
+  // views insert the result only after every file is confirmed by GitHub.
+  async function uploadPicture({ file, optimize = true, responsive = true, plan, progress }) {
+    if (!canChangeDraft() || !administratorToken) throw new GitHubError('Sign in again to upload an image.');
+    const originalBody = fields.body.value;
+    const generation = sessionGeneration;
+    const draftVersion = draftGeneration;
+    const draftId = draftLibrary.activeId;
+    const credential = administratorToken;
+    const controller = new AbortController();
+    uploadController = controller;
+    uploadBusy = true;
+    updateEditorControls();
+    progress(optimize ? 'Preparing your picture…' : 'Checking your picture…');
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    let putAttempted = false;
+    const currentSession = () => {
+      if (generation !== sessionGeneration || draftVersion !== draftGeneration || draftId !== draftLibrary.activeId || !authenticated) return false;
+      if (controller.signal.aborted) throw new GitHubError('The upload timed out.');
+      return true;
+    };
+    try {
+      const prepared = await media.prepare(file, { signal: controller.signal, optimize, responsive });
+      if (!currentSession()) return;
+      const folder = todayInPakistan().slice(0, 7).replace('-', '/');
+      const basePath = `source-assets/blog/${folder}/${crypto.randomUUID()}`;
+      const uploads = prepared.files.map(item => {
+        const path = `${basePath}${item.suffix}.${item.extension}`;
+        return { ...item, path, url: `/${path}` };
+      });
+      const attributes = media.attributes(uploads);
+      plan(attributes, uploads);
+      for (let index = 0; index < uploads.length; index++) {
+        if (!currentSession()) return;
+        const image = uploads[index];
+        const chunks = [];
+        for (let offset = 0; offset < image.bytes.length; offset += 8192) chunks.push(String.fromCharCode(...image.bytes.subarray(offset, offset + 8192)));
+        progress(uploads.length > 1 ? `Uploading picture size ${index + 1} of ${uploads.length} to GitHub…` : 'Uploading your picture to GitHub…');
+        putAttempted = true;
+        const response = await requestGitHub(`/repos/${repository}/contents/${image.path}`, credential, {
+          method: 'PUT', signal: controller.signal,
+          body: { message: 'Add article picture', content: btoa(chunks.join('')), branch: 'main', author: commitIdentity, committer: commitIdentity }
+        });
+        if (!currentSession()) return;
+        if (response.status === 403) throw new GitHubError('GitHub denied the upload. Check that your token has Contents read and write permission for this repository.', 403);
+        if (response.status !== 201) throw new GitHubError('GitHub did not confirm the picture upload.', response.status);
+        const result = await responseJson(response);
+        if (!currentSession()) return;
+        if (!confirmCreatedPost(result, image.path)) throw new GitHubError('GitHub returned an incomplete picture upload confirmation.');
+      }
+      if (!currentSession()) return;
+      if (fields.body.value !== originalBody) throw new GitHubError('The article changed during the upload. Choose its insertion point again.');
+      return { attributes, uploads, prepared };
+    } catch (error) {
+      if (generation !== sessionGeneration || draftVersion !== draftGeneration || draftId !== draftLibrary.activeId) return;
+      const partial = putAttempted ? ' Your article is unchanged. Some picture files may already be public in GitHub; check the repository before retrying.' : '';
+      if (error instanceof GitHubError && error.statusCode === 401) { signOut(`Your GitHub session expired. Sign in again before uploading a picture.${partial}`); return; }
+      const message = controller.signal.aborted ? 'The upload timed out.' : error instanceof Error ? error.message : 'The picture could not be prepared or uploaded.';
+      throw new GitHubError(`${message}${partial}`);
+    } finally {
+      clearTimeout(timeout);
+      if (uploadController === controller) {
+        uploadController = null;
+        uploadBusy = false;
+        updateEditorControls();
+      }
+    }
+  }
+
   document.querySelector('#upload-image').addEventListener('click', async () => {
     if (!canChangeDraft() || !administratorToken) return;
     const notice = document.querySelector('#upload-status');
@@ -1246,63 +1323,24 @@
     const fail = message => { notice.className = 'media-status is-error'; notice.textContent = message; };
     if (!file || !description) { fail('Choose a picture and add its description first.'); return; }
     if (!file.size || file.size > 3 * 1024 * 1024) { fail('Choose a picture up to 3 MB.'); return; }
-    const generation = sessionGeneration;
-    const draftVersion = draftGeneration;
-    const draftId = draftLibrary.activeId;
-    const credential = administratorToken;
-    const controller = new AbortController();
-    uploadController = controller;
-    uploadBusy = true;
-    updateEditorControls();
     notice.className = 'media-status';
-    notice.textContent = optimize ? 'Preparing optimized picture sizes…' : 'Checking your picture…';
-    const timeout = setTimeout(() => controller.abort(), 90000);
-    let putAttempted = false;
-    const currentSession = () => {
-      if (generation !== sessionGeneration || draftVersion !== draftGeneration || draftId !== draftLibrary.activeId || !authenticated) return false;
-      if (controller.signal.aborted) throw new GitHubError('The upload timed out.');
-      return true;
-    };
+    let imageMarkdown;
     try {
-      const prepared = await media.prepare(file, { signal: controller.signal, optimize });
-      if (!currentSession()) return;
-      const folder = todayInPakistan().slice(0, 7).replace('-', '/');
-      const basePath = `source-assets/blog/${folder}/${crypto.randomUUID()}`;
-      const uploads = prepared.files.map(item => {
-        const path = `${basePath}${item.suffix}.${item.extension}`;
-        return { ...item, path, url: `/${path}` };
+      const result = await uploadPicture({
+        file, optimize,
+        progress: text => { notice.textContent = text; },
+        plan(attributes, uploads) {
+          const imageAttributes = [`width="${attributes.width}"`, `height="${attributes.height}"`];
+          if (uploads.length > 1) imageAttributes.push(`srcset="${attributes.srcset}"`, `sizes="${attributes.sizes}"`);
+          const captionText = [caption, credit ? `Credit: ${credit}` : ''].filter(Boolean).join(' — ');
+          const captionMarkdown = captionText ? `\n\n*${captionText.replace(/\r?\n/g, ' ').replace(/[\\*_`\[\]<>]/g, '\\$&')}*` : '';
+          // kramdown requires inline IAL here; a new line would attach attrs to <p>.
+          imageMarkdown = `\n\n![${markdownLabel(description)}](${attributes.src}){: ${imageAttributes.join(' ')} }${captionMarkdown}\n\n`;
+          if (placement !== 'cover' && originalBody.length - (selection.end - selection.start) + imageMarkdown.length > fields.body.maxLength) throw new GitHubError('The article has reached the editor’s length limit. Shorten it before uploading a picture.');
+        }
       });
-      // Plan every URL and the complete insertion before making anything public.
-      const attributes = media.attributes(uploads);
-      const imageAttributes = [`width="${attributes.width}"`, `height="${attributes.height}"`];
-      if (uploads.length > 1) imageAttributes.push(`srcset="${attributes.srcset}"`, `sizes="${attributes.sizes}"`);
-      const captionText = [caption, credit ? `Credit: ${credit}` : ''].filter(Boolean).join(' — ');
-      const captionMarkdown = captionText ? `\n\n*${captionText.replace(/\r?\n/g, ' ').replace(/[\\*_`\[\]<>]/g, '\\$&')}*` : '';
-      // kramdown requires inline IAL here; a new line would attach attrs to <p>.
-      const imageMarkdown = `\n\n![${markdownLabel(description)}](${attributes.src}){: ${imageAttributes.join(' ')} }${captionMarkdown}\n\n`;
-      if (placement !== 'cover' && originalBody.length - (selection.end - selection.start) + imageMarkdown.length > fields.body.maxLength) throw new GitHubError('The article has reached the editor’s length limit. Shorten it before uploading a picture.');
-      for (let index = 0; index < uploads.length; index++) {
-        if (!currentSession()) return;
-        const image = uploads[index];
-        const chunks = [];
-        for (let offset = 0; offset < image.bytes.length; offset += 8192) chunks.push(String.fromCharCode(...image.bytes.subarray(offset, offset + 8192)));
-        notice.textContent = uploads.length > 1 ? `Uploading picture size ${index + 1} of ${uploads.length} to GitHub…` : 'Uploading your picture to GitHub…';
-        putAttempted = true;
-        const response = await requestGitHub(`/repos/${repository}/contents/${image.path}`, credential, {
-          method: 'PUT', signal: controller.signal,
-          body: { message: 'Add article picture', content: btoa(chunks.join('')), branch: 'main', author: commitIdentity, committer: commitIdentity }
-        });
-        if (!currentSession()) return;
-        if (response.status === 403) throw new GitHubError('GitHub denied the upload. Check that your token has Contents read and write permission for this repository.', 403);
-        if (response.status !== 201) throw new GitHubError('GitHub did not confirm the picture upload.', response.status);
-        const result = await responseJson(response);
-        if (!currentSession()) return;
-        if (!confirmCreatedPost(result, image.path)) throw new GitHubError('GitHub returned an incomplete picture upload confirmation.');
-      }
-      if (!currentSession()) return;
-      if (placement !== 'cover' && fields.body.value !== originalBody) throw new GitHubError('The article changed during the upload. Choose its insertion point again.');
-      // Every file has been verified; only now change the draft in one operation.
-      uploadBusy = false;
+      if (!result) return;
+      const { attributes, uploads, prepared } = result;
       if (placement === 'cover') {
         fields.cover_image.value = attributes.src;
         fields.cover_alt.value = description;
@@ -1320,22 +1358,8 @@
       const savings = prepared.compressed && prepared.originalBytes > prepared.outputBytes ? Math.round((1 - prepared.outputBytes / prepared.originalBytes) * 100) : 0;
       const detail = prepared.animated ? ' Animation was preserved.' : uploads.length > 1 ? ` ${uploads.length} responsive sizes were created.` : '';
       notice.textContent = `Picture uploaded and added.${detail}${savings ? ` The main picture is ${savings}% smaller.` : ''} GitHub Pages will make it available after deployment finishes.`;
-    } catch (error) {
-      if (generation !== sessionGeneration || draftVersion !== draftGeneration || draftId !== draftLibrary.activeId) return;
-      const partial = putAttempted ? ' Your article is unchanged. Some picture files may already be public in GitHub; check the repository before retrying.' : '';
-      if (error instanceof GitHubError && error.statusCode === 401) { signOut(`Your GitHub session expired. Sign in again before uploading a picture.${partial}`); return; }
-      const message = controller.signal.aborted ? 'The upload timed out.' : error instanceof Error ? error.message : 'The picture could not be prepared or uploaded.';
-      fail(`${message}${partial}`);
-    } finally {
-      clearTimeout(timeout);
-      if (uploadController === controller) {
-        uploadController = null;
-        uploadBusy = false;
-        updateEditorControls();
-      }
-    }
+    } catch (error) { fail(error.message); }
   });
-
 
   form.addEventListener('submit', async event => {
     event.preventDefault();

@@ -1,5 +1,5 @@
-import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=5';
-import { Desk } from './contributor-github.js?v=5';
+import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=6';
+import { Desk } from './contributor-github.js?v=6';
 
 export function publicConfig(input) {
   if (/private_key|client_secret|service_account/i.test(input)) {

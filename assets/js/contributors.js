@@ -1,10 +1,10 @@
-import { Desk, issueForm, issueLink } from './contributor-github.js?v=5';
-import { makeReviewKey, Problem, validate, validPhoto } from './contributor-data.js?v=5';
-import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js?v=5';
-import { setupPanel } from './contributor-setup.js?v=5';
-import { manageAuthors } from './author-management.js?v=5';
-import { pictureField, portrait } from './contributor-photo.js?v=5';
-import { articleBody } from './writing/markdown.js';
+import { Desk, issueForm, issueLink } from './contributor-github.js?v=6';
+import { makeReviewKey, Problem, validate, validPhoto } from './contributor-data.js?v=6';
+import { connectGoogle, GoogleDesk, friendlyGoogleError } from './contributor-firebase.js?v=6';
+import { setupPanel } from './contributor-setup.js?v=6';
+import { manageAuthors } from './author-management.js?v=6';
+import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
+import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -239,13 +239,22 @@ function show(item) {
   if (profile) work.append(node('p', admin ? 'Check the picture and profile details before publishing.' :
     'Your picture and profile details will be public after approval. Leave out private information.', 'desk-note'));
 
-  const form = fieldForm(fields, item.data, editable);
+  const article = editable && !profile ? unpackPictures(item.data.body || '') : null;
+  const form = fieldForm(fields, article ? { ...item.data, body: article.text } : item.data, editable);
+  function formData() {
+    const data = Object.fromEntries(new FormData(form));
+    if (article) {
+      try { data.body = packPictures(data.body, article.pictures); }
+      catch (error) { throw new Problem(400, error.message); }
+    }
+    return data;
+  }
   const actions = node('div', '', 'actions');
   if (editable) {
     form.addEventListener('input', () => { dirty = true; });
     const saveItem = async submit => {
       const current = desk;
-      const data = validate(item.kind, Object.fromEntries(new FormData(form)), submit);
+      const data = validate(item.kind, formData(), submit);
       const saved = await current.prepare(item, data, submit);
       if (desk !== current) return;
       dirty = false;
@@ -259,13 +268,13 @@ function show(item) {
         if (busy || !desk) return;
         const current = desk;
         try {
-          const { openWritingRoom } = await import('./writing-room.js?v=1');
+          const { openWritingRoom } = await import('./writing-room.js?v=2');
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = desk.google ? 'Saved to your account' : 'Saved in this browser';
           let saved = false;
           openWritingRoom({
             fields: Object.fromEntries(['title','summary','topics','body'].map(name => [name, form.elements.namedItem(name)])),
-            savedLabel, initialDirty: dirty,
+            savedLabel, initialDirty: dirty, pictures: article.pictures, articlePicture,
             async save() {
               try { await saveItem(false); }
               catch (error) {
@@ -332,6 +341,11 @@ function show(item) {
           try { await work.querySelector('.desk-portrait').decode(); }
           catch { throw new Problem(400, 'This picture cannot be displayed. Request a new picture from the author.'); }
         }
+        if (!profile && action === 'approved') {
+          try { await Promise.all([...work.querySelectorAll('.guest-reading img')].map(img => img.decode())); }
+          catch { throw new Problem(400, 'An article image cannot be displayed. Request a replacement before approving.'); }
+        }
+        if (current !== desk) return '';
         await current.review(item, action, feedback.value);
         if (current !== desk) return '';
         state.items = state.items.filter(row => row !== item);
@@ -354,8 +368,8 @@ function show(item) {
     actions.append(button('Edit a copy', () => show({ kind: item.kind, data: item.data })));
   }
   if (!admin && (item.id || !profile)) actions.append(button('Download readable copy', () => {
-    const data = editable ? Object.fromEntries(new FormData(form)) : item.data;
-    download('my-' + item.kind + '.json', data);
+    try { download('my-' + item.kind + '.json', editable ? formData() : item.data); }
+    catch (error) { notify(error.message, true); }
   }));
   work.append(actions);
   return true;
