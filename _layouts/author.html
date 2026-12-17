@@ -1,27 +1,27 @@
 ---
-layout: default
+layout: perspectives
 ---
-<div class="wrap page-content author-home">
+<div class="author-home">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/authors/' | relative_url }}">Authors</a> / {{ page.title | escape }}</nav>
   <header class="author-intro">
     {% include author-photo.html author=page size=188 %}
     <div><p class="eyebrow">Contributing author</p>
       <h1>{{ page.title | escape }}</h1>
       <p class="page-lead">{{ page.headline | escape }}</p>
-      <p class="muted">{{ page.institution | escape }}{% if page.institution != '' and page.location != '' %} · {% endif %}{{ page.location | escape }}</p>
+      <p class="muted">{{ page.institution | escape }}{% if page.institution and page.institution != '' and page.location and page.location != '' %} · {% endif %}{{ page.location | escape }}</p>
       <div class="contributor-links">
-        {% if page.website != '' %}<a href="{{ page.website | escape }}" rel="me nofollow noreferrer">Website ↗</a>{% endif %}
-        {% if page.linkedin != '' %}<a href="{{ page.linkedin | escape }}" rel="me nofollow noreferrer">LinkedIn ↗</a>{% endif %}
-        {% if page.orcid != '' %}<a href="{{ page.orcid | escape }}" rel="me nofollow noreferrer">ORCID ↗</a>{% endif %}
+        {% if page.website and page.website != '' %}<a href="{{ page.website | escape }}" rel="me nofollow noreferrer">Website ↗</a>{% endif %}
+        {% if page.linkedin and page.linkedin != '' %}<a href="{{ page.linkedin | escape }}" rel="me nofollow noreferrer">LinkedIn ↗</a>{% endif %}
+        {% if page.orcid and page.orcid != '' %}<a href="{{ page.orcid | escape }}" rel="me nofollow noreferrer">ORCID ↗</a>{% endif %}
       </div>
     </div>
   </header>
   <div class="author-columns">
     <div>
       <h2>About</h2><p>{{ page.bio | escape | newline_to_br }}</p>
-      {% if page.interests != '' %}<h2>Research interests</h2><p>{{ page.interests | escape | newline_to_br }}</p>{% endif %}
-      {% if page.education != '' %}<h2>Education</h2><p>{{ page.education | escape | newline_to_br }}</p>{% endif %}
-      {% if page.experience != '' %}<h2>Experience</h2><p>{{ page.experience | escape | newline_to_br }}</p>{% endif %}
+      {% if page.interests and page.interests != '' %}<h2>Research interests</h2><p>{{ page.interests | escape | newline_to_br }}</p>{% endif %}
+      {% if page.education and page.education != '' %}<h2>Education</h2><p>{{ page.education | escape | newline_to_br }}</p>{% endif %}
+      {% if page.experience and page.experience != '' %}<h2>Experience</h2><p>{{ page.experience | escape | newline_to_br }}</p>{% endif %}
     </div>
     <section><h2>Published writing</h2>
       {% assign articles = site.posts | where: 'author_handle', page.handle %}

@@ -6,6 +6,7 @@ permalink: /sitemap.xml
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 {%- assign public_pages = site.pages | sort: 'url' -%}
 {%- for item in public_pages -%}
+  {%- if site.perspectives_url and item.layout == 'perspectives' -%}{%- continue -%}{%- endif -%}
   {%- if item.layout and item.noindex != true and item.url != '/404.html' -%}
   <url>
     <loc>{{ item.url | replace: 'index.html', '' | absolute_url | xml_escape }}</loc>
@@ -13,10 +14,15 @@ permalink: /sitemap.xml
   </url>
   {%- endif -%}
 {%- endfor -%}
+{%- unless site.perspectives_url -%}
 {%- for author in site.authors -%}
   <url><loc>{{ author.url | absolute_url | xml_escape }}</loc></url>
 {%- endfor -%}
+{%- endunless -%}
 {%- for item in site.posts -%}
+  {%- if site.perspectives_url -%}
+    {%- if item.author_handle or item.author_credit -%}{%- continue -%}{%- endif -%}
+  {%- endif -%}
   {%- unless item.noindex -%}
   <url>
     <loc>{{ item.url | absolute_url | xml_escape }}</loc>

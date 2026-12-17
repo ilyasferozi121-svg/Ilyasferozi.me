@@ -300,7 +300,9 @@ function show(item) {
 }
 
 function render(target = '') {
-  const { user, profile, items } = state;
+  const { user, profile } = state;
+  const reviewKind = user.admin && ({'#applications':'profile','#submissions':'post'})[location.hash];
+  const items = reviewKind ? state.items.filter(item => item.kind === reviewKind) : state.items;
   management.hidden = !user.admin;
   management.textContent = 'Manage authors';
   entry.hidden = true;
@@ -321,6 +323,19 @@ function render(target = '') {
     home.href = '/admin/';
     tools.append(home);
     if (user.admin && !desk.canPublish) tools.append(node('p', 'Publishing setup is pending. You can still send feedback.'));
+  }
+  if (user.admin) {
+    const filter = node('select');
+    filter.setAttribute('aria-label', 'Review inbox');
+    for (const [hash, label] of [['#review','All submissions'],['#applications','Profile requests'],['#submissions','Article submissions']]) {
+      filter.add(new Option(label, hash, false, location.hash === hash));
+    }
+    filter.onchange = () => {
+      const next = filter.value;
+      filter.value = reviewKind ? location.hash : '#review';
+      location.hash = next;
+    };
+    tools.append(filter);
   }
   if (!user.admin && desk.settings) {
     if (!profile && !desk.settings.applications) tools.append(node('p','New applications are paused. You can still save drafts.'));
@@ -362,7 +377,7 @@ function render(target = '') {
     }
     tools.append(node('p', 'Your saved drafts are private to your account. The editor can read submitted versions.', 'desk-note'));
   }
-  renderItems();
+  renderItems(items);
   if (openRequested) {
     openRequested();
     work.scrollIntoView({block:'start'});
@@ -371,9 +386,9 @@ function render(target = '') {
   else editProfile();
 }
 
-function renderItems() {
+function renderItems(items = state.items) {
   list.replaceChildren();
-  for (const item of state.items) {
+  for (const item of items) {
     const title = item.data.title || item.data.name || 'Untitled ' + item.kind;
     const choice = button('', () => show(item), 'desk-item');
     choice.append(node('span', (labels[item.status] || 'In review') + ' · ' + item.kind), node('strong', title));

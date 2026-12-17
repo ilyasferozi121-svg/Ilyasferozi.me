@@ -6,7 +6,8 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 
 - `/` — home, with separate bordered section cards and More links
 - `/about/`, `/research/`, `/education/`, `/experience/`, `/training/`, `/skills/`
-- `/blogs/` — published articles
+- `/blogs/` — My Writing, the owner’s personal articles
+- `/perspectives/` — [Perspectives, guest writing and subdomain setup](docs/PERSPECTIVES.md)
 - `/authors/` — author directory and individual public homepages
 - `/profile/` — shared Google sign-in and private tools for the current user
 - `/admin/` — Google editorial dashboard and [owner activation guide](docs/ADMIN.md)
@@ -23,7 +24,7 @@ The `sec-01`–`sec-09` anchors match the rail, while existing homepage anchors 
 
 The Contact page and homepage Contact section include a compact directory of writing, research, and social profiles. Update `_data/social_profiles.yml` to manage these links; `_includes/social-profiles.html` provides the shared markup. The public ORCID profile URL is used for visitor access.
 
-The transparent portrait favicon is available at `/favicon.ico` and `/favicon.png`, with matching head tags on every page. These reuse the existing portrait assets unchanged. Search engines refresh their cached search-result icons independently of website deployments.
+The transparent portrait favicon is available at `/favicon.ico` and `/favicon.png`, with matching head tags on portfolio pages. These reuse the existing portrait assets unchanged. Search engines refresh their cached search-result icons independently of website deployments.
 
 ## Guest authors and editorial review
 
@@ -63,7 +64,7 @@ See [the performance review](docs/PERFORMANCE.md) and [measured results](docs/pe
 
 Edit page content in the root HTML files, the shared header/footer in `_layouts/default.html`, navigation in `_data/navigation.yml`, and shared design in `assets/css/site.css`. The contact details, portrait, and 22 certificates remain in their existing locations.
 
-Committing to `main` triggers the repository’s existing **pages build and deployment** workflow. Keep its current GitHub Pages configuration and the `CNAME` for `ilyasferozi.me`. No additional hosting service or custom workflow is required.
+Committing to `main` triggers the repository’s existing **pages build and deployment** workflow. Keep its current GitHub Pages configuration and the `CNAME` for `ilyasferozi.me`. The separate Perspectives repository uses its own [publication workflow](docs/PERSPECTIVES.md).
 
 ## Contact form
 

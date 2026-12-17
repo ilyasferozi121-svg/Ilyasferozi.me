@@ -1,0 +1,44 @@
+---
+layout: perspectives
+permalink: /perspectives/topics/
+section: topics
+title: Topics
+description: Browse Perspectives by subject, from Balochistan and Pakistan to diplomacy and environmental security.
+---
+{% include writing.html %}
+<header class="intro"><p class="label">Browse by subject</p><h1>Topics</h1></header>
+{% assign topics = site.data.perspectives.topics | map: 'name' %}
+{% assign keys = '' | split: ',' %}
+{% for topic in topics %}
+  {% assign key = topic | slugify %}
+  {% assign keys = keys | push: key %}
+{% endfor %}
+{% for entry in guest_posts %}
+  {% for tag in entry.tags %}
+    {% assign key = tag | slugify %}
+    {% unless key == '' or keys contains key %}
+      {% assign keys = keys | push: key %}
+      {% assign topics = topics | push: tag %}
+    {% endunless %}
+  {% endfor %}
+{% endfor %}
+{% for topic in topics %}
+  {% assign detail = site.data.perspectives.topics | where: "name", topic | first %}
+  {% assign key = topic | slugify %}
+  <section class="subject" id="{{ key }}">
+    <div><h2>{{ topic | escape }}</h2><p>{{ detail.text }}</p></div>
+    <div>
+      {% assign matches = 0 %}
+      {% for entry in guest_posts %}
+        {% for tag in entry.tags %}
+          {% assign tag_key = tag | slugify %}
+          {% if tag_key == key %}
+            <a class="subject-link" href="{{ entry.url }}">{{ entry.title | escape }} {% include p-icon.html %}</a>
+            {% assign matches = matches | plus: 1 %}{% break %}
+          {% endif %}
+        {% endfor %}
+      {% endfor %}
+      {% if matches == 0 %}<a href="{{ journal }}/write-for-us/">Write on this topic {% include p-icon.html %}</a>{% endif %}
+    </div>
+  </section>
+{% endfor %}

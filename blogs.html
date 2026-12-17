@@ -1,22 +1,21 @@
 ---
 layout: "page"
-title: "International Relations Writings"
-page_id: "blogs"
-permalink: "/blogs/"
-eyebrow: "Notes & perspectives"
-heading: "Ideas, questions, and perspectives."
-intro: "Writing on international relations, diplomacy, regional politics, and environmental security."
-description: "Explore the writing section of Mohammad Ilyas's academic portfolio, covering international relations, diplomacy, regional politics, and environmental security."
+title: My Writing
+page_id: blogs
+permalink: /blogs/
+eyebrow: Mohammad Ilyas
+heading: My Writing
+intro: My essays and reflections on international relations, diplomacy, regional politics and environmental security.
+description: Personal essays and commentary by Mohammad Ilyas.
 ---
-<div class="contributor-links"><a class="btn" href="{{ '/contribute/' | relative_url }}">Write with us <span aria-hidden="true">→</span></a><a class="btn secondary" href="{{ '/authors/' | relative_url }}">Meet the authors</a></div>
-{% if site.posts.size > 0 %}
+{% include writing.html %}
+{% if personal.size > 0 %}
 <div class="blog-list">
-  {% for post in site.posts %}
+  {% for post in personal %}
   <a class="blog-card" href="{{ post.url | relative_url }}">
     {% include post-thumbnail.html post=post %}
     <div class="blog-card-content">
     <div class="post-meta"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%d %B %Y' }}</time>{% if post.tags.size > 0 %}<span aria-hidden="true">·</span><span>{{ post.tags | first | escape }}</span>{% endif %}</div>
-    {% if post.author_handle or post.author_credit %}{% include post-author.html post=post %}<span class="post-meta">By {{ author_name | escape }}</span>{% endif %}
     <h2>{{ post.title | escape }}</h2>
     <p class="blog-excerpt">{{ post.description | default: post.excerpt | strip_html | truncatewords: 36 | escape }}</p>
     <span class="card-link">Read article <span aria-hidden="true">→</span></span>
@@ -28,9 +27,9 @@ description: "Explore the writing section of Mohammad Ilyas's academic portfolio
 <div class="empty-state">
   <span class="eyebrow">A space for writing</span>
   <h2>No articles yet.</h2>
-  <p>New essays and reflections will appear here as they are published.</p>
+  <p>I’ll share my essays and reflections here.</p>
   <a class="btn secondary" href="{{ '/research/' | relative_url }}">Explore research interests <span aria-hidden="true">→</span></a>
 </div>
 {% endif %}
 
-<div class="blog-author-link"><a href="{{ '/profile/' | relative_url }}">My profile</a></div>
+<div class="blog-author-link"><a href="{{ '/profile/' | relative_url }}">My profile</a> · <a href="{{ journal }}/">Read guest writing at Perspectives {% include external-arrow.html %}</a></div>

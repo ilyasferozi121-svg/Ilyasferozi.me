@@ -20,7 +20,7 @@
 #editorial-nav a:hover { background:#eef1ed; }
 #editorial-nav a[aria-current] { color:#145d58; background:#dcece6; font-weight:700; }
 #editorial-nav svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7; }
-#editorial-nav .ed-group { border-top:1px solid var(--line); margin:8px 0; }
+#editorial-nav .ed-group { border-top:1px solid var(--line); margin-top:8px; padding:12px 14px 4px; color:var(--muted); font-size:.75rem; letter-spacing:.05em; text-transform:uppercase; font-weight:650; }
 #editorial-nav select { display:none; }
 .editorial-main { min-width:0; }
 .editorial-heading { margin:0 0 24px; }

@@ -81,16 +81,17 @@ function identity(account) {
 
 function staffCards(owner) {
   return [
-    card('Writing', [
+    card('Personal workspace', [
       ['Writing desk','/write/','pen'],['Drafts and backups','/write/#drafts','folder'],
-      ['Manage articles','/admin/#articles','book']
+      [owner ? 'My Writing' : 'Portfolio articles','/admin/#articles','book']
     ]),
-    card('Editorial', [
-      ['Dashboard','/admin/','dashboard'],['Review inbox','/contribute/#review','inbox'],
-      ['Publishing queue','/admin/#queue','queue']
+    card('Perspectives', [
+      ['Profile requests','/contribute/#applications','team'],['Review inbox','/contribute/#review','inbox'],
+      ['Guest articles','/admin/#guest-articles','book'],
+      ['Authors','/admin/#authors','pen']
     ]),
-    card('People', [
-      ['Authors','/admin/#authors','pen'],['User accounts','/admin/#accounts','team'],
+    card('Site management', [
+      ['Dashboard','/admin/','dashboard'],['Publishing queue','/admin/#queue','queue'],['User accounts','/admin/#accounts','team'],
       owner && ['Administrators','/admin/#admins','shield']
     ]),
     card('Settings', [
@@ -103,7 +104,7 @@ function staffCards(owner) {
 function authorCards(account, request) {
   const locked = ['pending','publishing'].includes(request?.status);
   return [
-    card(account.admin ? 'My contributions' : 'My writing', [
+    card(account.admin ? 'My contributions' : 'My writing at Perspectives', [
       ['My drafts','#drafts','folder'],['Submitted articles','#submissions','send'],
       ['Published articles','#published','book'],['Editorial feedback','#feedback','note']
     ]),
@@ -179,7 +180,7 @@ async function render(desk, account) {
     const request = items.find(row => row.kind === 'profile');
     if (account.admin) {
       cards.append(...staffCards(account.owner));
-      stats.append(metric('Site articles',articles.length,'/admin/#articles'));
+      stats.append(metric('Guest articles',articles.filter(a=>a.dataset.section === 'guest-articles').length,'/admin/#guest-articles'));
       const pending = desk.store.query(desk.store.collection(desk.db,'deskSubmissions'), desk.store.where('status','==','pending'));
       const inbox = metric('Awaiting review','…','/contribute/#review');
       stats.append(inbox);

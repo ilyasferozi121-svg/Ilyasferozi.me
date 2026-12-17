@@ -1,0 +1,10 @@
+<article class="story">
+  <div>
+    <h3><a href="{{ include.post.url }}">{{ include.post.title | escape }}</a></h3>
+    {% include byline.html post=include.post %}
+    {% if include.post.description %}<p>{{ include.post.description | truncatewords: 32 | escape }}</p>{% endif %}
+  </div>
+  {% if include.post.cover_image and include.post.cover_image != '' %}
+    <img src="{{ include.post.cover_image | escape }}" alt="{{ include.post.cover_alt | escape }}" loading="lazy" width="200" height="135">
+  {% endif %}
+</article>

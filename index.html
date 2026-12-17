@@ -129,16 +129,17 @@ description: "Mohammad Ilyas is an International Relations graduate and M.Phil S
 
     <section class="page-card home-section home-blogs" id="sec-08" data-rail-section data-category="writing" aria-labelledby="home-blogs-title" tabindex="-1">
       <span class="section-anchor" id="blogs" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">08 / Blogs</span><h3 id="home-blogs-title">A place to think<br>in longer form.</h3><p class="section-description">Essays and reflections on international relations and the questions that connect policy, people, and regions.</p></div>
+      <div class="home-section-head"><span class="card-index">08 / My Writing</span><h3 id="home-blogs-title">A place to think<br>in longer form.</h3><p class="section-description">Essays and reflections on international relations and the questions that connect policy, people, and regions.</p></div>
       <div class="home-section-body home-blog-content">
-        {% if site.posts.size > 0 %}
-        <div class="home-post-previews">{% for post in site.posts limit: 2 %}<a class="home-post-preview" href="{{ post.url | relative_url }}">{% include post-thumbnail.html post=post sizes='(max-width: 760px) calc(100vw - 100px), 480px' %}<time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%d %B %Y' }}</time>{% if post.author_handle or post.author_credit %}{% include post-author.html post=post %}<span class="post-meta">By {{ author_name | escape }}</span>{% endif %}<h4>{{ post.title | escape }}</h4><p>{{ post.description | default: post.excerpt | strip_html | truncatewords: 34 | escape }}</p></a>{% endfor %}</div>
+        {% include writing.html %}
+        {% if personal.size > 0 %}
+        <div class="home-post-previews">{% for post in personal limit: 2 %}<a class="home-post-preview" href="{{ post.url | relative_url }}">{% include post-thumbnail.html post=post sizes='(max-width: 760px) calc(100vw - 100px), 480px' %}<time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%d %B %Y' }}</time><h4>{{ post.title | escape }}</h4><p>{{ post.description | default: post.excerpt | strip_html | truncatewords: 34 | escape }}</p></a>{% endfor %}</div>
         {% else %}
-        <p class="blog-status">A space for essays and reflections</p><blockquote class="blog-question">How can regional cooperation respond to challenges that cross borders?</blockquote><p>No articles have been published yet. New writing will appear here as it is added to the blog.</p>
+        <p class="blog-status">A space for essays and reflections</p><blockquote class="blog-question">How can regional cooperation respond to challenges that cross borders?</blockquote><p>I’ll share my first essay here.</p>
         {% endif %}
         <div class="taglist blog-topics"><span class="tag">Diplomacy</span><span class="tag">Regional politics</span><span class="tag">Climate &amp; security</span></div>
       </div>
-      <div class="home-section-footer"><span>Read published articles and future updates</span><a class="card-link" href="{{ '/blogs/' | relative_url }}" aria-label="More blogs and writing">More <span aria-hidden="true">→</span></a></div>
+      <div class="home-section-footer"><a href="{{ journal }}/">Guest writing at Perspectives {% include external-arrow.html %}</a><a class="card-link" href="{{ '/blogs/' | relative_url }}" >My Writing <span aria-hidden="true">→</span></a></div>
     </section>
 
     <section class="page-card home-section home-contact" id="sec-09" data-rail-section data-category="professional" aria-labelledby="home-contact-title" tabindex="-1">

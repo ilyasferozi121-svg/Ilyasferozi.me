@@ -1,0 +1,43 @@
+---
+layout: perspectives
+permalink: /perspectives/
+section: home
+title: Perspectives
+---
+{% include writing.html %}
+{% assign lead = guest_posts.first %}
+<section class="lead">
+  <div>
+    {% if lead %}
+      <p class="label">Featured article</p>
+      <h1 class="headline"><a href="{{ lead.url }}">{{ lead.title | escape }}</a></h1>
+      {% include byline.html post=lead %}
+      <p>{{ lead.description | default: lead.excerpt | strip_html | truncatewords: 30 | escape }}</p>
+      <a class="action" href="{{ lead.url }}">Read article {% include p-icon.html %}</a>
+    {% else %}
+      <p class="label">From the editor</p>
+      <h1>Independent <em>voices</em> on international affairs, politics and society.</h1>
+      <p class="credit">Founded and edited by <a href="{{ site.url }}/about/">Mohammad Ilyas</a></p>
+      <a class="action" href="{{ journal }}/write-for-us/">Write for us {% include p-icon.html %}</a>
+    {% endif %}
+  </div>
+  {% if lead.cover_image and lead.cover_image != '' %}
+    <img src="{{ lead.cover_image | escape }}" alt="{{ lead.cover_alt | escape }}" fetchpriority="high">
+  {% else %}
+    <img src="/assets/perspectives/coast.webp" alt="Illustration of a sailing boat off the Makran coast at sunset" width="1500" height="1080" fetchpriority="high">
+  {% endif %}
+</section>
+{% if guest_posts.size > 1 %}
+<section class="block">
+  <div class="row"><h2>Latest articles</h2><a href="{{ journal }}/articles/">All articles {% include p-icon.html %}</a></div>
+  {% for entry in guest_posts offset:1 limit:4 %}{% include story.html post=entry %}{% endfor %}
+</section>
+{% endif %}
+<section class="block">
+  <div class="row"><h2>Explore topics</h2><a href="{{ journal }}/topics/">All topics {% include p-icon.html %}</a></div>
+  <div class="topics">
+    {% for topic in site.data.perspectives.topics %}
+      <a href="{{ journal }}/topics/#{{ topic.name | slugify }}">{% include p-icon.html icon=topic.icon %}{{ topic.name }}</a>
+    {% endfor %}
+  </div>
+</section>

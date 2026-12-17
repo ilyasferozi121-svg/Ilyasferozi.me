@@ -8,7 +8,7 @@ editor: true
 noindex: true
 ---
 <section class="page-hero wrap" data-login-view>
-  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/blogs/' | relative_url }}">Blogs</a><span aria-hidden="true"> / </span><span>Write a post</span></nav>
+  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/blogs/' | relative_url }}">My Writing</a><span aria-hidden="true"> / </span><span>Write a post</span></nav>
   <p class="eyebrow">Writing desk</p>
   <h1>Make space for a new idea.</h1>
   <p class="page-lead">Sign in as the administrator to draft, preview, and publish your next article.</p>
@@ -32,7 +32,7 @@ noindex: true
       <button class="writer-text-button" id="cloud-sync" type="button">Sync now</button>
     </div>
     <div class="writer-launch">
-      <h1>Writing desk</h1>
+      <div><h1>Writing desk</h1><span id="article-destination" class="field-hint" data-journal="{{ site.perspectives_url | default: site.url }}"></span></div>
       <div class="actions">
         <button class="btn secondary" id="new-draft" type="button"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New draft</button>
         <button class="btn open-room" id="open-writing-room" type="button" disabled>Full-screen editor</button>
@@ -258,7 +258,7 @@ noindex: true
       <aside class="writer-preview" aria-labelledby="preview-heading">
         <div class="preview-label"><h2 id="preview-heading">Reading preview</h2><span>Live</span></div>
         <article class="preview-article">
-          <p class="eyebrow">Blogs · Mohammad Ilyas</p>
+          <p class="eyebrow" id="preview-publication"></p>
           <h3 class="preview-title" id="preview-title">Your article title</h3>
           <p class="preview-date" id="preview-date"></p>
           <p class="preview-description" id="preview-summary" hidden></p>

@@ -1,0 +1,11 @@
+{%- comment -%}A retained credit after profile removal still identifies guest writing.{%- endcomment -%}
+{%- assign personal = '' | split: ',' -%}
+{%- assign guest_posts = '' | split: ',' -%}
+{%- for entry in site.posts -%}
+  {%- if entry.author_handle or entry.author_credit -%}
+    {%- assign guest_posts = guest_posts | push: entry -%}
+  {%- else -%}
+    {%- assign personal = personal | push: entry -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- assign journal = site.perspectives_url | default: '/perspectives' -%}

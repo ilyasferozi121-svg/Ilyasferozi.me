@@ -1,0 +1,25 @@
+name: Perspectives
+subtitle: Independent voices on international affairs, politics and society.
+editor: Mohammad Ilyas
+topics:
+  - name: International Relations
+    text: How states, institutions and people shape world affairs.
+    icon: globe
+  - name: Geopolitics
+    text: Power, geography and competition across borders.
+    icon: compass
+  - name: Diplomacy
+    text: Negotiation, foreign policy and regional cooperation.
+    icon: dove
+  - name: Pakistan
+    text: Politics, policy and social change across the country.
+    icon: star
+  - name: Balochistan
+    text: Local perspectives from the mountains to the Makran coast.
+    icon: peaks
+  - name: Environmental Security
+    text: Climate, water and the politics of shared resources.
+    icon: leaf
+  - name: Opinion
+    text: Personal arguments and critical responses to current events.
+    icon: pen

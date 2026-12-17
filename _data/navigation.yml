@@ -20,8 +20,11 @@
   title: Skills
   url: /skills/
 - id: blogs
-  title: Blogs
+  title: My Writing
   url: /blogs/
+- id: perspectives
+  title: Perspectives
+  url: /perspectives/
 - id: contact
   title: Contact
   url: /contact/

@@ -1,0 +1,78 @@
+{%- assign pub = site.data.perspectives -%}
+{%- assign journal = site.perspectives_url | default: '/perspectives' -%}
+{%- assign public_path = page.url -%}
+{%- assign prefix = page.url | slice: 0, 14 -%}
+{%- if site.perspectives_url and prefix == '/perspectives/' -%}
+  {%- assign public_path = public_path | remove_first: '/perspectives' -%}
+{%- endif -%}
+{%- assign origin = site.perspectives_url | default: site.url -%}
+{%- assign canonical = public_path | prepend: origin -%}
+{%- assign social_image = page.cover_image | default: '/assets/perspectives/coast.webp' -%}
+{%- assign start = social_image | slice: 0 -%}
+{%- if start == '/' -%}{%- assign social_image = social_image | prepend: origin -%}{%- endif -%}
+<!doctype html>
+<html lang="en" data-publication="perspectives">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% unless page.section == 'home' %}{{ page.title | escape }} · {% endunless %}Perspectives</title>
+  <link rel="canonical" href="{{ canonical | escape }}">
+  {% if site.perspectives_url and site.perspectives_build != true %}
+    <meta http-equiv="refresh" content="0; url={{ canonical | escape }}">
+    <meta name="robots" content="noindex,follow">
+  </head><body><a href="{{ canonical | escape }}">Continue to Perspectives</a></body></html>
+  {% else %}
+  {% if page.noindex %}<meta name="robots" content="noindex,follow">{% endif %}
+  {% assign search_description = page.description | default: pub.subtitle %}
+  <meta name="description" content="{{ search_description | escape }}">
+  <meta name="theme-color" content="#fbf9f2">
+  <meta property="og:site_name" content="Perspectives">
+  <meta property="og:url" content="{{ canonical | escape }}">
+  <meta property="og:title" content="{{ page.title | escape }}">
+  <meta property="og:description" content="{{ search_description | escape }}">
+  <meta property="og:type" content="{% if page.collection == 'posts' %}article{% elsif page.collection == 'authors' %}profile{% else %}website{% endif %}">
+  <meta property="og:image" content="{{ social_image | escape }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/perspectives/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/perspectives/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/perspectives/journal.css?v={{ site.time | date: '%s' }}">
+  <script defer src="/assets/perspectives/journal.js?v={{ site.time | date: '%s' }}"></script>
+  {% assign section = page.section %}
+  {% if page.collection == 'authors' %}{% assign section = 'authors' %}{% endif %}
+  {% if page.collection == 'posts' %}
+    {% assign section = 'articles' %}
+    {% include post-author.html post=page %}
+    <meta name="author" content="{{ author_name | escape }}">
+    <link rel="stylesheet" href="/assets/css/article.css">
+    <script src="/assets/js/article.js" defer></script>
+    {% include article-schema.html %}
+  {% endif %}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast width">
+  <div class="mast-top">
+    <a class="portfolio" href="{{ site.url }}/"><span aria-hidden="true">←</span> Mohammad Ilyas</a>
+    <a class="wordmark" href="{{ journal }}/"><img src="/assets/perspectives/mark.svg" width="44" height="44" alt="">Perspectives</a>
+    <a class="desk" href="{{ site.url }}/profile/">{% include p-icon.html icon="user" %} Writing desk</a>
+    <button class="toggle" aria-label="Menu" aria-expanded="false" aria-controls="pub-nav" hidden><span></span><span></span></button>
+  </div>
+  <nav id="pub-nav" aria-label="Publication">
+    <a href="{{ journal }}/"{% if section == 'home' %} aria-current="page"{% endif %}>Home</a>
+    <a href="{{ journal }}/articles/"{% if section == 'articles' %} aria-current="page"{% endif %}>Articles</a>
+    <a href="{{ journal }}/topics/"{% if section == 'topics' %} aria-current="page"{% endif %}>Topics</a>
+    <a href="{{ site.perspectives_url }}/authors/"{% if section == 'authors' %} aria-current="page"{% endif %}>Authors</a>
+    <a href="{{ journal }}/about/"{% if section == 'about' %} aria-current="page"{% endif %}>About</a>
+    <a class="submit" href="{{ journal }}/write-for-us/"{% if section == 'write' %} aria-current="page"{% endif %}>Write for us {% include p-icon.html %}</a>
+    <a class="mobile" href="{{ site.url }}/profile/">Writing desk</a>
+    <a class="mobile" href="{{ site.url }}/">Mohammad Ilyas · Portfolio</a>
+  </nav>
+</header>
+<main class="width" id="main">{{ content }}</main>
+<footer><div class="width foot">
+  <div><a class="wordmark" href="{{ journal }}/"><img src="/assets/perspectives/mark.svg" width="32" height="32" alt="">Perspectives</a>
+  <p>Founded and edited by <a href="{{ site.url }}/about/">Mohammad Ilyas</a></p></div>
+  <nav aria-label="Footer"><a href="{{ journal }}/about/">About</a><a href="{{ journal }}/write-for-us/">Editorial guidelines</a><a href="{{ site.url }}/contact/">Contact</a><a href="{{ site.url }}/">Portfolio {% include p-icon.html icon="external" %}</a></nav>
+</div></footer>
+</body></html>
+{% endif %}

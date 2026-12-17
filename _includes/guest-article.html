@@ -1,0 +1,22 @@
+<header class="intro article-head">
+  <a class="label" href="{{ journal }}/articles/">Perspectives · Articles</a>
+  <h1>{{ page.title | escape }}</h1>
+  {% if page.description %}<p>{{ page.description | escape }}</p>{% endif %}
+  {% include byline.html post=page %}
+  {% if page.last_modified_at %}<small>Updated <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{{ page.last_modified_at | date: '%-d %B %Y' }}</time></small>{% endif %}
+  <div class="tags">
+    {% for tag in page.tags %}<a href="{{ journal }}/topics/#{{ tag | slugify }}">{{ tag | escape }}</a>{% endfor %}
+  </div>
+</header>
+{% include post-body.html %}
+<div class="prose closing"><p>The views expressed in this article are the author’s own.</p>
+<a href="{{ journal }}/articles/">← All articles</a></div>
+{% assign others = 0 %}
+{% for entry in guest_posts %}
+  {% if entry.url != page.url and entry.noindex != true %}
+    {% if others == 0 %}<h2>More from Perspectives</h2>{% endif %}
+    {% include story.html post=entry %}
+    {% assign others = others | plus: 1 %}
+    {% if others == 3 %}{% break %}{% endif %}
+  {% endif %}
+{% endfor %}

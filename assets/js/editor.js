@@ -311,7 +311,13 @@
     caption.hidden = !caption.textContent;
     document.querySelector('#search-title').textContent = fields.seo_title.value.trim() || fields.title.value.trim() || 'Your article title';
     document.querySelector('#search-description').textContent = fields.seo_description.value.trim() || fields.summary.value.trim() || 'Add a clear description of what your article covers.';
-    document.querySelector('#search-url').textContent = `https://ilyasferozi.me${currentSource?.url || articleUrl(null, [], draftValues())}`;
+    const guest = currentSource ? currentSource.frontmatterLines.some(line => /^author_(handle|credit):/.test(line)) : desk && !desk.user.owner;
+    const destination = document.querySelector('#article-destination');
+    const publication = guest ? 'Perspectives' : 'My Writing';
+    destination.textContent = 'Publishing to ' + publication;
+    document.querySelector('#preview-publication').textContent = publication;
+    const origin = guest ? destination.dataset.journal : 'https://ilyasferozi.me';
+    document.querySelector('#search-url').textContent = origin + (currentSource?.url || articleUrl(null, [], draftValues()));
     const words = fields.body.value.trim() ? fields.body.value.trim().split(/\s+/).length : 0;
     document.querySelector('#writing-stats').textContent = `${words.toLocaleString()} words · ${words ? Math.max(1, Math.ceil(words / 200)) : 0} min read`;
     if (fields.body.value.trim()) {

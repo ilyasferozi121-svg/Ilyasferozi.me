@@ -1,0 +1,7 @@
+{% include post-author.html post=include.post %}
+<div class="byline">
+  {% if contributor %}
+    <a rel="author" href="{{ author_path }}">{% include author-photo.html author=contributor size=34 %} {{ author_name | escape }}</a>
+  {% else %}<strong>{{ author_name | escape }}</strong>{% endif %}
+  <time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: '%-d %B %Y' }}</time>
+</div>

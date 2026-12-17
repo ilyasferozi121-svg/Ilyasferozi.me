@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Contributor desk
-page_id: blogs
+page_id: perspectives
 description: Apply to write, prepare essays, and follow editorial decisions.
 permalink: /contribute/
 editor: true
@@ -9,12 +9,12 @@ contributor_desk: true
 noindex: true
 ---
 <section class="wrap page-content desk">
-  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/blogs/' | relative_url }}">Blogs</a> / Contributor desk</nav>
+  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives</a> / Contributor desk</nav>
   {% assign google = site.data.contributor_firebase %}
   <div id="entry" data-login-view class="desk-entry">
     <div>
       <div class="eyebrow">Contributor desk</div>
-      <h1>Write with us.</h1>
+      <h1>Write for Perspectives.</h1>
       <p class="page-lead">Share your perspective on international relations, diplomacy, and the environment.</p>
       <ol class="desk-steps">
         <li><strong>Introduce yourself.</strong> Add your own profile picture, fill out your details and submit them for approval.</li>

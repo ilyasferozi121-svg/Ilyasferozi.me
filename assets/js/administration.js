@@ -10,11 +10,13 @@ const repo = 'https://github.com/ilyasferozi121-svg/Ilyasferozi.me';
 const tabs = [
   ['overview','Overview','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
   ['write','Writing desk','M5 15 17 3l4 4L9 19l-6 2zM14 6l4 4','/write/'],
-  ['articles','Articles','M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4'],
+  ['articles','My Writing','M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4'],
   ['drafts','Drafts','M3 5h7l3 3h8v12H3zM3 11h18','/write/#drafts'],
+  ['applications','Profile requests','M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 20a8 6 0 0 1 16 0M18 8h5m-2.5-2.5v5','/contribute/#applications'],
   ['review','Review inbox','M3 14l3-10h12l3 10v6H3zM3 14h5l2 3h4l2-3h5','/contribute/#review'],
-  ['queue','Publishing queue','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2'],
+  ['guest-articles','Guest articles','M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4'],
   ['authors','Authors','M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 20a8 6 0 0 1 16 0M18 12l2 2 3-4'],
+  ['queue','Publishing queue','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2'],
   ['accounts','User accounts','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-2q0-4 7-4t7 4v2m1-15q6 3 0 6m1 4q4 1 4 5'],
   ['admins','Administrators','M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6'],
   ['activity','Activity log','M3 12h4l3-8 4 16 3-8h4'],
@@ -86,10 +88,13 @@ function navigation() {
   const select = el('select');
   select.setAttribute('aria-label','Dashboard sections');
   nav.replaceChildren(select);
+  let group = select;
+  const headings = {write:'Personal workspace',applications:'Perspectives',queue:'Site management'};
   for (const [key,label,path,url] of tabs) {
     if (key === 'admins' && !desk.user.owner) continue;
     if (!desk.unified && !['overview','review','write'].includes(key)) continue;
-    const a = link(label,url || '#'+key);
+    const title = key === 'articles' && !desk.user.owner ? 'Portfolio articles' : label;
+    const a = link(title,url || '#'+key);
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const shape = document.createElementNS(svg.namespaceURI,'path');
     svg.setAttribute('aria-hidden','true');
@@ -98,9 +103,14 @@ function navigation() {
     svg.append(shape);
     a.prepend(svg);
     if (key === section) a.setAttribute('aria-current','page');
-    if (['authors','activity'].includes(key)) nav.append(el('div','','ed-group'));
+    if (headings[key]) {
+      nav.append(el('div',headings[key],'ed-group'));
+      group = el('optgroup');
+      group.label = headings[key];
+      select.append(group);
+    }
     nav.append(a);
-    select.add(new Option(label,url || '#'+key,false,key === section));
+    group.append(new Option(title,url || '#'+key,false,key === section));
   }
   select.onchange = () => location.assign(select.value);
 }
@@ -259,8 +269,9 @@ function people(accounts) {
   return searchable(section==='admins'?'Administrators and eligible authors':'Directory',results,'Search by name or email');
 }
 
+const published = key => [...document.querySelectorAll('#article-index a')].filter(post => post.dataset.section === key);
 async function articles() {
-  const posts = [...document.querySelectorAll('#article-index a')];
+  const posts = published(section);
   const guests = posts.some(p=>p.dataset.path.endsWith('.html')) ?
     await rows(desk,'deskSubmissions',desk.store.where('status','==','approved')) : [];
   return searchable('Published articles',posts.map(post => {
@@ -312,7 +323,7 @@ async function pageContent() {
   const s = desk.store;
   if (!desk.unified) return [await setup(),securitySettings()];
   const latest = () => rows(desk,'deskJobs',s.orderBy('created','desc'),s.limit(section === 'overview'?5:50));
-  if (section === 'articles') return [await articles()];
+  if (section === 'articles' || section === 'guest-articles') return [await articles()];
   if (section === 'queue') return [queuePanel(await latest())];
   if (['accounts','authors','admins'].includes(section)) return [people(await directory())];
   if (section === 'activity') {
@@ -350,9 +361,9 @@ async function pageContent() {
   const cards = el('div','','metrics');
   const pending = items.filter(row=>row.status==='pending');
   for (const [label,count,url] of [
-    ['Published articles',$('article-index').childElementCount,'#articles'],
+    [desk.user.owner ? 'My Writing' : 'Portfolio articles',published('articles').length,'#articles'],
+    ['Guest articles',published('guest-articles').length,'#guest-articles'],
     ['Active authors',accounts.filter(a=>a.profile?.handle && !a.blocked).length,'#authors'],
-    ['Registered users',accounts.length,'#accounts'],
     ['Awaiting review',pending.length,'/contribute/#review']
   ]) {
     const metric = link(label,url);
@@ -373,6 +384,9 @@ async function render() {
   const tab = tabs.find(([id,,,url])=>!url && id === location.hash.slice(1) && (id !== 'admins' || desk.user.owner)) || tabs[0];
   section = tab[0];
   $('heading').textContent = desk.unified ? tab[1] : 'Owner setup';
+  if (section === 'articles' && !desk.user.owner) $('heading').textContent = 'Portfolio articles';
+  const newArticle = document.querySelector('.editorial-heading a');
+  newArticle.textContent = desk.user.owner ? '+ Personal article' : '+ Guest article';
   navigation();
   status('');
   view.replaceChildren(el('p','Loading…'));

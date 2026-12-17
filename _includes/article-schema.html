@@ -1,5 +1,9 @@
 {% assign article_url = page.url | absolute_url %}
 {% assign author_url = author_path | absolute_url %}
+{% if page.author_handle or page.author_credit %}
+  {% assign article_url = canonical %}
+  {% assign author_url = author_path | prepend: origin %}
+{% endif %}
 {% assign person_id = '/#person' | absolute_url %}
 {% if page.author_credit %}{% assign person_id = article_url | append: '#author' %}{% elsif page.author_handle %}{% assign person_id = author_url | append: '#person' %}{% endif %}
 {% assign article_published = page.date | date_to_xmlschema %}
@@ -12,6 +16,7 @@
   "mainEntityOfPage": {"@type": "WebPage", "@id": {{ article_url | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }}},
   "headline": {{ page.title | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }},
   "description": {{ search_description | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }},
+  {% if page.author_handle or page.author_credit %}"publisher": {"@type":"Organization","name":"Perspectives","url":{{ journal | append: '/' | absolute_url | jsonify }}},{% endif %}
   "inLanguage": {{ site.lang | default: 'en' | jsonify }},
   "datePublished": {{ article_published | jsonify }},
   {% if page.last_modified_at %}"dateModified": {{ article_modified | jsonify }},{% endif %}

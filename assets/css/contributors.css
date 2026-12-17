@@ -57,6 +57,7 @@
 .desk .account-login { margin: 20px 0 12px; }
 .desk #desk-login { margin-top: 16px; }
 .desk-tools .desk-note { margin-bottom: 0; }
+.desk-tools select { width:100%; padding:11px; font:inherit; color:var(--ink); border:1px solid var(--line); background:white; border-radius:4px; }
 .desk-tools label { margin: 0; }
 #desk-work > .btn { margin-top: 16px; }
 #desk-work > .btn + p { margin-top: 16px; }

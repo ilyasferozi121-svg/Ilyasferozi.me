@@ -1,0 +1,3 @@
+# Overlay for the independent GitHub Pages build. Keep site.url on the portfolio.
+perspectives_url: https://perspectives.ilyasferozi.me
+perspectives_build: true
