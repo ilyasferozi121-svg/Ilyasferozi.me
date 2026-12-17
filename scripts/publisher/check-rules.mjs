@@ -53,7 +53,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log('The deployed default Firestore rules and owner match the tested template.');
   } catch (error) {
     const reason = error instanceof CheckError ? error.message : 'Unable to read the Firebase Rules release.';
-    console.error('Firestore rules could not be verified. ' + reason + ' See docs/ADMIN.md.');
+    const prefix = process.env.GITHUB_ACTIONS === 'true' ? '::warning::' : '';
+    console.error(prefix + 'Firestore rules could not be verified. ' + reason + ' See docs/ADMIN.md.');
     process.exitCode = 1;
   }
 }

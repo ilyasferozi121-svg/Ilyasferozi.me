@@ -68,6 +68,4 @@ jobs:
         run: |
           if node scripts/publisher/check-rules.mjs; then
             echo "::notice::Published Firestore rules match the tested owner rules."
-          else
-            echo "::warning::Rules comparison unavailable or mismatched. Use Account security to verify the rules."
           fi

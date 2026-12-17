@@ -205,6 +205,17 @@ jobs:
           done
           curl -fsS --max-time 12 "$ORIGIN/sitemap.xml" -o sitemap.xml
           grep -Fq "<loc>$ORIGIN/</loc>" sitemap.xml
+          # Check public author links with no credentials, following only local paths.
+          curl -fsS --max-time 12 "$ORIGIN/authors/?check=$REVISION" -o directory.html
+          count=0
+          while read -r path; do
+            grep -Fq "href=\"$path\"" directory.html
+            curl -fsS --retry 1 --max-time 10 "$ORIGIN$path?check=$REVISION" -o profile.html
+            grep -Fq "<link rel=\"canonical\" href=\"$ORIGIN$path\"" profile.html
+            grep -Fq 'data-publication="perspectives"' profile.html
+            count=$((count+1))
+          done < <(grep -oE '/authors/[a-z0-9_-]+/' sitemap.xml | sort -u | head -10)
+          echo "::notice::Verified $count public author profiles against the directory and sitemap."
           echo "Verified the public HTTPS pages, writing desk routes, sitemap and revision $REVISION." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check portfolio HTTPS and the connection to Perspectives
@@ -216,7 +227,9 @@ jobs:
           fi
           echo "::notice::The portfolio is reachable over HTTPS."
           redirect=$(curl -sS --max-time 10 -o /dev/null -w '%{redirect_url}' http://ilyasferozi.me/ || true)
-          if [ "$redirect" != "$base/" ]; then
+          if [ "$redirect" = "$base/" ]; then
+            echo "::notice::Confirmed a server redirect from HTTP to HTTPS on the portfolio."
+          else
             echo "::warning::Check Enforce HTTPS in the portfolio Pages settings. A server redirect was not detected."
           fi
           if grep -Fq "href=\"$ORIGIN/\"" portfolio.html && ! grep -Fq 'id="desk-firebase-config"' portfolio.html; then
@@ -229,4 +242,21 @@ jobs:
             echo "::notice::The public portfolio and all four old desk URLs point to Perspectives."
           else
             echo "::warning::The portfolio is still serving its previous navigation. Check deployment and caching."
+          fi
+
+      - name: Check portfolio DNS for certificate renewal
+        run: |
+          if ! command -v dig >/dev/null; then exit 0; fi
+          records=$(dig +short +tries=2 +time=4 ilyasferozi.me A)
+          v6=$(dig +short +tries=2 +time=4 ilyasferozi.me AAAA)
+          www=$(dig +short +tries=2 +time=4 www.ilyasferozi.me CNAME)
+          if [ -z "$records" ] || grep -Evq '^185[.]199[.](108|109|110|111)[.]153$' <<< "$records"; then
+            echo "::warning::Check the apex A records. They do not exclusively point to GitHub Pages."
+          elif [ -n "$v6" ] && grep -Evq '^2606:50c0:800[0-3]::153$' <<< "$v6"; then
+            echo "::warning::Check the apex AAAA records for addresses outside GitHub Pages."
+          else
+            echo "::notice::The portfolio address records point to GitHub Pages."
+          fi
+          if [ -n "$www" ] && [ "$www" != "ilyasferozi121-svg.github.io." ]; then
+            echo "::warning::Check the www CNAME against the GitHub Pages target."
           fi
