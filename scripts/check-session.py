@@ -70,7 +70,20 @@ with sync_playwright() as playwright:
     context = browser.new_context(viewport={"width": 360, "height": 780}, service_workers="block")
     context.route("**/*", serve)
     page = context.new_page()
-    page.goto(site + "/profile/")
+    home = "/" if publication else "/perspectives/"
+    page.goto(site + home)
+    signin = page.get_by_role("link", name="Sign in", exact=True)
+    for width in [320, 360, 390, 562, 768, 1280]:
+        page.set_viewport_size({"width": width, "height": 780})
+        expect(signin).to_be_in_viewport()
+        if width <= 740:
+            expect(page.locator("#pub-nav")).to_be_hidden()
+        else:
+            expect(page.locator("#pub-nav")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.set_viewport_size({"width": 360, "height": 780})
+    signin.click()
+    expect(page).to_have_url(site + "/profile/")
     expect(page.locator("#remember-device")).to_be_checked()
     page.locator("#profile-google").click()
     expect(page.locator("#private-profile")).to_be_visible()
@@ -85,11 +98,17 @@ with sync_playwright() as playwright:
             if (item.getClientRects().length) window.flashed = true;
           requestAnimationFrame(check);
         });""")
-    for path, selector in [("/articles/" if publication else "/blogs/", ".account-toggle"), ("/profile/", "#private-profile"),
+    for path, selector in [(home, ".account-toggle"), ("/articles/" if publication else "/blogs/", ".account-toggle"),
+                           ("/profile/", "#private-profile"),
                            ("/contribute/#new", "#desk-work input[name=title]")]:
         page.goto(site + path)
         expect(page.locator(selector)).to_be_visible()
         assert page.url == site + path
+        if path == home:
+            page.locator(".account-toggle").click()
+            expect(page.locator('#account-panel a[href="/contribute/#profile"]')).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(page.locator("#account-panel")).to_be_hidden()
         assert page.evaluate("!window.flashed && localStorage.popups==='1'"), path
     page.evaluate("window.originalDesk=true")
     page.locator(".account-toggle").click()

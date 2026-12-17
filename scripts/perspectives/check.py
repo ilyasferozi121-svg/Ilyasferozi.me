@@ -99,6 +99,12 @@ description: A sample for the test
 
     build("_config.yml,scripts/perspectives/standalone.yml", raw)
     export(raw, publication)
+    for site, prefix in [(fallback, "perspectives"), (publication, "")]:
+        for route in [prefix, prefix + "/articles", "authors/writer", "blogs/guest-essay"]:
+            html = page(site, route.strip("/"))
+            header = html.split('class="mast-top">', 1)[1].split('</header>', 1)[0]
+            assert 'class="account-enter" href="/profile/">Sign in</a>' in header.split('<nav id="pub-nav"')[0]
+            assert 'class="account-toggle"' in header and 'public-account.js' in html
     exported = publication / "source-assets/blog/2024/01"
     assert {file.stem for file in exported.iterdir()} == {"cover", "body", "body-480w"}
     for route in ["profile", "admin", "write", "contribute"]:

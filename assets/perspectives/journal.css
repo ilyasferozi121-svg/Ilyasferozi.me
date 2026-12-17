@@ -27,13 +27,15 @@ h1,h2,h3 { margin:0; font:500 2.25rem/1.12 var(--serif); letter-spacing:-.035em;
 h1 { font-size:clamp(2.8rem,5.1vw,4.45rem); }
 h3 { font-size:clamp(1.55rem,3vw,2rem); }
 p { margin:.8em 0; }
-.mast-top { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:26px 0 22px; }
-.portfolio,.desk,.submit,.wordmark,.action,.row a,.byline,.byline a,.person { display:inline-flex; align-items:center; gap:9px; }
-.portfolio,.desk,.mast #pub-nav,.foot nav,.row a,.subject a { font-size:.93rem; font-weight:600; }
+.mast-top { position:relative; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:26px 0 22px; }
+.portfolio,.submit,.wordmark,.action,.row a,.byline,.byline a,.person { display:inline-flex; align-items:center; gap:9px; }
+.portfolio,.mast #pub-nav,.foot nav,.row a,.subject a { font-size:.93rem; font-weight:600; }
+.mast .account-nav { justify-self:end; }
+.mast #account-panel { z-index:5; top:calc(100% - 6px); }
+.mast .account-enter { border:0; border-radius:3px; background:var(--ink); color:white; }
+.mast .account-enter:hover { background:var(--accent); }
 .portfolio { justify-self:start; }
 .portfolio span { font-size:1.25em; }
-.desk { justify-self:end; border:1px solid #94a09a; border-radius:2px; padding:8px 16px; }
-.desk:hover { border-color:currentColor; }
 .wordmark { font:650 clamp(2rem,4vw,3.4rem)/1 var(--serif); letter-spacing:-.055em; gap:12px; }
 .wordmark img { margin-top:-.14em; }
 .mast #pub-nav { display:flex; justify-content:center; gap:clamp(28px,4vw,58px); border-block:1px solid var(--ink); }
@@ -117,10 +119,14 @@ footer { margin-top:72px; border-top:1px solid var(--line); }
 }
 @media(max-width:740px) {
   .width { width:90%; }
-  .mast-top { display:flex; justify-content:space-between; padding:17px 0 14px; border-bottom:1px solid var(--ink); }
+  .mast-top { display:flex; gap:6px; padding:17px 0 14px; border-bottom:1px solid var(--ink); }
   .wordmark { gap:8px; }
   .wordmark img { width:32px; height:32px; }
-  .desk,.portfolio { display:none; }
+  .mast-top .wordmark { font-size:clamp(1.35rem,6.5vw,2rem); gap:6px; }
+  .mast-top .wordmark img { width:26px; height:26px; }
+  .mast .account-nav { margin-left:auto; }
+  .mast .account-enter { padding:0 11px; }
+  .portfolio { display:none; }
   .mast #pub-nav { display:grid; gap:0; justify-content:stretch; border-top:0; }
   .mast #pub-nav a { padding:10px; }
   .mast #pub-nav [aria-current]:after { display:none; }
@@ -148,18 +154,6 @@ footer { margin-top:72px; border-top:1px solid var(--line); }
   .subject { gap:6px; }
   .foot nav { font-size:.85rem; gap:10px 16px; }
 }
-.mast-top { position:relative; }
-.mast .account-nav { justify-self:end; }
-.mast #account-panel { z-index:5; top:calc(100% - 6px); }
-.mast .account-enter { border:1px solid #94a09a; border-radius:3px; color:var(--ink); }
-.mast .account-enter:hover { background:var(--ink); color:white; }
-@media(max-width:740px) {
-  .mast .account-nav { margin-left:auto; }
-  .mast-top:has(.account-nav) { gap:6px; }
-  .mast-top:has(.account-nav) .wordmark { font-size:clamp(1.35rem,6.5vw,2rem); gap:6px; }
-  .mast-top:has(.account-nav) .wordmark img { width:26px; height:26px; }
-  .mast .account-enter { padding:0 9px; }
-}
 @media(max-width:350px) {
-  .mast-top:has(.account-nav) .wordmark img { display:none; }
+  .mast-top .wordmark img { display:none; }
 }
