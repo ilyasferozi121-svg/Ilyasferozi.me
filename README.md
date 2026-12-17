@@ -28,13 +28,13 @@ The transparent portrait favicon is available at `/favicon.ico` and `/favicon.pn
 
 ## Guest authors and editorial review
 
-Choose **Sign in** to open [My profile](https://ilyasferozi.me/profile/). After the [Perspectives move](docs/PERSPECTIVES.md), open **Perspectives** from the portfolio and choose **Sign in** there. The profile page is the single Google sign-in screen. Bookmarks for private tools return you to an allowed destination after sign-in. The account menu uses the approved site picture, then the Google picture or initials. New sign-ins remember this browser by default. On a shared device, uncheck **Remember me on this device** to limit sign-in to the current tab. You can change this setting at the bottom of **My profile**. Choose **Sign out** from the photo menu when finished.
+Open **Perspectives** from the portfolio and choose **Sign in** to open [My profile](https://ilyasferozi.me/profile/). The portfolio stays public even when you are signed in. The same navigation works before and after the [subdomain move](docs/PERSPECTIVES.md). The profile page is the single Google sign-in screen. Bookmarks for private tools return you to an allowed destination after sign-in. The account menu uses the approved site picture, then the Google picture or initials. New sign-ins remember this browser by default. On a shared device, uncheck **Remember me on this device** to limit sign-in to the current tab. You can change this setting at the bottom of **My profile**. Choose **Sign out** from the photo menu when finished.
 
 New users can apply to write. Approved contributors can edit their profile, save drafts, check feedback and submit articles. Administrators also get the editorial dashboard and publishing tools. Only the owner can appoint administrators or change personal portfolio articles. Administrators submit their own articles and profile changes for another editor to review. Each approved author has a homepage at `/authors/<handle>/`.
 
 Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. The [contributor guide](docs/CONTRIBUTORS.md) also covers the earlier review system.
 
-With a local Jekyll build, Python Playwright and Chromium installed, run `python3 scripts/check-session.py _site` to test sign-in restoration and navigation on a mobile viewport. The test serves the local build and simulates authentication and storage requests.
+With a local Jekyll build, Python Playwright and Chromium installed, run `python3 scripts/check-session.py _site` to test the public portfolio, sign-in restoration and navigation on mobile and desktop before the move. For the subdomain setup, pass the exported publication directory first and the rebuilt portfolio directory second. The test serves the local build and simulates authentication and storage requests.
 
 ## Full-screen article editor
 

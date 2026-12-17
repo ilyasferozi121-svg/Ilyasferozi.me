@@ -4,7 +4,7 @@
 
 ## One writing desk
 
-Until the move is complete, use [the existing sign-in](https://ilyasferozi.me/profile/). After the switch, open **Perspectives** from the portfolio and use **Sign in** in the publication header. Only `/profile/` offers Google sign-in. A signed-out visitor following a private bookmark signs in there and returns to a tool their role allows. The Google account, Firebase project, Firestore records and publisher stay the same. Browsers keep sessions separate by site, so everyone signs in once on Perspectives. The photo menu and remembered session then work across the publication and private tools.
+Open **Perspectives** from the portfolio and choose **Sign in** in the publication header. The portfolio has no account menu. The publication and writing tools share one header identity and Google login. Until the subdomain is ready, both remain available through [Perspectives on the main domain](https://ilyasferozi.me/perspectives/). Only `/profile/` offers Google sign-in. A signed-out visitor following a private bookmark signs in there and returns to a tool their role allows. The Google account, Firebase project, Firestore records and publisher stay the same. Browsers keep sessions separate by site, so everyone signs in once on Perspectives. The photo menu and remembered session then work across the publication and private tools.
 
 - **My Portfolio** is for the owner. Write and manage personal articles, reopen drafts or preview the portfolio. New personal articles appear under [My Writing](https://ilyasferozi.me/blogs/).
 - **Perspectives** includes profile requests, the review inbox, guest articles and authors. Administrators manage contributors and publish other authors’ work. They submit their own articles and profile changes to the owner or another administrator for review. They cannot edit or remove their own published articles. For earlier drafts, open **Editorial drafts and backups**, select the draft and choose **Copy to my contributor drafts**. Review pictures in the new copy before submitting. The original stays in the library.
@@ -15,7 +15,7 @@ The publisher checks the existing article at the requested Git revision before e
 
 ## Connect the subdomain
 
-Keep the main repository’s Pages configuration and CNAME unchanged. The standalone build uses the existing Google login and needs no personal access token. The portfolio continues serving /perspectives/ and the original writing desk until the final switch.
+Keep the main repository’s Pages configuration and CNAME unchanged. The standalone build uses the existing Google login and needs no personal access token. Keep the existing routes active until HTTPS and a real Google sign-in have been verified. Reverting the setting restores those same routes and keeps the portfolio public.
 
 The [publishing workflow](https://github.com/ilyasferozi121-svg/Perspectives/blob/main/.github/workflows/publish.yml) is installed. A [backup copy](../scripts/perspectives/publish.yml) is available for recovery.
 
@@ -26,7 +26,7 @@ The [publishing workflow](https://github.com/ilyasferozi121-svg/Perspectives/blo
 5. In [Firebase Authentication settings](https://console.firebase.google.com/project/my-website-86ff5/authentication/settings), add `perspectives.ilyasferozi.me` under **Authorized domains**. Keep the original domain during migration. The build checks this list using public Firebase web configuration.
 6. Back up the [published Firestore rules](https://console.firebase.google.com/project/my-website-86ff5/firestore/rules). In [Account security](https://ilyasferozi.me/admin/?security#settings), expand **Check Firestore rules** and choose **Copy owner rules**. Review the difference and publish the personalized rules to the same dedicated project. The rules require an approved profile for administrators, prevent self-review and restrict access to queued work. Refresh Account security to check for the independent review update. Paste the rules from Firebase into **Compare rules** to verify the entire published version and owner ID.
 7. In the original writing desk, select **Sync now** and verify the result. For browser-only copies use **Library → Snapshots and backups → Download all drafts**. Save any recovery copy too. [Browser draft recovery](https://ilyasferozi.me/recover/library/) can export an administrator’s local backups while the original session is valid. Sign out of the old site there after saving those copies. The separate [GitHub draft archive](https://ilyasferozi.me/recover/) stays offline.
-8. Test [Google sign-in on Perspectives](https://perspectives.ilyasferozi.me/profile/) over HTTPS. Verify the owner dashboard, synced drafts, author access and sign-out. Once verified, add this setting to the portfolio’s [_config.yml](../_config.yml) and publish the change.
+8. Test [Google sign-in on Perspectives](https://perspectives.ilyasferozi.me/profile/) over HTTPS. Verify the owner dashboard, synced drafts, author access and sign-out. Also check that returning from **My Writing** through **Perspectives** restores the same account without a new Google prompt. Once verified, add this setting to the portfolio’s [_config.yml](../_config.yml) and publish the change.
 
 ```yaml
 perspectives_url: https://perspectives.ilyasferozi.me

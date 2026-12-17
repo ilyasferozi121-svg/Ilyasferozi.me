@@ -88,6 +88,25 @@ with sync_playwright() as playwright:
     page.locator("#profile-google").click()
     expect(page.locator("#private-profile")).to_be_visible()
 
+    # The portfolio stays public even with a remembered session. Its single
+    # Perspectives link must work before and after enabling the subdomain.
+    if not publication or cutover:
+        origin = portfolio if cutover else site
+        for width, path in [(320, "/"), (1101, "/blogs/"), (1366, "/")]:
+            page.set_viewport_size({"width": width, "height": 780})
+            page.goto(origin + path)
+            expect(page.locator(".account-nav, #desk-firebase-config, [data-google-login]")).to_have_count(0)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, path)
+            if width <= 1100:
+                page.locator(".nav-toggle").click()
+            journal = page.locator("#main-navigation a", has_text="Perspectives")
+            expect(journal).to_be_in_viewport()
+            journal.click()
+            expect(page).to_have_url(site + home)
+            expect(page.locator(".account-toggle")).to_be_visible()
+            assert page.evaluate("localStorage.popups==='1'")
+        print("Passed public portfolio and remembered Perspectives navigation on mobile and desktop.")
+
     # Start in another tab with no session storage. Sample every rendered frame,
     # including the time before the auth module finishes loading.
     page.close()
@@ -98,7 +117,7 @@ with sync_playwright() as playwright:
             if (item.getClientRects().length) window.flashed = true;
           requestAnimationFrame(check);
         });""")
-    for path, selector in [(home, ".account-toggle"), ("/articles/" if publication else "/blogs/", ".account-toggle"),
+    for path, selector in [(home, ".account-toggle"), (home + "articles/", ".account-toggle"),
                            ("/profile/", "#private-profile"),
                            ("/contribute/#new", "#desk-work input[name=title]")]:
         page.goto(site + path)

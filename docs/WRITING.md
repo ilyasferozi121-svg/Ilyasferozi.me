@@ -2,7 +2,7 @@
 
 ## Sign in
 
-Open the [writing desk](https://ilyasferozi.me/write/) and select **Continue with Google**. Use the owner account or an account appointed as an administrator. See [Google administration](ADMIN.md) for setup, permissions, private drafts and security checks. Use **Sign out** when finished, especially on shared devices. The writing desk does not accept personal GitHub tokens.
+Open **Perspectives** from the portfolio, choose **Sign in** and select **Continue with Google**. As owner, use **My Portfolio → Writing desk** for personal articles on the portfolio. Other administrators write through **My contributions → New submission** and need another editor to approve their work. See [Google administration](ADMIN.md) for setup, permissions, private drafts and security checks. Use **Sign out** when finished, especially on shared devices. The writing desk does not accept personal GitHub tokens.
 
 ## Write in full screen
 
@@ -11,7 +11,7 @@ After signing in, choose **Full-screen editor** to work on the current draft. Fo
 - Select text and tap **Bold**, **Italic** or **Link**. Use the paragraph menu for headings and subheadings. On phones, **More tools** (•••) also holds lists and quotations.
 - Choose **Insert image** beside **Link**. Pick a file or enter an HTTPS image address or site path. Describe the image for readers who use a screen reader. **Upload & insert** queues the image for public release. Tap the image in the visual editor to edit the description, replace the image or remove it from your draft.
 - Use **Details** for the introduction, topics and publication date. **Preview** shows the article. Select the pen icon to return to writing.
-- The desk saves changes in this browser as you write. **Save draft** or Ctrl/Command+S saves immediately. The footer shows the save status, word count and reading time.
+- The writing desk saves a local copy as you write and syncs it to your private account. **Save draft** or Ctrl/Command+S saves immediately. The footer shows the save status, word count and reading time.
 - **Done** returns to the desk. To check your settings before publishing, choose **Details** and **Continue to publishing**. Only **Publish article** or **Update article** sends the article to GitHub.
 
 **More tools** includes **Edit Markdown** and, where supported, **Browser full screen** to hide the browser controls. Advanced drafts with footnotes, responsive image attributes, tables or custom markup open in Markdown view so the source stays intact. Select **Done** to use the citation, media and search tools on the main desk.
@@ -20,9 +20,9 @@ After signing in, choose **Full-screen editor** to work on the current draft. Fo
 
 Open **Library** to find published articles, local drafts, snapshots and backups. The link to review guest submissions is here too.
 
-The writing desk separates browser drafts from published repository articles. Start a new draft for each article, switch between saved drafts, and use saved versions to recover earlier writing. The old single browser draft is migrated when available. Autosave and revision snapshots are browser-local, not a cloud backup. Use Markdown downloads and draft-library backup export to keep independent copies; import creates recoverable writing without publishing it.
+Start a new draft for each article. The desk syncs drafts and saved versions to your account. Before changing browsers or moving to the subdomain, choose **Sync now** and wait for **Synced to Google account**. Use **Library → Snapshots and backups → Download all drafts** for an independent backup. If a conflict is reported, download the recovery copy before reloading.
 
-Browser drafts do not sync across devices. Clearing site data or using private browsing can remove them. Anyone using the same browser profile can access its local data, so use your own device. If storage fails or fills, keep the tab open and download your writing. Downloads contain image links rather than the image files; keep originals separately.
+Unsynced changes stay in the original browser. Use [Recover browser drafts](https://ilyasferozi.me/recover/library/) while your original session is valid. Import the saved file through **Library → Snapshots and backups**. Keep downloaded files private and save original pictures separately.
 
 Refresh the published-article library and open an article to revise it. Its repository path, publication date, and URL stay fixed even when its title changes. **Update article** sends the loaded file’s exact GitHub blob SHA. If someone has edited the file since it was opened, the editor stops with a conflict and preserves your draft. Download your work, reopen the current repository version, and reconcile the changes. The GitHub history link contains published revisions; browser saved versions contain local revisions.
 

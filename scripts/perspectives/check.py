@@ -36,7 +36,7 @@ with TemporaryDirectory() as tmp:
     portrait = Path("source-assets/portrait/mohammad-ilyas-profile-96.webp")
     (source / portrait).parent.mkdir(parents=True)
     shutil.copyfile(portrait,source / portrait)
-    for name in ["draft-library.html", "recover.html", "contribute.html", "write.html", "index.html", "blogs.html", "authors.html", "profile.html", "admin.html", "sitemap.xml"]:
+    for name in ["about.html", "education.html", "draft-library.html", "recover.html", "contribute.html", "write.html", "index.html", "blogs.html", "authors.html", "profile.html", "admin.html", "sitemap.xml"]:
         shutil.copyfile(name, source / name)
     (source / "_authors").mkdir()
     (source / "_authors/writer.html").write_text("""---
@@ -113,8 +113,13 @@ description: A sample for the test
         assert 'content="noindex,follow"' in shell and "googletagmanager" not in shell
         assert 'href="/profile/"' in shell
         assert 'http-equiv="refresh"' not in shell
-        for build_dir in (fallback, publication):
-            assert page(build_dir, route).count("data-google-login") == int(route == "profile")
+        for build_dir, prefix in [(fallback, "/perspectives"), (publication, "")]:
+            desk = page(build_dir, route)
+            assert desk.count("data-google-login") == int(route == "profile")
+            assert f'class="brand" href="{prefix}/"' in desk and "perspectives/desk.css" in desk
+            for target in ("articles", "topics", "about", "write-for-us"):
+                assert f'href="{prefix}/{target}/"' in desk
+            assert 'href="/authors/"' in desk
     assert (publication / 'assets/js/desk-routes.js').is_file()
     for route in ["recover", "assets/js/recovery.js", "blogs/owner-last", "assets/js/contributor-github.js"]:
         assert not (publication / route).exists()
@@ -129,6 +134,7 @@ description: A sample for the test
     assert "Full text of guest-essay" in page(publication, "blogs/guest-essay")
     assert 'href="https://ilyasferozi.me/research/"' in page(publication, "blogs/guest-essay")
     assert 'href="/contribute/#profile"' in page(publication, "write-for-us")
+    assert "Sign in to Perspectives with Google" in page(publication, "write-for-us")
     topics = page(publication, "topics")
     assert topics.count('id="diplomacy"') == 1 and 'id="coastal-cities"' in topics
     assert topics.count("Title guest-essay") == 2
@@ -150,11 +156,14 @@ description: A sample for the test
     assert f'href="{ORIGIN}/"' in page(live, "")
     assert f'href="{ORIGIN}/blogs/guest-essay/"' in page(publication, "profile")
     assert f'href="{PORTFOLIO}/blogs/owner-last/"' in page(publication, "admin")
-    assert 'class="account-nav"' not in page(live, "")
-    assert 'desk-firebase-config' not in page(live, "")
-    for route in ["", "blogs", "blogs/owner-last"]:
-        assert "/profile/" not in page(live, route).split('<footer class="site-footer">')[-1]
-        assert "desk-firebase-config" not in page(live, route)
+    for build_dir, journal in [(fallback, "/perspectives"), (live, ORIGIN)]:
+        for route in ["", "about", "education", "blogs", "blogs/owner-last"]:
+            html = page(build_dir, route)
+            assert f'href="{journal}/"' in html
+            for marker in ("account-nav", "data-account-pending", "desk-firebase-config", "public-account.js",
+                           "account.css", 'href="/profile/', 'href="/contribute/', 'href="/admin/', 'href="/write/'):
+                assert marker not in html, (route, marker)
+    assert f'href="{ORIGIN}/profile/"' in page(live, "recover")
     archive = page(live, "recover/library")
     assert 'draft-library.js' in archive and 'account-nav' not in archive and 'desk-redirect.js' not in archive
     assert 'desk-firebase-config' not in page(live, "recover")
