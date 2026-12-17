@@ -15,10 +15,12 @@ The existing publisher writes approved files to this repository. A post with `au
 
 The publication works at /perspectives/ until the last step. Leave the main repository’s Pages settings and CNAME unchanged. Only the second repository needs a new Pages configuration. No Firebase change, additional login or personal access token is required.
 
-1. Copy [publish.yml](../scripts/perspectives/publish.yml) into `.github/workflows/publish.yml` on the main branch of [ilyasferozi121-svg/Perspectives](https://github.com/ilyasferozi121-svg/Perspectives). Use GitHub’s **Create new file** and commit the file. In an empty repository, use **creating a new file** to start.
-2. In [Perspectives → Settings → Pages](https://github.com/ilyasferozi121-svg/Perspectives/settings/pages), select **GitHub Actions** as the source. Save **perspectives.ilyasferozi.me** as the custom domain. Verify domain ownership if GitHub requests it.
-3. After GitHub has accepted the custom domain, add a DNS-only CNAME record for just **perspectives** pointing to **ilyasferozi121-svg.github.io**. Leave the main domain and www records alone. No DNS provider integration is needed.
-4. In [Actions](https://github.com/ilyasferozi121-svg/Perspectives/actions), run **Publish Perspectives** on main. The first push may have started before you enabled Pages. Allow time for DNS and GitHub’s TLS certificate, then enable **Enforce HTTPS**. Check the homepage, /authors/, /articles/, /sitemap.xml and /revision.txt over HTTPS. The revision should match the portfolio main commit.
+The [publishing workflow](https://github.com/ilyasferozi121-svg/Perspectives/blob/main/.github/workflows/publish.yml) is installed. A [backup copy](../scripts/perspectives/publish.yml) is available for recovery.
+
+1. In [Perspectives → Settings → Pages](https://github.com/ilyasferozi121-svg/Perspectives/settings/pages), select **GitHub Actions** as the source. Save **perspectives.ilyasferozi.me** as the custom domain. Verify domain ownership if GitHub requests it.
+2. After GitHub has accepted the custom domain, add a DNS-only CNAME record for just **perspectives** pointing to **ilyasferozi121-svg.github.io**. Leave the main domain and www records alone. No DNS provider integration is needed.
+3. The workflow checks the Pages settings every 15 minutes. To deploy sooner, run **Publish Perspectives** on main from [Actions](https://github.com/ilyasferozi121-svg/Perspectives/actions). Check that the **deploy** job succeeded. A successful **build** with **deploy** skipped may mean that Pages setup is still pending. Check the run summary for instructions.
+4. Allow time for DNS and GitHub’s TLS certificate, then enable **Enforce HTTPS**. Check the homepage, /authors/, /articles/, /sitemap.xml and /revision.txt over HTTPS. The revision should match the portfolio main commit.
 5. Only when the publication works over HTTPS, add the following setting to the portfolio’s [_config.yml](../_config.yml) and publish the change.
 
 ```yaml
