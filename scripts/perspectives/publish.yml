@@ -146,7 +146,29 @@ jobs:
               echo "::warning::DNS resolves but the expected GitHub Pages CNAME could not be confirmed. Check the DNS-only record."
             fi
             case "$failure" in
-              60) echo "::warning::The HTTPS certificate is not valid for Perspectives yet. Check certificate issuance in Pages settings." ;;
+              60)
+                echo "::warning::The HTTPS certificate is not valid for Perspectives yet. Check certificate issuance in Pages settings."
+                # Diagnose public TLS and CAA without disabling verification or sending credentials.
+                if timeout 12 openssl s_client -connect "$host:443" -servername "$host" \
+                  -verify_hostname "$host" -verify_return_error -brief </dev/null >tls-check.txt 2>&1; then
+                  echo "::notice::The certificate passed a second check. Rerun the release verification."
+                elif grep -Fqi "hostname mismatch" tls-check.txt; then
+                  echo "::warning::The certificate served by the host does not cover perspectives.ilyasferozi.me."
+                elif grep -Fqi "certificate has expired" tls-check.txt; then
+                  echo "::warning::The certificate served by the host has expired."
+                fi
+                if command -v dig >/dev/null && dig +time=3 +tries=2 +noall +comments +answer ilyasferozi.me CAA >caa.txt && grep -q "status: NOERROR" caa.txt; then
+                  if ! grep -Eiq '[[:space:]]CAA[[:space:]]+[0-9]+[[:space:]]+issue[[:space:]]' caa.txt; then
+                    echo "::notice::No restrictive CAA issue records found at ilyasferozi.me."
+                  elif grep -Eiq '[[:space:]]issue[[:space:]]+"letsencrypt[.]org[;"]' caa.txt; then
+                    echo "::notice::The domain CAA records include Let’s Encrypt."
+                  else
+                    echo "::warning::Review CAA records for ilyasferozi.me. GitHub Pages needs letsencrypt.org authorized for certificate issuance."
+                  fi
+                else
+                  echo "::notice::Unable to verify the domain CAA records."
+                fi
+                ;;
               22) echo "::warning::HTTPS connected but the homepage returned an HTTP error. Check the Pages deployment." ;;
               *) echo "::warning::The HTTPS check failed with curl error $failure. Retry after DNS and certificate provisioning." ;;
             esac
