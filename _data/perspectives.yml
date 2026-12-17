@@ -1,6 +1,7 @@
 name: Perspectives
 subtitle: Independent voices on international affairs, politics and society.
 editor: Mohammad Ilyas
+publish_label: Publish your work
 topics:
   - name: International Relations
     text: How states, institutions and people shape world affairs.

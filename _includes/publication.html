@@ -67,15 +67,15 @@
     <a href="{{ journal }}/topics/"{% if section == 'topics' %} aria-current="page"{% endif %}>Topics</a>
     <a href="{{ site.perspectives_url }}/authors/"{% if section == 'authors' %} aria-current="page"{% endif %}>Authors</a>
     <a href="{{ journal }}/about/"{% if section == 'about' %} aria-current="page"{% endif %}>About</a>
-    <a class="submit" href="{{ journal }}/write-for-us/"{% if section == 'write' %} aria-current="page"{% endif %}>Write for us {% include p-icon.html %}</a>
+    <a class="submit" href="{{ journal }}/publish/"{% if section == 'publish' %} aria-current="page"{% endif %}>{{ pub.publish_label }} {% include p-icon.html %}</a>
     <a class="mobile" href="{{ site.url }}/">Mohammad Ilyas · Portfolio</a>
   </nav>
 </header>
 <main class="width" id="main">{{ content }}</main>
 <footer><div class="width foot">
   <div><a class="wordmark" href="{{ journal }}/"><img src="/assets/perspectives/mark.svg" width="32" height="32" alt="">Perspectives</a>
-  <p>Founded and edited by <a href="{{ site.url }}/about/">Mohammad Ilyas</a></p></div>
-  <nav aria-label="Footer"><a href="{{ journal }}/about/">About</a><a href="{{ journal }}/write-for-us/">Editorial guidelines</a><a href="{{ site.url }}/contact/">Contact</a><a href="{{ site.url }}/">Portfolio {% include p-icon.html icon="external" %}</a></nav>
+  <p>Founded and edited by <a href="{{ site.url }}/about/">Mohammad Ilyas</a><br>Authors retain all rights to their original writing.</p></div>
+  <nav aria-label="Footer"><a href="{{ journal }}/about/">About</a><a href="{{ journal }}/publish/">Editorial guidelines</a><a href="{{ site.url }}/contact/">Contact</a><a href="{{ site.url }}/">Portfolio {% include p-icon.html icon="external" %}</a></nav>
 </div></footer>
 </body></html>
 {% endif %}

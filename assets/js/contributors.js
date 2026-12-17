@@ -248,6 +248,7 @@ function show(item) {
     submit.disabled = desk.settings && (profile ? !state.profile && !desk.settings.applications : !desk.settings.articles);
     actions.append(submit);
     work.append(node('p', 'Fields marked * are required for review.', 'desk-note'), form);
+    if (!profile) work.append(node('p', 'You retain all rights to your original writing. Approved articles appear under your name.', 'desk-note'));
   } else if (admin) {
     const note = node('label', 'Private feedback');
     const feedback = node('textarea');

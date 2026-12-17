@@ -14,7 +14,7 @@ description: Explore author profiles and the essays they have published.
   {% for writer in writers %}
   <a class="person" href="{{ writer.url | relative_url }}">{% include author-photo.html author=writer size=76 lazy=true %}<span><strong>{{ writer.title | escape }}</strong>{{ writer.headline | escape }}</span></a>
   {% else %}
-  <p>Meet our contributing authors here as their profiles are approved.</p>
+  <p>Author profiles will appear here after review.</p>
   {% endfor %}
 </div>
-<a class="action" href="{{ site.perspectives_url | default: '/perspectives' }}/write-for-us/">Apply to write {% include p-icon.html %}</a>
+<a class="action" href="{{ site.perspectives_url | default: '/perspectives' }}/publish/">{{ site.data.perspectives.publish_label }} {% include p-icon.html %}</a>

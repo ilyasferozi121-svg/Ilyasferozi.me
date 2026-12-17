@@ -9,7 +9,8 @@
   </div>
 </header>
 {% include post-body.html %}
-<div class="prose closing"><p>The views expressed in this article are the author’s own.</p>
+<div class="prose closing">
+  <p><strong>© {{ page.date | date: '%Y' }} {{ author_name | escape }}</strong><br>The author retains all rights to this article. The views expressed are the author’s own.</p>
 <a href="{{ journal }}/articles/">← All articles</a></div>
 {% assign others = 0 %}
 {% for entry in guest_posts %}

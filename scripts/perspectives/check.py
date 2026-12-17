@@ -119,7 +119,7 @@ description: A sample for the test
             assert '<meta name="referrer" content="strict-origin">' in desk
             assert desk.count("data-google-login") == int(route == "profile")
             assert f'class="brand" href="{prefix}/"' in desk and "perspectives/desk.css" in desk
-            for target in ("articles", "topics", "about", "write-for-us"):
+            for target in ("articles", "topics", "about", "publish"):
                 assert f'href="{prefix}/{target}/"' in desk
             assert 'href="/authors/"' in desk
     assert (publication / 'assets/js/desk-routes.js').is_file()
@@ -135,8 +135,19 @@ description: A sample for the test
     assert "Full text of guest-markdown" in page(publication, "blogs/guest-markdown")
     assert "Full text of guest-essay" in page(publication, "blogs/guest-essay")
     assert 'href="https://ilyasferozi.me/research/"' in page(publication, "blogs/guest-essay")
-    assert 'href="/contribute/#profile"' in page(publication, "write-for-us")
-    assert "Sign in to Perspectives with Google" in page(publication, "write-for-us")
+    assert 'href="/contribute/#profile"' in page(publication, "publish")
+    assert "Sign in to Perspectives with Google" in page(publication, "publish")
+    assert "retain all rights to your original writing" in page(publication, "publish")
+    assert 'href="/contribute/#new"' in page(publication, "publish")
+    for path in publication.rglob("index.html"):
+        html = path.read_text()
+        assert not re.search(r"write for (us|perspectives)", html, re.I), path
+        assert "/write-for-us/" not in html, path
+        if path.parent.name != "write-for-us":
+            assert "Publish your work" in html, path
+    legacy = page(publication, "write-for-us")
+    assert f'content="0; url={ORIGIN}/publish/"' in legacy and "noindex" in legacy
+    assert 'content="0; url=/perspectives/publish/"' in page(fallback, "perspectives/write-for-us")
     topics = page(publication, "topics")
     assert topics.count('id="diplomacy"') == 1 and 'id="coastal-cities"' in topics
     assert topics.count("Title guest-essay") == 2
@@ -146,15 +157,20 @@ description: A sample for the test
     assert schema["author"]["name"] == "Test Writer"
     assert schema["author"]["url"] == ORIGIN + "/authors/writer/"
     assert schema["publisher"]["url"] == ORIGIN + "/"
+    assert schema["copyrightHolder"]["@id"] == schema["author"]["@id"]
+    assert "© 2024 Test Writer" in article
+    assert "© 2024 Former Author" in page(publication, "blogs/retained")
     assert 'Title owner' not in article
     assert urls(publication) == {ORIGIN + route for route in [
-        "/", "/articles/", "/topics/", "/about/", "/write-for-us/", "/authors/", "/authors/writer/",
+        "/", "/articles/", "/topics/", "/about/", "/publish/", "/authors/", "/authors/writer/",
         "/blogs/guest-essay/", "/blogs/guest-markdown/", "/blogs/retained/"]}
 
     cutover = base / "cutover.yml"
     cutover.write_text("perspectives_url: " + ORIGIN)
     build("_config.yml," + str(cutover), live)
     assert PORTFOLIO + "/blogs/owner-last/" in urls(live)
+    assert f'content="0; url={ORIGIN}/publish/"' in page(live, "perspectives/write-for-us")
+    assert f'content="0; url={ORIGIN}/publish/"' in page(live, "perspectives/publish")
     assert f'href="{ORIGIN}/"' in page(live, "")
     assert f'href="{ORIGIN}/blogs/guest-essay/"' in page(publication, "profile")
     assert f'href="{PORTFOLIO}/blogs/owner-last/"' in page(publication, "admin")

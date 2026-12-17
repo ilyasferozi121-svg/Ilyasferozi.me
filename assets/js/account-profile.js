@@ -122,10 +122,10 @@ function authorCards(account, request) {
 function applicationBox(request, settings) {
   const box = el('section','','profile-card application-card');
   const locked = ['pending','publishing'].includes(request?.status);
-  box.append(el('h2','Apply to write'),el('span',labels[request?.status] || 'Not started','profile-role'));
+  box.append(el('h2','Author application'),el('span',labels[request?.status] || 'Not started','profile-role'));
   const description = locked ? 'Your profile is with the editors. Check here for a decision.' :
     settings?.applications === false ? 'Applications are paused. You can still save a draft.' :
-    'Add your photo, introduction and affiliation. Once your profile is approved you can submit articles.';
+    'Add your photo, introduction and affiliation. Once approved, you can submit articles under your own name.';
   box.append(el('p',description));
   if (request?.feedback) box.append(el('p','Editor feedback — ' + request.feedback,'profile-feedback'));
   box.append(link(locked ? 'View application' : request ? 'Continue application' : 'Complete your profile',

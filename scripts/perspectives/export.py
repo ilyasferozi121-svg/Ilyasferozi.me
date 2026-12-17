@@ -66,7 +66,7 @@ def export(root, dest):
             if not page.noindex:
                 ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = page.canonical
             images.update(page.images)
-    for url in ["/", "/authors/", "/articles/", "/topics/", "/about/", "/write-for-us/"]:
+    for url in ["/", "/authors/", "/articles/", "/topics/", "/about/", "/publish/"]:
         if url not in pages:
             raise ValueError("Missing publication page " + url)
 
@@ -87,6 +87,14 @@ def export(root, dest):
         directory = dest / url.lstrip("/")
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "index.html").write_text(html)
+    # Preserve bookmarks without adding the old address to the sitemap.
+    legacy = root / "perspectives/write-for-us/index.html"
+    redirect = Page(legacy.read_text())
+    if not redirect.noindex or redirect.canonical != ORIGIN + "/publish/":
+        raise ValueError("Invalid author guidelines redirect")
+    (dest / "write-for-us").mkdir()
+    shutil.copyfile(legacy, dest / "write-for-us/index.html")
+
     for name in DESKS:
         path = Path(name) / "index.html"
         html = (root / path).read_text()

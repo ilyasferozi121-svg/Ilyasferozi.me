@@ -186,9 +186,11 @@ jobs:
             sleep 5
           done
           test "$live" = "$REVISION"
-          for path in / /articles/ /topics/ /authors/ /about/ /write-for-us/; do
-            curl -fsS --max-time 12 "$ORIGIN$path" -o page.html
+          for path in / /articles/ /topics/ /authors/ /about/ /publish/; do
+            curl -fsS --max-time 12 "$ORIGIN$path?check=$REVISION" -o page.html
             grep -Fq 'data-publication="perspectives"' page.html
+            grep -Fq 'Publish your work' page.html
+            grep -Fq 'Authors retain all rights to their original writing.' page.html
             grep -Fq "<link rel=\"canonical\" href=\"$ORIGIN$path\">" page.html
           done
           for path in /profile/ /admin/ /write/ /contribute/; do
@@ -208,7 +210,11 @@ jobs:
             fi
           done
           echo "::notice::All four writing desk pages use the strict-origin referrer policy."
-          curl -fsS --max-time 12 "$ORIGIN/sitemap.xml" -o sitemap.xml
+          curl -fsS --max-time 12 "$ORIGIN/write-for-us/?check=$REVISION" -o legacy.html
+          grep -Fq "content=\"0; url=$ORIGIN/publish/\"" legacy.html
+          curl -fsS --max-time 12 "$ORIGIN/sitemap.xml?check=$REVISION" -o sitemap.xml
+          grep -Fq "<loc>$ORIGIN/publish/</loc>" sitemap.xml
+          echo "::notice::Verified author rights, publishing links and the legacy guidelines redirect."
           grep -Fq "<loc>$ORIGIN/</loc>" sitemap.xml
           # Check public author links with no credentials, following only local paths.
           curl -fsS --max-time 12 "$ORIGIN/authors/?check=$REVISION" -o directory.html

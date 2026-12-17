@@ -16,7 +16,10 @@
   "mainEntityOfPage": {"@type": "WebPage", "@id": {{ article_url | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }}},
   "headline": {{ page.title | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }},
   "description": {{ search_description | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }},
-  {% if page.author_handle or page.author_credit %}"publisher": {"@type":"Organization","name":"Perspectives","url":{{ journal | append: '/' | absolute_url | jsonify }}},{% endif %}
+  {% if page.author_handle or page.author_credit %}
+  "publisher": {"@type":"Organization","name":"Perspectives","url":{{ journal | append: '/' | absolute_url | jsonify }}},
+  "copyrightHolder": {"@id": {{ person_id | jsonify }}},
+  {% endif %}
   "inLanguage": {{ site.lang | default: 'en' | jsonify }},
   "datePublished": {{ article_published | jsonify }},
   {% if page.last_modified_at %}"dateModified": {{ article_modified | jsonify }},{% endif %}

@@ -7,7 +7,7 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 - `/` — home, with separate bordered section cards and More links
 - `/about/`, `/research/`, `/education/`, `/experience/`, `/training/`, `/skills/`
 - `/blogs/` — My Writing, the owner’s personal articles
-- `/perspectives/` — [Perspectives, guest writing and subdomain setup](docs/PERSPECTIVES.md)
+- `/perspectives/` — [Perspectives, independent authors and subdomain setup](docs/PERSPECTIVES.md)
 - `/authors/` — author directory and individual public homepages
 - `/profile/` — shared Google sign-in and private tools for the current user
 - `/admin/` — Google editorial dashboard and [owner activation guide](docs/ADMIN.md)
@@ -26,7 +26,9 @@ The Contact page and homepage Contact section include a compact directory of wri
 
 The transparent portrait favicon is available at `/favicon.ico` and `/favicon.png`, with matching head tags on portfolio pages. These reuse the existing portrait assets unchanged. Search engines refresh their cached search-result icons independently of website deployments.
 
-## Guest authors and editorial review
+## Authors and editorial review
+
+Authors [publish on Perspectives](https://perspectives.ilyasferozi.me/publish/) under their own names and retain all rights to their original writing. The repository’s MIT software license does not cover the articles they publish.
 
 Open **Perspectives** from the portfolio and choose **Sign in** to open [My profile](https://perspectives.ilyasferozi.me/profile/). The portfolio stays public even when you are signed in. Existing account bookmarks redirect to the [Perspectives subdomain](docs/PERSPECTIVES.md). The profile page is the single Google sign-in screen. Bookmarks for private tools return you to an allowed destination after sign-in. The account menu uses the approved site picture, then the Google picture or initials. New sign-ins remember this browser by default. On a shared device, uncheck **Remember me on this device** to limit sign-in to the current tab. You can change this setting at the bottom of **My profile**. Choose **Sign out** from the photo menu when finished.
 
