@@ -1,4 +1,4 @@
-"""Export only public Perspectives pages from the standalone Jekyll build."""
+"""Export public Perspectives pages and the client-side writing desk from the standalone Jekyll build."""
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -10,10 +10,21 @@ ORIGIN = "https://perspectives.ilyasferozi.me"
 PORTFOLIO = "https://ilyasferozi.me"
 
 
+# Static sign-in shells are public. Private data is fetched through Firebase
+# after authentication and is never embedded in these files or the sitemap.
+DESKS = ("profile", "contribute", "write", "admin")
+CSS = ("article", "account", "account-profile", "administration", "contributors",
+       "editor", "interactions", "site", "writing-room")
+JS = ("article", "account-model", "account-profile", "account-session", "administration",
+      "contributor-data", "contributor-firebase", "contributor-photo", "contributors",
+      "desk-access", "draft-cloud", "editor", "editor-content", "editor-media",
+      "interactions", "navigation", "public-account", "writing-room")
+
+
 class Page(HTMLParser):
     def __init__(self, source):
         super().__init__()
-        self.publication = self.noindex = False
+        self.publication = self.noindex = self.desk = False
         self.images = set()
         self.canonical = None
         self.feed(source)
@@ -27,6 +38,7 @@ class Page(HTMLParser):
                 if re.fullmatch(r"source-assets/blog/[\w/-]+\.(?:jpg|jpeg|webp|png|gif)", image):
                     self.images.add(image)
         if tag == "html":
+            self.desk = "data-perspectives-desk" in values
             self.publication = values.get("data-publication") == "perspectives"
         if tag == "link" and values.get("rel") == "canonical":
             self.canonical = values.get("href")
@@ -75,13 +87,27 @@ def export(root, dest):
         directory = dest / url.lstrip("/")
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "index.html").write_text(html)
-    for asset in ["assets/css/article.css", "assets/js/article.js", *sorted(images)]:
+    for name in DESKS:
+        path = Path(name) / "index.html"
+        html = (root / path).read_text()
+        page = Page(html)
+        if not page.desk or not page.noindex or page.canonical != f"{ORIGIN}/{name}/":
+            raise ValueError(f"Invalid desk route {name}")
+        (dest / name).mkdir()
+        (dest / path).write_text(html)
+
+    files = [f"assets/css/{name}.css" for name in CSS]
+    files.extend(f"assets/js/{name}.js" for name in JS)
+    files.extend(["assets/profile-hills.svg", "assets/desk.rules", "assets/protect-main.json",
+                  "source-assets/portrait/mohammad-ilyas-profile-96.webp"])
+    for asset in [*files, *sorted(images)]:
         (dest / asset).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / asset, dest / asset)
+    shutil.copytree(root / "assets/js/writing", dest / "assets/js/writing")
     shutil.copytree(root / "assets/perspectives", dest / "assets/perspectives")
     ET.ElementTree(sitemap).write(dest / "sitemap.xml", encoding="utf-8", xml_declaration=True)
     (dest / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {ORIGIN}/sitemap.xml\n")
-    print(f"Exported {len(pages)} public pages")
+    print(f"Exported {len(pages)} public pages and {len(DESKS)} desk routes")
 
 
 if __name__ == "__main__":

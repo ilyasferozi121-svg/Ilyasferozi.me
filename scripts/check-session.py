@@ -7,7 +7,10 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "_site").resolve()
-site = "https://portfolio.test"
+publication = (root / "articles/index.html").exists()
+portfolio = "https://ilyasferozi.me"
+cutover = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 and publication else None
+site = "https://perspectives.ilyasferozi.me" if publication else "https://portfolio.test"
 # Exercise the shipped session and access modules, with a delayed Google sign-in
 # restoration and an approved author. No real identity or database is used.
 fixtures = {
@@ -39,7 +42,7 @@ fixtures = {
         export const getDocs=async()=>({docs:[]}), collection=()=>{}, query=()=>{}, where=()=>{};
         export async function getDoc(collection) {
           if (localStorage.offline) throw new Error('Offline');
-          const docs={deskAccounts:{role:'member',email:'author@example.org'},
+          const docs={deskAccounts:{role:localStorage.role||'member',email:'author@example.org'},
                       deskProfiles:{handle:'writer',data:{name:'A. Writer'}}};
           return {data:()=>docs[collection]};
         }
@@ -51,12 +54,13 @@ def serve(route):
     url = urlsplit(route.request.url)
     if url.hostname == "www.gstatic.com" and Path(url.path).name in fixtures:
         return route.fulfill(body=fixtures[Path(url.path).name], content_type="text/javascript",
-                             headers={"Access-Control-Allow-Origin": site})
-    if url.hostname == "portfolio.test":
-        file = (root / url.path.lstrip("/")).resolve()
+                             headers={"Access-Control-Allow-Origin": "*"})
+    source = root if url.hostname == urlsplit(site).hostname else cutover if url.hostname == urlsplit(portfolio).hostname else None
+    if source:
+        file = (source / url.path.lstrip("/")).resolve()
         if file.is_dir():
             file = file / "index.html"
-        if file.is_relative_to(root) and file.is_file():
+        if file.is_relative_to(source) and file.is_file():
             return route.fulfill(path=file)
     route.abort()
 
@@ -81,7 +85,7 @@ with sync_playwright() as playwright:
             if (item.getClientRects().length) window.flashed = true;
           requestAnimationFrame(check);
         });""")
-    for path, selector in [("/blogs/", ".account-toggle"), ("/profile/", "#private-profile"),
+    for path, selector in [("/articles/" if publication else "/blogs/", ".account-toggle"), ("/profile/", "#private-profile"),
                            ("/contribute/#new", "#desk-work input[name=title]")]:
         page.goto(site + path)
         expect(page.locator(selector)).to_be_visible()
@@ -117,5 +121,39 @@ with sync_playwright() as playwright:
     page.locator(".profile-out").click()
     expect(page.locator("#profile-google")).to_be_visible()
     assert page.evaluate("!sessionStorage.signedIn && !localStorage.signedIn")
+    if cutover:
+        cases = [
+            ("/admin/?security&token=private#settings", "/admin/?security#settings"),
+            ("/profile/?next=example.org#feedback", "/profile/#feedback"),
+            ("/contribute/#item-ddef-1234", "/contribute/#item-ddef-1234"),
+            ("/contribute/#new", "/contribute/#new"),
+            ("/write/?article=_posts/2025-02-03-notes.md&other=private", "/write/?article=_posts%2F2025-02-03-notes.md"),
+            ("/write/?article=//example.org#unknown", "/write/"),
+        ]
+        for old, new in cases:
+            page.goto(portfolio + old, wait_until="commit")
+            page.wait_for_url(site + new, timeout=5000)
+        page.goto(portfolio + "/recover/library/")
+        page.evaluate("""() => {
+            localStorage['ilyas.account.active']='1';
+            localStorage.signedIn='yes';
+            localStorage['ilyasferozi.library.v3.author']='{"drafts":[]}';
+            localStorage['ilyasferozi.library.v3.other']='other';
+            localStorage['ilyasferozi.blog-drafts.v2']='owner';
+        }""")
+        page.reload()
+        expect(page.locator('#end-session')).to_be_visible()
+        expect(page.locator('#archive-files button')).to_have_count(0)
+        page.evaluate("localStorage.role='admin'")
+        page.reload()
+        button = page.locator('#archive-files button')
+        expect(button).to_have_count(1)
+        with page.expect_download() as pending:
+            button.click()
+        assert pending.value.path().read_text() == '{"drafts":[]}'
+        page.locator('#end-session').click()
+        expect(page.locator('#end-session')).to_be_hidden()
+        assert page.evaluate("!localStorage.popups && !localStorage.signedIn")
+        print("Passed bookmark migration and administrator-only local draft export.")
     browser.close()
     print("Passed mobile session restoration, navigation, retry, persistence changes and sign-out.")

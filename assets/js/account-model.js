@@ -5,7 +5,7 @@ export const labels = {
   approved:'Approved', declined:'Declined', publishing:'Publishing'
 };
 
-export function accountFor(desk) {
+export function accountFor(desk, portfolio = '/') {
   const {user, approvedProfile} = desk;
   const profile = !user.owner && validHandle(approvedProfile?.handle) ? approvedProfile : null;
   const author = !!profile;
@@ -17,7 +17,7 @@ export function accountFor(desk) {
   if (typeof user.photo === 'string' && /^https:\/\/[\w.-]+\.googleusercontent\.com\//i.test(user.photo)) photos.push(user.photo);
   return {
     role,name,photos,author,profile,owner:user.owner,admin:user.admin,ready:!!desk.unified,
-    publicUrl:user.owner ? '/' : author ? '/authors/' + profile.handle + '/' : ''
+    publicUrl:user.owner ? portfolio : author ? '/authors/' + profile.handle + '/' : ''
   };
 }
 

@@ -33,7 +33,10 @@ with TemporaryDirectory() as tmp:
     source.mkdir()
     for name in ["_data", "_includes", "_layouts", "perspectives", "assets"]:
         shutil.copytree(name, source / name)
-    for name in ["index.html", "blogs.html", "authors.html", "profile.html", "admin.html", "sitemap.xml"]:
+    portrait = Path("source-assets/portrait/mohammad-ilyas-profile-96.webp")
+    (source / portrait).parent.mkdir(parents=True)
+    shutil.copyfile(portrait,source / portrait)
+    for name in ["draft-library.html", "recover.html", "contribute.html", "write.html", "index.html", "blogs.html", "authors.html", "profile.html", "admin.html", "sitemap.xml"]:
         shutil.copyfile(name, source / name)
     (source / "_authors").mkdir()
     (source / "_authors/writer.html").write_text("""---
@@ -98,15 +101,25 @@ description: A sample for the test
     export(raw, publication)
     exported = publication / "source-assets/blog/2024/01"
     assert {file.stem for file in exported.iterdir()} == {"cover", "body", "body-480w"}
-    for route in ["profile", "admin", "write", "contribute", "blogs/owner-last", "assets/desk.rules"]:
+    for route in ["profile", "admin", "write", "contribute"]:
+        shell = page(publication, route)
+        assert "data-perspectives-desk" in shell and "desk-firebase-config" in shell
+        assert 'content="noindex,follow"' in shell and "googletagmanager" not in shell
+        assert 'href="/profile/"' in shell
+        assert 'http-equiv="refresh"' not in shell
+    for route in ["recover", "assets/js/recovery.js", "blogs/owner-last", "assets/js/contributor-github.js"]:
         assert not (publication / route).exists()
+    writing = page(publication, "write")
+    guest_index = writing.split('id="guest-writing-index">', 1)[1].split('</template>', 1)[0]
+    assert '_posts/2024-01-05-guest-markdown.md' in guest_index and 'owner-first' not in guest_index
+    assert f'value="{ORIGIN}/topics/"' in writing and f'value="{PORTFOLIO}/blogs/owner-first/"' in writing
     assert "Field researcher" in page(publication, "authors/writer")
     assert 'href=""' not in page(publication, "authors/writer")
     assert "Title guest-markdown" in page(publication, "authors/writer")
     assert "Full text of guest-markdown" in page(publication, "blogs/guest-markdown")
     assert "Full text of guest-essay" in page(publication, "blogs/guest-essay")
     assert 'href="https://ilyasferozi.me/research/"' in page(publication, "blogs/guest-essay")
-    assert 'href="https://ilyasferozi.me/contribute/#profile"' in page(publication, "write-for-us")
+    assert 'href="/contribute/#profile"' in page(publication, "write-for-us")
     topics = page(publication, "topics")
     assert topics.count('id="diplomacy"') == 1 and 'id="coastal-cities"' in topics
     assert topics.count("Title guest-essay") == 2
@@ -126,7 +139,18 @@ description: A sample for the test
     build("_config.yml," + str(cutover), live)
     assert PORTFOLIO + "/blogs/owner-last/" in urls(live)
     assert f'href="{ORIGIN}/"' in page(live, "")
-    assert f'href="{ORIGIN}/blogs/guest-essay/"' in page(live, "profile")
+    assert f'href="{ORIGIN}/blogs/guest-essay/"' in page(publication, "profile")
+    assert f'href="{PORTFOLIO}/blogs/owner-last/"' in page(publication, "admin")
+    assert 'class="account-nav"' not in page(live, "")
+    assert 'desk-firebase-config' not in page(live, "")
+    assert f'href="{ORIGIN}/profile/">Writing desk' in page(live, "")
+    archive = page(live, "recover/library")
+    assert 'draft-library.js' in archive and 'account-nav' not in archive and 'desk-redirect.js' not in archive
+    assert 'desk-firebase-config' not in page(live, "recover")
+    for route in ["profile", "admin", "write", "contribute"]:
+        redirect = page(live,route)
+        assert f'href="{ORIGIN}/{route}/"' in redirect and 'desk-redirect.js' in redirect
+        assert 'desk-firebase-config' not in redirect
     assert not any("guest-" in url or "retained" in url or "/authors/" in url or "/perspectives/" in url
                    for url in urls(live))
     for route in ["perspectives/", "perspectives/topics/", "blogs/guest-essay/", "authors/writer/"]:

@@ -64,6 +64,29 @@ jobs:
             if [ "$revision" = "$live" ]; then exit 0; fi
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Check Firebase sign-in domain
+        if: github.event_name != 'schedule' || steps.check.outputs.publish == 'true'
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          from pathlib import Path
+          from urllib.parse import urlencode
+
+          domain = "perspectives.ilyasferozi.me"
+          config = json.loads(Path("_data/contributor_firebase.json").read_text())
+          endpoint = "https://identitytoolkit.googleapis.com/v1/projects?" + urlencode({"key": config["apiKey"]})
+          request = urllib.request.Request(endpoint, headers={"Referer": "https://" + domain + "/"})
+          try:
+              with urllib.request.urlopen(request, timeout=12) as response:
+                  domains = json.load(response)["authorizedDomains"]
+          except (OSError, ValueError, KeyError):
+              print("::warning::Could not verify Firebase Authentication settings. Check the authorized domains before moving sign-in.")
+          else:
+              if domain in domains:
+                  print("::notice::Perspectives is an authorized Firebase sign-in domain.")
+              else:
+                  print("::warning::Add perspectives.ilyasferozi.me to the Firebase Authentication authorized domains before moving sign-in.")
+          PY
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         if: steps.check.outputs.publish == 'true'
         with:
@@ -145,6 +168,12 @@ jobs:
             grep -Fq 'data-publication="perspectives"' page.html
             grep -Fq "<link rel=\"canonical\" href=\"$ORIGIN$path\">" page.html
           done
+          for path in /profile/ /admin/ /write/ /contribute/; do
+            curl -fsS --max-time 12 "$ORIGIN$path" -o page.html
+            grep -Fq 'data-perspectives-desk' page.html
+            grep -Fq 'id="desk-firebase-config"' page.html
+            grep -Fq 'content="noindex,follow"' page.html
+          done
           curl -fsS --max-time 12 "$ORIGIN/sitemap.xml" -o sitemap.xml
           grep -Fq "<loc>$ORIGIN/</loc>" sitemap.xml
-          echo "Verified the public HTTPS pages, sitemap and revision $REVISION." >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified the public HTTPS pages, writing desk routes, sitemap and revision $REVISION." >> "$GITHUB_STEP_SUMMARY"

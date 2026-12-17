@@ -33,6 +33,8 @@ projects/1064353826809/locations/global/workloadIdentityPools/editorial-publishi
 
 The workflow also accepts `1064353826809` as shorthand for this path. The provider must already exist in Google Cloud. Allow several minutes for IAM changes to propagate. When testing a workflow update, use **Run workflow** on **main**. Rerunning a failed job uses the workflow from its original commit.
 
+For the [Perspectives migration](PERSPECTIVES.md), keep the same project, publisher and owner. An active owner can obtain the updated rules in **Settings → Account security → Check Firestore rules → Copy owner rules**. The new rules restrict publishing queue reads to the owner and each job’s creator.
+
 ## 3. Connect the existing Google accounts
 
 1. Confirm that [Editorial publishing](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/actions/workflows/publish.yml) appears in Actions and that repository Actions are enabled. If the workflow file was excluded by an integration permission, add the supplied workflow file at `.github/workflows/publish.yml` on main first.

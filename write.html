@@ -1,6 +1,6 @@
 ---
 layout: default
-title: Blog administration
+title: Writing desk
 description: Administrator sign-in and blog writing desk.
 permalink: /write/
 page_id: admin
@@ -8,7 +8,7 @@ editor: true
 noindex: true
 ---
 <section class="page-hero wrap" data-login-view>
-  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/blogs/' | relative_url }}">My Writing</a><span aria-hidden="true"> / </span><span>Write a post</span></nav>
+  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives</a><span aria-hidden="true"> / </span><span>Write a post</span></nav>
   <p class="eyebrow">Writing desk</p>
   <h1>Make space for a new idea.</h1>
   <p class="page-lead">Sign in as the administrator to draft, preview, and publish your next article.</p>
@@ -24,6 +24,7 @@ noindex: true
     <p class="signin-status" id="signin-status" role="status" aria-live="polite"></p>
     </div>
   </section>
+  <template id="guest-writing-index">{% for post in site.posts %}{% if post.author_handle or post.author_credit %}<span data-path="{{ post.path | escape }}"></span>{% endif %}{% endfor %}</template>
   <div id="administrator-workspace" hidden>
     <div class="administrator-session"><p id="administrator-identity"></p><button class="writer-text-button" id="administrator-logout" data-sign-out type="button">Sign out</button></div>
     <div class="cloud-tools" hidden>
@@ -42,6 +43,11 @@ noindex: true
       <details id="writer-library">
         <summary title="Articles, drafts and backups"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 9h18"/></svg><span>Library</span></summary>
         <p class="library-note">Drafts and snapshots stay in this browser. Download a backup before clearing site data. <a href="{{ '/contribute/' | relative_url }}">Review guest profiles and submissions →</a></p>
+        {% if site.perspectives_build %}
+        <p class="field-hint"><a href="{{ site.url }}/recover/library/" rel="noreferrer">Recover browser drafts from ilyasferozi.me</a></p>
+        {% else %}
+        <p class="field-hint">Before moving to Perspectives, choose <strong>Sync now</strong> or <strong>Download all drafts</strong> under Snapshots and backups. Browser-only copies stay on this site.</p>
+        {% endif %}
         <section class="writer-dashboard" aria-label="Articles and drafts">
           <div class="writer-library">
             <h2>Published articles</h2>
@@ -156,7 +162,7 @@ noindex: true
             <div class="writer-insert-panel" id="internal-link-panel" hidden>
               <h3>Link to your website</h3>
               <label for="internal-link-select">Page or article</label>
-              <select id="internal-link-select">{% for target in site.html_pages %}{% unless target.noindex or target.url == '/404.html' or target.url == '/sitemap.xml' %}<option value="{{ target.url | relative_url }}">{{ target.title | default: site.title | escape }}</option>{% endunless %}{% endfor %}{% for target in site.posts %}<option value="{{ target.url | relative_url }}">{{ target.title | escape }}</option>{% endfor %}</select>
+              <select id="internal-link-select">{% for target in site.html_pages %}{% unless target.noindex or target.url == '/404.html' or target.url == '/sitemap.xml' %}<option value="{% if site.perspectives_build and target.layout == 'perspectives' %}{{ site.perspectives_url }}{{ target.url | remove_first: '/perspectives' }}{% else %}{% if site.perspectives_build %}{{ site.url }}{% endif %}{{ target.url | relative_url }}{% endif %}">{{ target.title | default: site.title | escape }}</option>{% endunless %}{% endfor %}{% for target in site.posts %}<option value="{% if target.author_handle or target.author_credit %}{{ site.perspectives_url }}{% elsif site.perspectives_build %}{{ site.url }}{% endif %}{{ target.url | relative_url }}">{{ target.title | escape }}</option>{% endfor %}</select>
               <div class="actions">
                 <button class="btn secondary" id="insert-internal-link" type="button">Insert internal link</button>
                 <button class="writer-text-button" id="cancel-internal-link" type="button">Cancel</button>

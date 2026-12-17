@@ -31,6 +31,23 @@ export async function privileges(db, actor, ownerHash) {
   return { owner, profile:profile?.data };
 }
 
+// Classify the exact Git revision, never the form fields or the file extension.
+// Only explicit guest bylines written by the publisher grant guest editing access.
+function guestCredit(text) {
+  const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
+  const lines = header?.split(/\r?\n/).filter(line => /^author_(handle|credit):/.test(line));
+  if (lines?.length !== 1) return null;
+  const match = /^(author_handle|author_credit): (.+)$/u.exec(lines[0]);
+  if (!match) return null;
+  const [, field, raw] = match;
+  try {
+    const value = JSON.parse(raw);
+    if (field === 'author_handle' && validHandle(value)) return {handle:value};
+    if (field === 'author_credit' && typeof value === 'string' && value.trim()) return {credit:value};
+  } catch { /* Unknown metadata is owner-only. */ }
+  return null;
+}
+
 function article(snapshot,p,editor,original,created) {
   const [,date,slug,format] = clean(p.path,post).match(post);
   check(format !== 'html');
@@ -92,11 +109,15 @@ export async function planChanges(db,snapshot,job,ownerHash) {
   if (kind === 'article' || kind === 'delete') {
     const path = clean(p.path,post);
     expected(snapshot,path,p.sha);
+    const original = p.sha && (!editor.owner || kind === 'article') ? await snapshot.text(path) : null;
+    if (p.sha && !editor.owner) {
+      check(guestCredit(original), 'Only the owner can change personal writing.');
+    }
     if (kind === 'delete') {
       check(p.sha && p.confirm === path.slice(7));
       changes.push({path});
     } else {
-      changes.push(article(snapshot,p,editor,p.sha && await snapshot.text(path),created));
+      changes.push(article(snapshot,p,editor,original,created));
       const assets = changes[0].text.match(/source-assets\/blog\/\d{4}\/\d\d\/[a-f0-9-]{36}(?:-\d+w)?\.(?:jpg|png|gif|webp)/g) || [];
       for (const asset of assets) check(snapshot.files.has(asset),'A picture is still pending. Retry after it is published.');
     }
@@ -122,6 +143,10 @@ export async function planChanges(db,snapshot,job,ownerHash) {
       file.path = paths[0];
     }
     expected(snapshot,file.path,edit ? p.sha : file.sha || null);
+    if (edit) {
+      check(guestCredit(await snapshot.text(file.path))?.handle === file.handle,
+        'Guest article and author no longer match.');
+    }
     changes.push(file);
     if (row.kind === 'profile') finish.push({
       path:'deskProfiles/'+target, time:profile?.time || null,
@@ -151,11 +176,9 @@ export async function planChanges(db,snapshot,job,ownerHash) {
       for (const path of snapshot.files.keys()) {
         if (!post.test(path)) continue;
         const text = await snapshot.text(path);
-        const head = text.split('\n---\n')[0];
-        const author = head.split('\n').find(line=>line.startsWith('author_handle:'));
-        if (author !== 'author_handle: '+JSON.stringify(handle)) continue;
+        if (guestCredit(text)?.handle !== handle) continue;
         const credit = 'author_credit: '+JSON.stringify(record.data.data.name);
-        changes.push(p.removePosts ? {path} : {path,text:text.replace(author,()=>credit)});
+        changes.push(p.removePosts ? {path} : {path,text:text.replace(/^author_handle: .*$/m,()=>credit)});
       }
       finish.push({...record,data:{status:'removed'}});
     }

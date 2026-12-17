@@ -1,7 +1,7 @@
 import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=10';
 import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=3';
 import { publisherState } from './account-model.js';
-import { mountAccount } from './account-session.js?v=2';
+import { mountAccount } from './account-session.js?v=3';
 import { digest, Problem, validate } from './contributor-data.js?v=6';
 
 const $ = id => document.getElementById(id);
@@ -12,6 +12,7 @@ const tabs = [
   ['write','Writing desk','M5 15 17 3l4 4L9 19l-6 2zM14 6l4 4','/write/'],
   ['articles','My Writing','M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4'],
   ['drafts','Drafts','M3 5h7l3 3h8v12H3zM3 11h18','/write/#drafts'],
+  ['portfolio','Preview portfolio','M3 10l9-7 9 7v11H3zM9 21V12h6v9','https://ilyasferozi.me/'],
   ['applications','Profile requests','M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 20a8 6 0 0 1 16 0M18 8h5m-2.5-2.5v5','/contribute/#applications'],
   ['review','Review inbox','M3 14l3-10h12l3 10v6H3zM3 14h5l2 3h4l2-3h5','/contribute/#review'],
   ['guest-articles','Guest articles','M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4'],
@@ -83,17 +84,22 @@ function searchable(title,items,placeholder) {
   return box;
 }
 
+function available(key) {
+  return desk.user.owner || !['articles','admins','portfolio'].includes(key);
+}
 function navigation() {
   const nav = $('editorial-nav');
   const select = el('select');
   select.setAttribute('aria-label','Dashboard sections');
   nav.replaceChildren(select);
   let group = select;
-  const headings = {write:'Personal workspace',applications:'Perspectives',queue:'Site management'};
+  const headings = desk.user.owner
+    ? {write:'My Portfolio',applications:'Perspectives',queue:'Administration'}
+    : {write:'Perspectives',queue:'Administration'};
   for (const [key,label,path,url] of tabs) {
-    if (key === 'admins' && !desk.user.owner) continue;
+    if (!available(key)) continue;
     if (!desk.unified && !['overview','review','write'].includes(key)) continue;
-    const title = key === 'articles' && !desk.user.owner ? 'Portfolio articles' : label;
+    const title = key === 'queue' && !desk.user.owner ? 'My publishing queue' : label;
     const a = link(title,url || '#'+key);
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const shape = document.createElementNS(svg.namespaceURI,'path');
@@ -163,7 +169,21 @@ function securitySettings() {
   });
   const hint = el('p','Copy the current published version from Firebase. This comparison stays in your browser and makes no changes. ');
   hint.append(open);
-  compare.append(el('summary','Check Firestore rules'),hint,label,check,result);
+  const copy = button('Copy owner rules', async () => {
+    const rules = await ownerRules();
+    try {
+      await navigator.clipboard.writeText(rules);
+      result.textContent = 'Copied your owner rules. Back up the current rules in Firebase before publishing.';
+    } catch {
+      const field = el('textarea');
+      field.readOnly = true;
+      field.setAttribute('aria-label','Owner rules to copy');
+      field.value = rules;
+      result.replaceChildren('Copy the selected rules. Back up the current rules in Firebase before publishing.',field);
+      field.select();
+    }
+  });
+  compare.append(el('summary','Check Firestore rules'),hint,copy,label,check,result);
   box.append(compare);
   return box;
 }
@@ -322,7 +342,13 @@ function queuePanel(jobs, compact = false) {
 async function pageContent() {
   const s = desk.store;
   if (!desk.unified) return [await setup(),securitySettings()];
-  const latest = () => rows(desk,'deskJobs',s.orderBy('created','desc'),s.limit(section === 'overview'?5:50));
+  async function latest() {
+    const cap = section === 'overview' ? 5 : 50;
+    if (desk.user.owner) return rows(desk,'deskJobs',s.orderBy('created','desc'),s.limit(cap));
+    // A single equality filter also works without installing a composite index.
+    const own = await rows(desk,'deskJobs',s.where('actor','==',desk.user.id));
+    return own.sort(newest('created')).slice(0,cap);
+  }
   if (section === 'articles' || section === 'guest-articles') return [await articles()];
   if (section === 'queue') return [queuePanel(await latest())];
   if (['accounts','authors','admins'].includes(section)) return [people(await directory())];
@@ -361,7 +387,7 @@ async function pageContent() {
   const cards = el('div','','metrics');
   const pending = items.filter(row=>row.status==='pending');
   for (const [label,count,url] of [
-    [desk.user.owner ? 'My Writing' : 'Portfolio articles',published('articles').length,'#articles'],
+    ...(desk.user.owner ? [['My Writing',published('articles').length,'#articles']] : []),
     ['Guest articles',published('guest-articles').length,'#guest-articles'],
     ['Active authors',accounts.filter(a=>a.profile?.handle && !a.blocked).length,'#authors'],
     ['Awaiting review',pending.length,'/contribute/#review']
@@ -381,10 +407,9 @@ async function pageContent() {
 async function render() {
   if (!desk?.user?.admin) return;
   const current = ++generation;
-  const tab = tabs.find(([id,,,url])=>!url && id === location.hash.slice(1) && (id !== 'admins' || desk.user.owner)) || tabs[0];
+  const tab = tabs.find(([id,,,url])=>!url && id === location.hash.slice(1) && available(id)) || tabs[0];
   section = tab[0];
   $('heading').textContent = desk.unified ? tab[1] : 'Owner setup';
-  if (section === 'articles' && !desk.user.owner) $('heading').textContent = 'Portfolio articles';
   const newArticle = document.querySelector('.editorial-heading a');
   newArticle.textContent = desk.user.owner ? '+ Personal article' : '+ Guest article';
   navigation();

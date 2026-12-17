@@ -1,4 +1,4 @@
-import { mountAccount, avatar } from './account-session.js?v=2';
+import { mountAccount, avatar } from './account-session.js?v=3';
 import { articleGroups, labels, publisherState } from './account-model.js';
 import { read } from './desk-access.js?v=3';
 
@@ -80,25 +80,26 @@ function identity(account) {
 }
 
 function staffCards(owner) {
+  const writing = [
+    ['Writing desk','/write/','pen'],['Drafts and backups','/write/#drafts','folder']
+  ];
   return [
-    card('Personal workspace', [
-      ['Writing desk','/write/','pen'],['Drafts and backups','/write/#drafts','folder'],
-      [owner ? 'My Writing' : 'Portfolio articles','/admin/#articles','book']
+    owner && card('My Portfolio', [
+      ...writing, ['My Writing','/admin/#articles','book'],
+      ['Preview portfolio','https://ilyasferozi.me/','user']
     ]),
     card('Perspectives', [
+      ...(!owner ? writing : []),
       ['Profile requests','/contribute/#applications','team'],['Review inbox','/contribute/#review','inbox'],
-      ['Guest articles','/admin/#guest-articles','book'],
-      ['Authors','/admin/#authors','pen']
+      ['Guest articles','/admin/#guest-articles','book'],['Authors','/admin/#authors','pen']
     ]),
-    card('Site management', [
-      ['Dashboard','/admin/','dashboard'],['Publishing queue','/admin/#queue','queue'],['User accounts','/admin/#accounts','team'],
-      owner && ['Administrators','/admin/#admins','shield']
-    ]),
-    card('Settings', [
+    card('Administration', [
+      ['Dashboard','/admin/','dashboard'],[owner ? 'Publishing queue' : 'My publishing queue','/admin/#queue','queue'],
+      ['User accounts','/admin/#accounts','team'],owner && ['Administrators','/admin/#admins','shield'],
       ['Submission settings','/admin/#settings','settings'],['Activity log','/admin/#activity','log'],
       ['Account security','/admin/?security#settings','shield']
     ])
-  ];
+  ].filter(Boolean);
 }
 
 function authorCards(account, request) {
@@ -179,6 +180,7 @@ async function render(desk, account) {
     if (current !== desk) return;
     const request = items.find(row => row.kind === 'profile');
     if (account.admin) {
+      if (account.owner) cards.classList.add('owner-tools');
       cards.append(...staffCards(account.owner));
       stats.append(metric('Guest articles',articles.filter(a=>a.dataset.section === 'guest-articles').length,'/admin/#guest-articles'));
       const pending = desk.store.query(desk.store.collection(desk.db,'deskSubmissions'), desk.store.where('status','==','pending'));
@@ -214,7 +216,7 @@ async function render(desk, account) {
     } else if (!account.admin) {
       cards.append(applicationBox(request,settings),card('Account',[
         ['Account security','https://myaccount.google.com/security','shield'],
-        ['Contact the editor','/contact/','note']
+        ['Contact the editor','https://ilyasferozi.me/contact/','note']
       ]));
     }
   }

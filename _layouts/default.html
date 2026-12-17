@@ -1,8 +1,14 @@
-{% if page.author_handle or page.author_credit %}
+{% assign standalone_desk = false %}
+{% if site.perspectives_build and page.editor and page.local_archive != true %}{% assign standalone_desk = true %}{% endif %}
+{% assign accounts = true %}
+{% if page.local_archive or site.perspectives_url and standalone_desk == false %}{% assign accounts = false %}{% endif %}
+{% if page.editor and page.local_archive != true and site.perspectives_url and standalone_desk == false %}
+{% include desk-redirect.html %}
+{% elsif page.author_handle or page.author_credit %}
 {% include publication.html %}
 {% else %}
 <!doctype html>
-<html lang="{{ site.lang | default: 'en' }}"{% if page.editor and page.desk_script != 'recovery.js' %} data-account-pending{% endif %}>
+<html lang="{{ site.lang | default: 'en' }}"{% if standalone_desk %} data-perspectives-desk{% endif %}{% if page.editor and page.local_archive != true %} data-account-pending{% endif %}>
 <head>
   {% if page.desk_script == 'recovery.js' %}
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -26,6 +32,7 @@
     gtag('js', new Date());
     gtag('config', 'G-Y63PLDENHK');
   </script>
+  {% if accounts %}
   <!-- Keep the sign-in link out of the header while restoring a session. -->
   <script>
     try {
@@ -33,6 +40,7 @@
         document.documentElement.setAttribute('data-account-pending', '');
     } catch {}
   </script>
+  {% endif %}
   <!-- Microsoft Clarity -->
 <script type="text/javascript">
   (function(c,l,a,r,i,t,y){
@@ -47,6 +55,12 @@
   {% endunless %}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if standalone_desk %}
+  <meta name="theme-color" content="#142d36">
+  <link rel="icon" href="/assets/perspectives/mark.svg" type="image/svg+xml">
+  <title>{{ page.title | escape }} · Perspectives</title>
+  <link rel="canonical" href="{{ site.perspectives_url }}{{ page.url }}">
+  {% else %}
   <meta name="theme-color" content="#172b3a">
   <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="{{ '/favicon.ico' | relative_url }}">
   <link rel="icon" type="image/png" sizes="180x180" href="{{ '/favicon.png' | relative_url }}">
@@ -81,16 +95,18 @@
   <meta property="article:author" content="{{ author_path | absolute_url | escape }}">
   {% include article-schema.html %}
   {% endif %}
+  {% endif %}
   {% if page.noindex %}<meta name="robots" content="noindex,follow">{% endif %}
   {% assign asset_version = site.time | date: '%s' %}
   {% unless page.editor %}<script src="{{ '/assets/js/analytics.js' | relative_url }}?v={{ asset_version }}" data-measurement-id="G-Y63PLDENHK" defer></script>{% endunless %}
   <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/assets/css/interactions.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/assets/css/account.css' | relative_url }}?v={{ asset_version }}">
-  {% unless page.desk_script == 'recovery.js' %}
+  {% if accounts or page.desk_script == 'draft-library.js' %}
     <script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
     {% unless page.editor %}<script type="module" src="{{ '/assets/js/public-account.js' | relative_url }}?v={{ asset_version }}"></script>{% endunless %}
-  {% endunless %}
+  {% endif %}
+  {% if standalone_desk %}<link rel="stylesheet" href="/assets/perspectives/desk.css?v={{ asset_version }}">{% endif %}
   <script src="{{ '/assets/js/navigation.js' | relative_url }}?v={{ asset_version }}" defer></script>
   <script src="{{ '/assets/js/interactions.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% if page.page_id == 'home' %}<link rel="stylesheet" href="{{ '/assets/css/home-sections.css' | relative_url }}?v={{ asset_version }}"><link rel="stylesheet" href="{{ '/assets/css/profile.css' | relative_url }}?v={{ asset_version }}">{% endif %}
@@ -184,19 +200,28 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="topbar">
     <div class="wrap nav">
+      {% if standalone_desk %}
+      <a class="brand" href="/"><img src="/assets/perspectives/mark.svg" alt="" width="32" height="32">Perspectives</a>
+      {% else %}
       <a class="brand" href="{{ '/' | relative_url }}"{% if page.page_id == 'home' %} aria-current="page"{% endif %}><img class="brand-portrait" src="{{ '/source-assets/portrait/mohammad-ilyas-profile-96.webp' | relative_url }}" alt="" width="32" height="32" decoding="async"><span>Mohammad Ilyas</span></a>
+      {% endif %}
       <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-controls="main-navigation" aria-expanded="false">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
       </button>
       {% assign current_page = page.page_id %}{% if page.collection == 'posts' %}{% assign current_page = 'blogs' %}{% endif %}
       <nav class="navlinks" id="main-navigation" aria-label="Main navigation">
+        {% if standalone_desk %}
+        <a href="/">Home</a><a href="/articles/">Articles</a><a href="/topics/">Topics</a>
+        <a href="/authors/">Authors</a><a href="/about/">About</a><a href="/write-for-us/">Write for us</a>
+        {% else %}
         {% for item in site.data.navigation %}<a href="{% if item.id == 'perspectives' and site.perspectives_url %}{{ site.perspectives_url }}/{% else %}{{ item.url | relative_url }}{% endif %}"{% if item.id == current_page %} aria-current="page"{% endif %}>{{ item.title }}{% if item.id == 'perspectives' %} {% include external-arrow.html %}{% endif %}</a>{% endfor %}
+        {% endif %}
       </nav>
-      {% unless page.desk_script == 'recovery.js' %}{% include account-nav.html %}{% endunless %}
+      {% if accounts %}{% include account-nav.html %}{% endif %}
     </div>
   </header>
   <main id="main-content" tabindex="-1">
-    {% if page.editor and page.desk_script != 'recovery.js' %}
+    {% if page.editor and page.local_archive != true %}
     <div class="account-wait" role="status">
       <p>{% if page.page_id == 'account' %}Opening your profile…{% elsif page.page_id == 'editorial' %}Opening the dashboard…{% else %}Opening your writing desk…{% endif %}</p>
     </div>
@@ -207,8 +232,13 @@
   <button class="back-to-top" type="button" data-back-to-top aria-label="Back to top" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 12 6-6 6 6M12 6v13"/></svg></button>
   <footer class="site-footer">
     <div class="wrap footer-inner">
+      {% if standalone_desk %}
+      <span class="footer-brand">Perspectives · Edited by Mohammad Ilyas</span>
+      <nav class="footer-links" aria-label="Footer navigation"><a href="/about/">About</a><a href="/write-for-us/">Guidelines</a><a href="{{ site.url }}/contact/">Contact</a></nav>
+      {% else %}
       <span class="footer-brand">© {{ 'now' | date: '%Y' }} Mohammad Ilyas</span>
-      <nav class="footer-links" aria-label="Footer navigation"><a href="{{ '/blogs/' | relative_url }}">My Writing</a><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives {% include external-arrow.html %}</a><a href="{{ '/contact/' | relative_url }}">Contact</a><a href="https://www.linkedin.com/in/muhammad-ilyas-930830370" target="_blank" rel="noopener">LinkedIn <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 18 12-12M6 6h12v12"/></svg></a><a href="https://github.com/ilyasferozi121-svg" target="_blank" rel="noopener noreferrer">GitHub</a></nav>
+      <nav class="footer-links" aria-label="Footer navigation"><a href="{{ '/blogs/' | relative_url }}">My Writing</a><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives {% include external-arrow.html %}</a><a href="{{ '/contact/' | relative_url }}">Contact</a><a href="https://www.linkedin.com/in/muhammad-ilyas-930830370" target="_blank" rel="noopener">LinkedIn <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 18 12-12M6 6h12v12"/></svg></a><a href="https://github.com/ilyasferozi121-svg" target="_blank" rel="noopener noreferrer">GitHub</a>{% if site.perspectives_url %}<a href="{{ site.perspectives_url }}/profile/">Writing desk</a>{% endif %}</nav>
+      {% endif %}
     </div>
   </footer>
   {% if page.contact_form %}<script src="https://web3forms.com/client/script.js" async defer></script>{% endif %}

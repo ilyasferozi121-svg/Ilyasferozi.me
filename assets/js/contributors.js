@@ -1,7 +1,7 @@
 import { Problem, validate, validPhoto } from './contributor-data.js?v=6';
 import { friendlyGoogleError } from './contributor-firebase.js?v=10';
 import { read } from './desk-access.js?v=3';
-import { mountAccount } from './account-session.js?v=2';
+import { mountAccount } from './account-session.js?v=3';
 import { labels } from './account-model.js';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
@@ -195,7 +195,7 @@ function show(item) {
         if (busy || !desk) return;
         const current = desk;
         try {
-          const { openWritingRoom } = await import('./writing-room.js?v=2');
+          const { openWritingRoom } = await import('./writing-room.js?v=4');
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = 'Saved to your account';
           let saved = false;
@@ -314,7 +314,7 @@ function render(target = '') {
   const restriction = user.status || profile?.status;
   if (!user.admin && restriction) {
     work.replaceChildren(node('h2', restriction === 'suspended' ? 'Contributions suspended' : 'Contributor access closed'),
-      node('p', 'You cannot submit articles or update your profile. Contact the editor for help.'), link('Contact the editor', '/contact/'));
+      node('p', 'You cannot submit articles or update your profile. Contact the editor for help.'), link('Contact the editor', 'https://ilyasferozi.me/contact/'));
     return;
   }
   const editProfile = () => show({ kind: 'profile', data: profile?.data || {} });

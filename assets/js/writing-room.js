@@ -73,7 +73,7 @@ function formatSource(source, name) {
 // The two desks own authentication, storage, approval and publishing. This
 // view only edits the current form and calls its existing save operation.
 export function openWritingRoom({ fields, save, status, savedLabel, onClose, initialDirty,
-  pictures, articlePicture, safeImageUrl, uploadImage, queuedPictures }) {
+  pictures, articlePicture, safeImageUrl, uploadImage, queuedPictures, publishedImage = src => src }) {
   if (document.querySelector('.writing-room[open]') || !fields.body.isConnected) return;
   const dialog = document.querySelector('#writing-room-template').content.firstElementChild.cloneNode(true);
   const find = selector => dialog.querySelector(selector);
@@ -239,6 +239,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
         for (const img of body.querySelectorAll('img')) {
           const url = localUploads.get(img.getAttribute('src'));
           if (url) img.src = url;
+          else if (admin && img.hasAttribute('src')) img.src = publishedImage(img.getAttribute('src'));
         }
       } else body.innerHTML = html;
       if (!fields.body.value.trim()) body.textContent = 'Your article will appear here as you write.';
@@ -340,7 +341,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
   const imageUrl = imageForm.elements.url, thumbnail = find('.room-image-choice img');
   const imageStatus = find('.room-image-status'), submitImage = find('.room-image [type=submit]');
   const localUploads = new Map();
-  const previewImage = src => admin ? localUploads.get(src) || queuedPictures?.get(src) || safeImageUrl(src) : pictures.get(src);
+  const previewImage = src => admin ? localUploads.get(src) || queuedPictures?.get(src) || publishedImage(safeImageUrl(src)) : pictures.get(src);
   let originalImage, selectedFile, preparedImage, imageRange;
   if (admin) {
     imageUrl.parentNode.hidden = false;

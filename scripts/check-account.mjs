@@ -45,6 +45,9 @@ test('an administrator keeps their byline and the owner keeps the site portrait'
   const owner = { ...user, owner:true };
   const account = accountFor({ user:owner, unified:true, approvedProfile });
   assert.equal(account.role, 'Owner');
+  const publication = accountFor({ user:owner, unified:true }, 'https://ilyasferozi.me/');
+  assert.equal(publication.publicUrl, 'https://ilyasferozi.me/');
+  assert.ok(urls(publication).includes('/admin/'));
   assert.equal(account.publicUrl, '/');
   assert.equal(account.author, false);
   assert.match(account.photos[0], /^\/source-assets\/portrait\//);

@@ -1,6 +1,6 @@
 import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=10';
 import { watchAccess } from './desk-access.js?v=3';
-import { accountFor, quickLinks } from './account-model.js';
+import { accountFor, quickLinks } from './account-model.js?v=2';
 
 const marker = 'ilyas.account.active';
 function hasHint(local) {
@@ -189,7 +189,8 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
           if (!canRefresh || canRefresh()) location.reload();
         });
       }
-      const account = accountFor(desk);
+      const perspectives = root.hasAttribute('data-perspectives-desk') || root.dataset.publication === 'perspectives';
+      const account = accountFor(desk, perspectives ? 'https://ilyasferozi.me/' : '/');
       hideMenu = showMenu(account);
       if (profileRemember) {
         profileRemember.checked = local;
@@ -213,7 +214,13 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
         showRetry(friendlyGoogleError(error), active ? () => leave('retry') : null);
         return;
       }
-      if (login) report(friendlyGoogleError(error));
+      if (login && error.code === 'auth/unauthorized-domain' && root.hasAttribute('data-perspectives-desk') && notice) {
+        report('Sign-in is still moving to Perspectives. ');
+        const previous = document.createElement('a');
+        previous.href = 'https://ilyasferozi.me/profile/';
+        previous.textContent = 'Use the current writing desk';
+        notice.append(previous);
+      } else if (login) report(friendlyGoogleError(error));
       else if (!denied) document.querySelector('.account-enter').textContent = 'Profile';
     } finally {
       busy = false;

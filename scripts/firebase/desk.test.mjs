@@ -378,6 +378,11 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   assert.equal(approved.status,'approved');
   const file = approved.publicationPath;
   assert.ok((await (await git.snapshot()).text(file)).includes(p.handle));
+  const revision = await enqueue(chief,'guest',{id:article.id,version:approved.version,
+    sha:(await git.snapshot()).files.get(file),data:{...post,title:'Updated fieldwork'}});
+  await publish();
+  assert.equal((await read(chief,'deskJobs',revision)).state,'committed');
+  assert.ok((await (await git.snapshot()).text(file)).includes('Updated fieldwork'));
   await changeAccess(chief,{id:'writer',...await read(chief,'deskAccounts','writer')},{role:'admin'});
   const editor = await connect('writer');
   const values = {title:'Notes from the coast',summary:'Field notes',slug:'coast',body:'## Notes\n\nSome text.',date:'2025-05-10',toc:true};
@@ -392,10 +397,36 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   const snapshot = await git.snapshot();
   assert.ok((await snapshot.text(path)).includes(p.handle));
   assert.ok(snapshot.files.has(imagePath));
+  const guestEdit = await enqueue(editor,'article',{path,sha:snapshot.files.get(path),values:{...values,title:'Guest revision'}});
+  await publish();
+  assert.equal((await read(editor,'deskJobs',guestEdit)).state,'committed');
+  const guestSha = (await git.snapshot()).files.get(path);
+  assert.notEqual(guestSha,snapshot.files.get(path));
+  const personal = '_posts/2025-05-10-owner.md';
+  const ownerValues = {...values,slug:'owner',body:'Personal notes.\n\nauthor_handle: "writer"'};
+  const personalId = await enqueue(chief,'article',{path:personal,sha:null,values:ownerValues});
+  await assert.rejects(read(editor,'deskJobs',personalId),denied);
+  await publish();
+  const original = (await git.snapshot()).files.get(personal);
+  assert.ok(original);
+  const forbiddenUpdate = await enqueue(editor,'article',{path:personal,sha:original,
+    values:{...ownerValues,title:'Attempted overwrite',author_handle:p.handle}});
+  const forbiddenDelete = await enqueue(editor,'delete',{path:personal,sha:original,confirm:personal.slice(7)});
+  await publish();
+  for (const key of [forbiddenUpdate,forbiddenDelete]) {
+    const result = await read(editor,'deskJobs',key);
+    assert.equal(result.state,'failed');
+    assert.match(result.message,/Only the owner/);
+  }
+  assert.equal((await git.snapshot()).files.get(personal),original);
+  const ownerUpdate = await enqueue(chief,'article',{path:personal,sha:original,
+    values:{...ownerValues,title:'Authorized revision'}});
+  await publish();
+  assert.equal((await read(chief,'deskJobs',ownerUpdate)).state,'committed');
   const stale = await enqueue(chief,'delete',{path,confirm:path.slice(7),sha:'0'.repeat(40)});
   const invalid = await enqueue(chief,'delete',{path:'_config.yml',confirm:'_config.yml',sha:null});
-  const update = await enqueue(chief,'article',{path,sha:snapshot.files.get(path),values:{...values,title:'Updated'}});
-  const later = await enqueue(editor,'delete',{path,sha:snapshot.files.get(path),confirm:path.slice(7)});
+  const update = await enqueue(chief,'article',{path,sha:guestSha,values:{...values,title:'Updated'}});
+  const later = await enqueue(editor,'delete',{path,sha:guestSha,confirm:path.slice(7)});
   await changeAccess(chief,{id:'writer',...await read(chief,'deskAccounts','writer')},{role:'member'});
   await publish();
   assert.equal((await read(chief,'deskJobs',id)).state,'deployed');

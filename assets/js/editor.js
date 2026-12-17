@@ -15,6 +15,13 @@
   let storageKey = ownerStorage;
   let cloud, desk, access;
   const queuedPictures = new Map();
+  const guestPaths = new Set([...document.querySelector('#guest-writing-index').content.children].map(el=>el.dataset.path));
+  const portfolio = 'https://ilyasferozi.me';
+  const journal = document.querySelector('#article-destination').dataset.journal;
+  const onJournal = document.documentElement.hasAttribute('data-perspectives-desk');
+  const publishedImage = src => onJournal && src?.startsWith('/source-assets/blog/') ? portfolio + src : src;
+  const canEdit = path => desk.user.owner || guestPaths.has(path);
+  const publicArticle = (path, url = articleUrl(path)) => (guestPaths.has(path) ? journal : portfolio) + url;
   const syncStatus = document.querySelector('#cloud-status');
   const legacyStorageKey = 'ilyasferozi.blog-draft.v1';
   const repository = 'ilyasferozi121-svg/Ilyasferozi.me';
@@ -302,7 +309,7 @@
     const coverUrl = safeImageUrl(fields.cover_image.value);
     cover.hidden = !coverUrl;
     if (coverUrl) {
-      coverImage.src = queuedPictures.get(coverUrl) || coverUrl;
+      coverImage.src = queuedPictures.get(coverUrl) || publishedImage(coverUrl);
       coverImage.alt = fields.cover_alt.value.trim();
     } else coverImage.removeAttribute('src');
     let caption = document.querySelector('#preview-cover-caption');
@@ -316,7 +323,7 @@
     const publication = guest ? 'Perspectives' : 'My Writing';
     destination.textContent = 'Publishing to ' + publication;
     document.querySelector('#preview-publication').textContent = publication;
-    const origin = guest ? destination.dataset.journal : 'https://ilyasferozi.me';
+    const origin = guest ? journal : portfolio;
     document.querySelector('#search-url').textContent = origin + (currentSource?.url || articleUrl(null, [], draftValues()));
     const words = fields.body.value.trim() ? fields.body.value.trim().split(/\s+/).length : 0;
     document.querySelector('#writing-stats').textContent = `${words.toLocaleString()} words · ${words ? Math.max(1, Math.ceil(words / 200)) : 0} min read`;
@@ -325,6 +332,7 @@
       for (const image of previewBody.querySelectorAll('img')) {
         const preview = queuedPictures.get(image.getAttribute('src'));
         if (preview) image.src = preview;
+        else if (onJournal) image.src = publishedImage(image.getAttribute('src'));
       }
     } else {
       const placeholder = document.createElement('p');
@@ -392,7 +400,7 @@
   function runPublishChecks() {
     const knownPaths = new Set([...document.querySelector('#internal-link-select').options].map(option => option.value));
     knownPaths.add(currentSource?.url || articleUrl(null, [], draftValues()));
-    const checks = content.checkContent(draftValues(), { knownPaths, baseUrl: 'https://ilyasferozi.me' });
+    const checks = content.checkContent(draftValues(), { knownPaths, baseUrl: document.querySelector('#search-url').textContent });
     checkList.replaceChildren(...checks.map(check => {
       const item = document.createElement('li');
       item.className = `is-${check.severity === 'error' ? 'error' : 'warning'}`;
@@ -505,7 +513,7 @@
     const internal = document.querySelector('#internal-link-select');
     const existing = new Set([...internal.options].map(option => option.value));
     for (const item of articleEntries) {
-      const url = articleUrl(item.path);
+      const url = publicArticle(item.path);
       if (existing.has(url)) continue;
       const option = new Option(item.path.split('/').at(-1).replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '').replace(/-/g, ' '), url);
       option.dataset.remote = 'true'; internal.append(option); existing.add(url);
@@ -529,7 +537,7 @@
       const tree = await responseJson(response);
       if (generation !== sessionGeneration || requestGeneration !== libraryGeneration || controller.signal.aborted) return;
       if (!Array.isArray(tree.tree) || tree.truncated) throw new GitHubError('GitHub returned an incomplete article index. Open the repository to find articles; this editor will not show a partial list.');
-      articleEntries = tree.tree.filter(item => item.type === 'blob' && validPostPath(item.path) && validSha(item.sha)).sort((a, b) => b.path.localeCompare(a.path));
+      articleEntries = tree.tree.filter(item => item.type === 'blob' && validPostPath(item.path) && canEdit(item.path) && validSha(item.sha)).sort((a, b) => b.path.localeCompare(a.path));
       fillArticleChoices();
       notice.textContent = `${articleEntries.length} article ${articleEntries.length === 1 ? 'file' : 'files'} available. Dates and filenames identify each article.`;
     } catch (error) {
@@ -566,6 +574,9 @@
       const markdown = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, character => character.charCodeAt(0)));
       let parsed;
       try { parsed = content.parsePost(markdown); } catch { throw new GitHubError('This article uses metadata the editor cannot safely change. Download or edit it in GitHub so no fields are lost.'); }
+      if (!desk.user.owner && !parsed.frontmatterLines.some(line => /^author_(handle|credit):/.test(line))) {
+        throw new GitHubError('Only the owner can change personal writing.');
+      }
       const values = cleanValues({ ...parsed.values, date: parsed.values.date || path.slice(7, 17) });
       values.slug ||= path.split('/').at(-1).replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '');
       const existing = draftLibrary.drafts.find(item => item.source?.path === path);
@@ -580,7 +591,8 @@
       const recoverySaved = saveDraft();
       notice.textContent = recoverySaved ? 'Article opened. Draft changes sync privately until you choose Update article.' : 'Article opened, but its browser draft could not be saved. Download your writing before deleting it.';
       const internal = document.querySelector('#internal-link-select');
-      if (![...internal.options].some(option => option.value === item.source.url)) internal.append(new Option(values.title || path, item.source.url));
+      const publishedUrl = publicArticle(path, item.source.url);
+      if (![...internal.options].some(option => option.value === publishedUrl)) internal.append(new Option(values.title || path, publishedUrl));
       return recoverySaved ? cleanSource(currentSource) : null;
     } catch (error) {
       if (generation !== sessionGeneration || draftVersion !== draftGeneration) return;
@@ -972,11 +984,11 @@
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=3');
+      const { openWritingRoom } = await import('./writing-room.js?v=4');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
-        savedLabel: 'Saved in this browser', safeImageUrl, queuedPictures,
+        savedLabel: 'Saved in this browser', safeImageUrl, queuedPictures, publishedImage,
         async uploadImage(file, check, progress) {
           const result = await uploadPicture({ file, progress, responsive: false, plan: image => check(image.src) });
           return result?.attributes.src;
@@ -1048,7 +1060,8 @@
     if (!canChangeDraft()) return;
     const select = document.querySelector('#internal-link-select');
     const url = select.value;
-    if (!url.startsWith('/') || url.startsWith('//') || /[\\\u0000-\u001f]/.test(url)) return;
+    if (!url || /[\\\u0000-\u001f]/.test(url) || url.startsWith('//')) return;
+    if (!url.startsWith('/') && ![portfolio,journal].some(host => url.startsWith(host + '/'))) return;
     const label = fields.body.value.slice(editorSelection.start, editorSelection.end) || select.selectedOptions[0]?.textContent || 'Read more';
     if (editBody(`[${markdownLabel(label)}](${url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`)) document.querySelector('#internal-link-panel').hidden = true;
   });
@@ -1291,7 +1304,9 @@
     if (location.hash === '#new' && hasWriting()) document.querySelector('#new-draft').click();
     if (location.hash === '#drafts') document.querySelector('#writer-library').open = true;
     const path = new URLSearchParams(location.search).get('article');
-    if (path && validPostPath(path)) {
+    if (path && validPostPath(path) && !canEdit(path)) {
+      setPublishMessage('You can only edit Perspectives articles.', true);
+    } else if (path && validPostPath(path)) {
       document.querySelector('#writer-library').open = true;
       await refreshArticles();
       document.querySelector('#published-articles').value = path;
@@ -1311,7 +1326,7 @@
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=2').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=3').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
   })).catch(()=>{

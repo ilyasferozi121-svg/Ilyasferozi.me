@@ -126,7 +126,8 @@ service cloud.firestore {
           || (resource.data.kind == 'profile' && resource.data.status in ['approved','declined'])));
     }
     match /deskJobs/{id} {
-      allow read: if editor();
+      // Publication payloads can contain an unpublished personal article.
+      allow read: if editor() && (owner() || resource.data.actor == request.auth.uid);
       allow create: if editor() && id.matches('^[a-f0-9-]{36}$')
         && request.resource.data.keys().hasOnly(['actor','kind','payload','state','created'])
         && request.resource.data.actor == request.auth.uid
@@ -134,7 +135,8 @@ service cloud.firestore {
         && request.resource.data.payload is map
         && request.resource.data.kind in ['review','article','delete','picture','profile','remove','guest'];
       match /parts/{part} {
-        allow get: if editor();
+        allow get: if editor() && (owner()
+          || get(/databases/$(database)/documents/deskJobs/$(id)).data.actor == request.auth.uid);
         allow create: if editor() && part.matches('^[0-9]{1,2}$') && int(part) < 16
           && !exists(/databases/$(database)/documents/deskJobs/$(id))
           && getAfter(/databases/$(database)/documents/deskJobs/$(id)).data.kind == 'picture'
