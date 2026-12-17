@@ -116,6 +116,7 @@ description: A sample for the test
         assert 'http-equiv="refresh"' not in shell
         for build_dir, prefix in [(fallback, "/perspectives"), (publication, "")]:
             desk = page(build_dir, route)
+            assert '<meta name="referrer" content="strict-origin">' in desk
             assert desk.count("data-google-login") == int(route == "profile")
             assert f'class="brand" href="{prefix}/"' in desk and "perspectives/desk.css" in desk
             for target in ("articles", "topics", "about", "write-for-us"):
@@ -167,9 +168,12 @@ description: A sample for the test
     assert f'href="{ORIGIN}/profile/"' in page(live, "recover")
     archive = page(live, "recover/library")
     assert 'draft-library.js' in archive and 'account-nav' not in archive and 'desk-redirect.js' not in archive
+    assert '<meta name="referrer" content="strict-origin">' in archive
+    assert '<meta name="referrer" content="no-referrer">' in page(live, "recover")
     assert 'desk-firebase-config' not in page(live, "recover")
     for route in ["profile", "admin", "write", "contribute"]:
         redirect = page(live,route)
+        assert '<meta name="referrer" content="no-referrer">' in redirect
         assert f'href="{ORIGIN}/{route}/"' in redirect and 'desk-redirect.js' in redirect
         assert 'desk-firebase-config' not in redirect
     assert not any("guest-" in url or "retained" in url or "/authors/" in url or "/perspectives/" in url

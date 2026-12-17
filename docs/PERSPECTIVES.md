@@ -34,6 +34,24 @@ perspectives_url: https://perspectives.ilyasferozi.me
 
 The main site will then link directly to the subdomain and redirect old publication URLs there. Bookmarks for /profile/, /contribute/, /write/ and /admin/ keep recognized sections and article IDs. Arbitrary query strings and fragments are dropped. The publication build strips the /perspectives prefix, keeps /authors/ and guest /blogs/ paths, and creates its own sitemap. If the subdomain becomes unavailable, remove the setting and rebuild the portfolio to restore local publication pages.
 
+## Restrict the Firebase browser key
+
+The [Firebase web key](https://firebase.google.com/docs/projects/api-keys) identifies the project in the browser. Google sign-in and the published Firestore rules control access to accounts, drafts and approvals. The publishing service uses a separate identity.
+
+After both sites have deployed the `strict-origin` policy, open [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials?project=my-website-86ff5) and select the browser key used by this web app. Record its current restrictions first. Under **Application restrictions → Websites**, add these three entries individually.
+
+```text
+https://perspectives.ilyasferozi.me/*
+https://ilyasferozi.me/*
+https://my-website-86ff5.firebaseapp.com/*
+```
+
+Perspectives hosts sign-in and the writing desk. The portfolio checks existing sessions for draft recovery. Firebase hosts the Google sign-in helper. These requests need an origin, so the desk and library use `strict-origin` to keep paths and query parameters out of the referrer.
+
+Keep API restrictions in place. Check that Firebase Authentication can use Identity Toolkit and Token Service and that Firestore is available. Review any other apps using this key before removing allowed APIs. Avoid sharing this key with unrelated paid services.
+
+Save and allow up to five minutes. Keep an existing session open and try [signing in](https://perspectives.ilyasferozi.me/profile/) in a separate private window. Confirm your role and open your draft list. If sign-in fails after this change, restore the previous website setting and check the blocked origin before retrying. Keep the API restrictions intact.
+
 ## Operations and verification
 
 The second workflow checks public main on a ten-minute schedule and skips deployment if the revision is already live. Set up the [backup timer](BACKUP-TIMER.md) to catch missed checks. GitHub can delay scheduled jobs or disable them after prolonged inactivity. Run the workflow manually to publish immediately or re-enable it in Actions. For urgent corrections or removals, check the public URL after both workflows complete.

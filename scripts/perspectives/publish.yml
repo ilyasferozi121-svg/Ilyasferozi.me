@@ -192,9 +192,13 @@ jobs:
             grep -Fq "<link rel=\"canonical\" href=\"$ORIGIN$path\">" page.html
           done
           for path in /profile/ /admin/ /write/ /contribute/; do
-            curl -fsS --max-time 12 "$ORIGIN$path" -o page.html
+            curl -fsS --max-time 12 "$ORIGIN$path?check=$REVISION" -o page.html
             grep -Fq 'data-perspectives-desk' page.html
             grep -Fq 'id="desk-firebase-config"' page.html
+            if ! grep -Fq '<meta name="referrer" content="strict-origin">' page.html; then
+              echo "::error::Missing origin-only referrer policy on $path. Check Firebase sign-in compatibility."
+              exit 1
+            fi
             grep -Fq 'content="noindex,follow"' page.html
             if [ "$path" = /profile/ ]; then
               grep -Fq 'data-google-login' page.html
@@ -203,6 +207,7 @@ jobs:
               exit 1
             fi
           done
+          echo "::notice::All four writing desk pages use the strict-origin referrer policy."
           curl -fsS --max-time 12 "$ORIGIN/sitemap.xml" -o sitemap.xml
           grep -Fq "<loc>$ORIGIN/</loc>" sitemap.xml
           # Check public author links with no credentials, following only local paths.
@@ -240,6 +245,12 @@ jobs:
               ! grep -Fq 'data-google-login' redirect.html || exit 1
             done
             echo "::notice::The public portfolio and all four old desk URLs point to Perspectives."
+            if curl -fsS --max-time 12 "$base/recover/library/?check=$REVISION" -o archive.html &&
+               grep -Fq '<meta name="referrer" content="strict-origin">' archive.html; then
+              echo "::notice::The portfolio draft library also uses the strict-origin referrer policy."
+            else
+              echo "::warning::Could not confirm the draft library referrer policy. Check the portfolio deployment."
+            fi
           else
             echo "::warning::The portfolio is still serving its previous navigation. Check deployment and caching."
           fi
