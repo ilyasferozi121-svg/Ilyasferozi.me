@@ -288,7 +288,7 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
 });
 
 import { firestore, github, RemoteError } from '../publisher/storage.mjs';
-import { run } from '../publisher/run.mjs';
+import { run, runWithRetry } from '../publisher/run.mjs';
 import { DraftCloud } from '../../assets/js/draft-cloud.js';
 import { execFileSync } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
@@ -315,6 +315,26 @@ test('Publisher pins GitHub tree reads to the commit and keeps API errors privat
     error.message === 'GitHub read Pages build returned HTTP 403');
 });
 
+test('publisher retries transient failures with a limit and never sends credentials to public Pages',async t=>{
+  const delays = [];
+  let calls = 0;
+  await runWithRetry(async () => {
+    if (++calls < 3) throw new RemoteError('service',503);
+  },async delay => delays.push(delay));
+  assert.deepEqual(delays,[5000,20000]);
+  let attempts = 0;
+  await assert.rejects(runWithRetry(async ()=>{ attempts++; throw new Error('offline'); },async()=>{}));
+  assert.equal(attempts,3);
+  const git = github('fixture');
+  t.mock.method(globalThis,'fetch',async (url,init)=>{
+    assert.equal(new URL(url).origin,'https://perspectives.ilyasferozi.me');
+    assert.equal(init.headers,undefined);
+    assert.equal(init.redirect,'error');
+    return new Response('an HTML error page');
+  });
+  await assert.rejects(git.perspectivesRevision(),/Invalid Perspectives revision/);
+});
+
 // An isolated branch exercises the real Firestore REST adapter and Git blob
 // hashes, with no repository credentials or network access beyond localhost.
 async function branch(t) {
@@ -330,6 +350,7 @@ async function branch(t) {
   const head = () => git('rev-parse','HEAD');
   return {
     pages: async()=>({status:'built',commit:head()}),
+    async perspectivesRevision() { return this.release || head(); },
     async snapshot() {
       const tree = git('ls-tree','-r','HEAD');
       const files = new Map(tree ? tree.split('\n').map(line=>[line.split('\t')[1],line.split('\t')[0].split(' ')[2]]) : []);
@@ -349,7 +370,7 @@ async function branch(t) {
       git('update-ref','HEAD',sha,head());
       if (this.interrupt) { this.interrupt=false; throw new Error('Simulated connection loss'); }
     },
-    async contains(sha) { return git('merge-base',sha,'HEAD')===sha; },
+    async contains(sha,branch='HEAD') { return git('merge-base',sha,branch)===sha; },
     count:()=>Number(git('rev-list','--count','HEAD'))
   };
 }
@@ -381,10 +402,18 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   assert.equal(approved.status,'approved');
   const file = approved.publicationPath;
   assert.ok((await (await git.snapshot()).text(file)).includes(p.handle));
+  git.release = (await git.snapshot()).head;
   const revision = await enqueue(chief,'guest',{id:article.id,version:approved.version,
     sha:(await git.snapshot()).files.get(file),data:{...post,title:'Updated fieldwork'}});
   await publish();
-  assert.equal((await read(chief,'deskJobs',revision)).state,'committed');
+  await publish();
+  const waiting = await read(chief,'deskJobs',revision);
+  assert.equal(waiting.state,'committed');
+  assert.equal(waiting.target,'perspectives');
+  assert.match(waiting.message,/Waiting for the Perspectives/);
+  git.release = null;
+  await publish();
+  assert.equal((await read(chief,'deskJobs',revision)).state,'deployed');
   assert.ok((await (await git.snapshot()).text(file)).includes('Updated fieldwork'));
   await changeAccess(chief,{id:'writer',...await read(chief,'deskAccounts','writer')},{role:'admin'});
   const editor = await connect('writer');
@@ -459,6 +488,7 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
     values:{...ownerValues,title:'Authorized revision'}});
   await publish();
   assert.equal((await read(chief,'deskJobs',ownerUpdate)).state,'committed');
+  assert.equal((await read(chief,'deskJobs',ownerUpdate)).target,'portfolio');
   const stale = await enqueue(chief,'delete',{path,confirm:path.slice(7),sha:'0'.repeat(40)});
   const invalid = await enqueue(chief,'delete',{path:'_config.yml',confirm:'_config.yml',sha:null});
   const update = await enqueue(chief,'article',{path,sha:guestSha,values:{...values,title:'Updated'}});

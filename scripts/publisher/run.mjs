@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { setTimeout as wait } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { Conflict, PublisherError, RemoteError, firestore, github } from './storage.mjs';
 import { planChanges, privileges } from './changes.mjs';
@@ -67,7 +68,7 @@ export async function processJob(db,git,job,ownerHash) {
     if (!commit || job.data.parent !== snapshot.head) {
       commit = await git.prepare(snapshot,result.changes,id);
       finish = result.finish;
-      await db.write(patch(job,{commit,finish,parent:snapshot.head}));
+      await db.write(patch(job,{commit,finish,parent:snapshot.head,target:result.target}));
       job = await db.read(job.path);
     }
     try {
@@ -88,33 +89,65 @@ export async function processJob(db,git,job,ownerHash) {
   await db.write(...finish,patch(job,{state:'committed',commit,finish:[]}));
 }
 
-export async function run(db,git,ownerHash) {
+// A portfolio build alone does not establish that a guest profile or article
+// has reached the publication. Older jobs lack a target, so check both sites.
+async function confirmDeployments(db, git, jobs) {
+  if (!jobs.length) return 0;
   const pages = await git.pages();
+  let live, deployed = 0;
+  for (const job of jobs) {
+    const {commit, target, kind, message} = job.data;
+    let note = '';
+    if (pages.status === 'errored') note = 'Portfolio build failed. Check GitHub Pages.';
+    else if (pages.status !== 'built' || !await git.contains(commit,pages.commit))
+      note = 'Waiting for the portfolio build.';
+    else if (target !== 'portfolio' && kind !== 'picture') {
+      live ??= await git.perspectivesRevision();
+      if (commit !== live && !await git.contains(commit,live))
+        note = 'Waiting for the Perspectives deployment.';
+    }
+    if (!note) {
+      await db.write(patch(job,{state:'deployed',message:''}));
+      deployed++;
+    } else if (note !== message) await db.write(patch(job,{message:note}));
+  }
+  return deployed;
+}
+
+export async function run(db,git,ownerHash) {
   const status = await db.read(heartbeat);
   if (!status?.data.ready) {
     await git.snapshot();
     await migrate(db);
   }
-  const jobs = await db.query('deskJobs','state',['processing','queued','committed'],100);
-  let deferred;
+  // Committed jobs waiting for the CDN must never crowd out new approvals.
+  const jobs = await db.query('deskJobs','state',['processing','queued'],100);
+  let deferred, deployed = 0;
   const priority = row => row.data.state === 'processing' ? 0 : row.data.kind === 'picture' ? 1 : 2;
   jobs.sort((a,b)=>priority(a)-priority(b) || a.data.created-b.data.created);
-  for (const job of jobs) {
-    try {
-      if (job.data.state === 'committed') {
-        if (pages.status === 'built' && await git.contains(job.data.commit,pages.commit))
-          await db.write(patch(job,{state:'deployed',message:''}));
-        else if (pages.status === 'errored' && !job.data.message)
-          await db.write(patch(job,{message:'Pages build failed. Inspect GitHub Pages and rebuild.'}));
-      } else await processJob(db,git,job,ownerHash);
-    } catch (error) {
-      // Remote errors are retryable. Never log tokens, request bodies or submitted text.
-      deferred = error instanceof PublisherError ? error.message : 'connection or revision conflict';
-      break;
-    }
+  try {
+    const pending = await db.query('deskJobs','state',['committed'],100);
+    for (const job of jobs) await processJob(db,git,job,ownerHash);
+    deployed = await confirmDeployments(db,git,pending);
+  } catch (error) {
+    // Never include request bodies, author identities or tokens in Actions logs.
+    deferred = error instanceof PublisherError ? error.message : 'connection or revision conflict';
   }
   await db.write({path:heartbeat,data:{ready:true,checked:new Date(),failures:deferred ? 1 : 0}});
   if (deferred) throw new PublisherError('Publisher must retry a deferred job. ' + deferred);
+  return {checked:jobs.length,deployed};
+}
+
+export async function runWithRetry(task, pause = wait) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await task(); }
+    catch (error) {
+      if (attempt >= 2 || (error instanceof RemoteError &&
+        error.status < 500 && ![408,409,429].includes(error.status))) throw error;
+      // Reload jobs and saved commit IDs before retrying a lost response.
+      await pause([5000,20000][attempt]);
+    }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -124,7 +157,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!GOOGLE_ACCESS_TOKEN || !GH_APP_TOKEN || GITHUB_REPOSITORY !== 'ilyasferozi121-svg/Ilyasferozi.me' ||
         GITHUB_REF !== 'refs/heads/main' || config.projectId !== 'my-website-86ff5')
       throw new PublisherError('Publisher configuration missing or unexpected deployment target');
-    await run(firestore(config.projectId,GOOGLE_ACCESS_TOKEN),github(GH_APP_TOKEN),config.reviewerHash);
+    const db = firestore(config.projectId,GOOGLE_ACCESS_TOKEN);
+    const git = github(GH_APP_TOKEN);
+    const result = await runWithRetry(() => run(db,git,config.reviewerHash));
+    console.log('::notice::Queue check finished. Requests checked: ' + result.checked +
+      '. Deployments confirmed: ' + result.deployed + '.');
   } catch (error) {
     const message = error instanceof PublisherError ? error.message :
       error.name === 'TimeoutError' ? 'Publisher request timed out' : 'Unexpected publisher error';

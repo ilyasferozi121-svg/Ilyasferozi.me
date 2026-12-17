@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '12,27,42,57 * * * *'
+    - cron: '6,16,26,36,46,56 * * * *'
 permissions: {}
 concurrency:
   group: perspectives-pages
@@ -60,7 +60,7 @@ jobs:
           revision=$(git rev-parse HEAD)
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            live=$(curl --fail --silent --max-time 12 https://perspectives.ilyasferozi.me/revision.txt || true)
+            live=$(curl --fail --silent --max-time 12 "https://perspectives.ilyasferozi.me/revision.txt?check=$revision" || true)
             if [ "$revision" = "$live" ]; then exit 0; fi
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -133,8 +133,8 @@ jobs:
         run: |
           host=perspectives.ilyasferozi.me
           if ! getent ahosts "$host" >/dev/null; then
-            echo "::warning::The publication domain does not resolve yet. Check the perspectives CNAME."
-            exit 0
+            echo "::error::The publication domain does not resolve. Check the Perspectives CNAME."
+            exit 1
           fi
           if curl -fsS --retry 2 --max-time 12 --output /dev/null "$ORIGIN/"; then
             echo "HTTPS connection verified."
@@ -172,7 +172,8 @@ jobs:
               22) echo "::warning::HTTPS connected but the homepage returned an HTTP error. Check the Pages deployment." ;;
               *) echo "::warning::The HTTPS check failed with curl error $failure. Retry after DNS and certificate provisioning." ;;
             esac
-            exit 0
+            echo "::error::The public HTTPS check failed. Check Pages before relying on this release."
+            exit 1
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Verify the deployed revision and public pages
@@ -195,7 +196,37 @@ jobs:
             grep -Fq 'data-perspectives-desk' page.html
             grep -Fq 'id="desk-firebase-config"' page.html
             grep -Fq 'content="noindex,follow"' page.html
+            if [ "$path" = /profile/ ]; then
+              grep -Fq 'data-google-login' page.html
+            elif grep -Fq 'data-google-login' page.html; then
+              echo "::error::Unexpected duplicate sign-in form on $path"
+              exit 1
+            fi
           done
           curl -fsS --max-time 12 "$ORIGIN/sitemap.xml" -o sitemap.xml
           grep -Fq "<loc>$ORIGIN/</loc>" sitemap.xml
           echo "Verified the public HTTPS pages, writing desk routes, sitemap and revision $REVISION." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check portfolio HTTPS and the connection to Perspectives
+        run: |
+          base=https://ilyasferozi.me
+          if ! curl -fsS --retry 2 --max-time 15 "$base/?check=$REVISION" -o portfolio.html; then
+            echo "::warning::The portfolio HTTPS page could not be verified. Check its Pages certificate and DNS."
+            exit 0
+          fi
+          echo "::notice::The portfolio is reachable over HTTPS."
+          redirect=$(curl -sS --max-time 10 -o /dev/null -w '%{redirect_url}' http://ilyasferozi.me/ || true)
+          if [ "$redirect" != "$base/" ]; then
+            echo "::warning::Check Enforce HTTPS in the portfolio Pages settings. A server redirect was not detected."
+          fi
+          if grep -Fq "href=\"$ORIGIN/\"" portfolio.html && ! grep -Fq 'id="desk-firebase-config"' portfolio.html; then
+            for path in /profile/ /admin/ /write/ /contribute/; do
+              curl -fsS --max-time 12 "$base$path?check=$REVISION" -o redirect.html
+              grep -Fq "id=\"new-desk\" href=\"$ORIGIN$path\"" redirect.html
+              grep -Fq 'desk-redirect.js' redirect.html
+              ! grep -Fq 'data-google-login' redirect.html || exit 1
+            done
+            echo "::notice::The public portfolio and all four old desk URLs point to Perspectives."
+          else
+            echo "::warning::The portfolio is still serving its previous navigation. Check deployment and caching."
+          fi

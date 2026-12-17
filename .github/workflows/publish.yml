@@ -1,8 +1,13 @@
 name: Editorial publishing
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '2,12,22,32,42,52 * * * *'
   workflow_dispatch:
+    inputs:
+      verify_rules:
+        description: Compare the deployed Firestore rules with the current template
+        type: boolean
+        default: false
 permissions:
   contents: read
   id-token: write
@@ -56,3 +61,13 @@ jobs:
         env:
           GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
           GH_APP_TOKEN: ${{ steps.github-app.outputs.token }}
+      - name: Compare published Firestore rules (optional read-only check)
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_rules
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          if node scripts/publisher/check-rules.mjs; then
+            echo "::notice::Published Firestore rules match the tested owner rules."
+          else
+            echo "::warning::Rules comparison unavailable or mismatched. Use Account security to verify the rules."
+          fi

@@ -75,8 +75,9 @@ description: A sample for the test
     fallback, raw, live, publication = [base / name for name in ("fallback", "raw", "live", "export")]
     # Always exercise the pre-launch layout, even after the live domain is enabled.
     local = base / "fallback.yml"
-    local.write_text("perspectives_url: null")
-    build("_config.yml," + str(local), fallback)
+    # Jekyll skips null values when merging configuration overlays.
+    local.write_text(re.sub(r"(?m)^perspectives_url:.*$", "", Path("_config.yml").read_text()))
+    build(str(local), fallback)
     home = page(fallback, "")
     library = page(fallback, "blogs")
     assert "Title owner-last" in home and "Title owner-mid" in home and "Title owner-first" not in home

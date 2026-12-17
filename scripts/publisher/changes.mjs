@@ -93,22 +93,23 @@ async function image(db,snapshot,id,p) {
   check(bytes.length <= 3145728 && bytes.toString('base64') === b64 && format && path.endsWith('.'+format.extension));
   const size = media.headerDimensions(bytes,format);
   if (size) media.checkDimensions(size.width,size.height);
-  return {changes:[{path,bytes}], finish:parts.map(part=>({path:part.path}))};
+  return {target:'portfolio', changes:[{path,bytes}], finish:parts.map(part=>({path:part.path}))};
 }
 
 export async function planChanges(db,snapshot,job,ownerHash) {
   const {kind,payload:p,actor,created} = job.data;
   const id = job.path.split('/')[1];
   const editor = await privileges(db,actor,ownerHash);
-  let changes = [], finish = [];
+  let changes = [], finish = [], targetSite = 'perspectives';
   if (kind === 'picture') return image(db,snapshot,id,p);
   if (kind === 'article' || kind === 'delete') {
     const path = clean(p.path,post);
     expected(snapshot,path,p.sha);
-    const original = p.sha && (!editor.owner || kind === 'article') ? await snapshot.text(path) : null;
+    const original = p.sha ? await snapshot.text(path) : null;
+    const byline = guestCredit(original);
+    if (!byline) targetSite = 'portfolio';
     if (!editor.owner) {
       check(p.sha, 'Submit your own articles for independent review.');
-      const byline = guestCredit(original);
       check(byline, 'Only the owner can change personal writing.');
       // An unlinked credit cannot establish independent authorship.
       check(byline.handle && byline.handle !== editor.profile.handle,
@@ -186,5 +187,5 @@ export async function planChanges(db,snapshot,job,ownerHash) {
       finish.push({...record,data:{status:'removed'}});
     }
   } else throw new Conflict('Unknown job type.');
-  return {changes,finish};
+  return {changes,finish,target:targetSite};
 }

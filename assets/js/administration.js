@@ -345,7 +345,21 @@ function queuePanel(jobs, compact = false) {
   const box = panel(compact?'Recent publications':'Publishing queue');
   const pulse = desk.publisherStatus;
   const state = 'Publisher · ' + publisherState(pulse);
-  box.append(el('p',state+' · '+(date(pulse?.checked) || 'No check yet')+'. GitHub checks every 15 minutes. Runs can be delayed.'));
+  box.append(el('p',state+' · '+(date(pulse?.checked) || 'No check yet')));
+  if (!compact) {
+    box.append(el('p','GitHub schedules checks every 10 minutes. Committed work is saved in GitHub. Deployed means the public site has caught up.'));
+    if (desk.user.owner) {
+      const help = el('details');
+      const actions = el('div','','ed-actions');
+      actions.append(link('Editorial publishing',repo+'/actions/workflows/publish.yml'),
+        link('Publish Perspectives','https://github.com/ilyasferozi121-svg/Perspectives/actions/workflows/publish.yml'),
+        link('Backup timer setup',repo+'/blob/main/docs/BACKUP-TIMER.md'));
+      help.open = ['Overdue','Retry pending'].includes(publisherState(pulse));
+      help.append(el('summary','Delayed publication?'),
+        el('p','For queued work, open Editorial publishing and choose Run workflow on main. If a guest article or profile is waiting for deployment, run Publish Perspectives. Refresh here after the next check.'),actions);
+      box.append(help);
+    }
+  }
   if (!jobs.length) box.append(el('p','No publication requests yet.'));
   for (const job of jobs.slice(0,compact?5:50)) {
     const title = {article:'Article',review:'Approved submission',delete:'Article removal',picture:'Picture',
@@ -359,7 +373,8 @@ function queuePanel(jobs, compact = false) {
       retry && button('Retry',async()=>{await enqueue(desk,job.kind,p); await render();})));
   }
   const actions = el('div','','ed-actions');
-  actions.append(again(), compact ? link('View queue','#queue') : link('Workflow runs',repo+'/actions/workflows/publish.yml'));
+  actions.append(again());
+  if (compact) actions.append(link('View queue','#queue'));
   box.append(actions);
   return box;
 }

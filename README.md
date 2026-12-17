@@ -28,13 +28,13 @@ The transparent portrait favicon is available at `/favicon.ico` and `/favicon.pn
 
 ## Guest authors and editorial review
 
-Open **Perspectives** from the portfolio and choose **Sign in** to open [My profile](https://ilyasferozi.me/profile/). The portfolio stays public even when you are signed in. The same navigation works before and after the [subdomain move](docs/PERSPECTIVES.md). The profile page is the single Google sign-in screen. Bookmarks for private tools return you to an allowed destination after sign-in. The account menu uses the approved site picture, then the Google picture or initials. New sign-ins remember this browser by default. On a shared device, uncheck **Remember me on this device** to limit sign-in to the current tab. You can change this setting at the bottom of **My profile**. Choose **Sign out** from the photo menu when finished.
+Open **Perspectives** from the portfolio and choose **Sign in** to open [My profile](https://perspectives.ilyasferozi.me/profile/). The portfolio stays public even when you are signed in. Existing account bookmarks redirect to the [Perspectives subdomain](docs/PERSPECTIVES.md). The profile page is the single Google sign-in screen. Bookmarks for private tools return you to an allowed destination after sign-in. The account menu uses the approved site picture, then the Google picture or initials. New sign-ins remember this browser by default. On a shared device, uncheck **Remember me on this device** to limit sign-in to the current tab. You can change this setting at the bottom of **My profile**. Choose **Sign out** from the photo menu when finished.
 
 New users can apply to write. Approved contributors can edit their profile, save drafts, check feedback and submit articles. Administrators also get the editorial dashboard and publishing tools. Only the owner can appoint administrators or change personal portfolio articles. Administrators submit their own articles and profile changes for another editor to review. Each approved author has a homepage at `/authors/<handle>/`.
 
-Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. The [contributor guide](docs/CONTRIBUTORS.md) also covers the earlier review system.
+Use the [Google Apps Script backup timer](docs/BACKUP-TIMER.md) to catch delayed publishing runs. Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. The [contributor guide](docs/CONTRIBUTORS.md) also covers the earlier review system.
 
-With a local Jekyll build, Python Playwright and Chromium installed, run `python3 scripts/check-session.py _site` to test the public portfolio, sign-in restoration and navigation on mobile and desktop before the move. For the subdomain setup, pass the exported publication directory first and the rebuilt portfolio directory second. The test serves the local build and simulates authentication and storage requests.
+Build the portfolio and [export Perspectives](docs/PERSPECTIVES.md#operations-and-verification) locally. Use Python Playwright and Chromium to run `python3 scripts/check-session.py "$out/public" _site` against both builds. It checks mobile and desktop navigation, session restoration, bookmark redirects and draft recovery using simulated accounts.
 
 ## Full-screen article editor
 
@@ -44,7 +44,7 @@ The visual editor uses ProseMirror and the guest renderer uses markdown-it. GitH
 
 ## Administrator writing desk
 
-Open [Administration](https://ilyasferozi.me/admin/) with the existing Google reviewer account. The [writing desk](https://ilyasferozi.me/write/) supports full-screen editing, cloud sync, revision snapshots and Markdown backups. After activation, GitHub Actions publishes approved work through a repository-scoped GitHub App. Sign-in uses Google for owners, administrators and authors. The website never needs a GitHub token for sign-in or publication.
+Open [Administration](https://perspectives.ilyasferozi.me/admin/) with the existing Google reviewer account. The [writing desk](https://perspectives.ilyasferozi.me/write/) supports full-screen editing, cloud sync, revision snapshots and Markdown backups. After activation, GitHub Actions publishes approved work through a repository-scoped GitHub App. Sign-in uses Google for owners, administrators and authors. The website never needs a GitHub token for sign-in or publication.
 
 Blog cards on Blogs, the homepage, and related reading share `_includes/post-thumbnail.html`: cover image first, then the first body image, then a decorative placeholder. Responsive cover/body image attributes are reused, and a small self-hosted script reveals the placeholder when an image request fails.
 

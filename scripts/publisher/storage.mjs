@@ -106,6 +106,16 @@ export function github(token) {
       const result = await request('compare commits','compare/'+sha+'...'+branch+'?per_page=1');
       return ['identical','ahead'].includes(result.status);
     },
-    async pages() { return request('read Pages build','pages/builds/latest'); }
+    async pages() { return request('read Pages build','pages/builds/latest'); },
+    async perspectivesRevision() {
+      // This file is public. Never forward either service credential to Pages.
+      const response = await fetch('https://perspectives.ilyasferozi.me/revision.txt?check=' + Date.now(), {
+        redirect:'error', signal:AbortSignal.timeout(12000)
+      });
+      if (!response.ok) throw new RemoteError('Perspectives release check', response.status);
+      const sha = (await response.text()).trim();
+      if (!/^[a-f0-9]{40}$/.test(sha)) throw new PublisherError('Invalid Perspectives revision');
+      return sha;
+    }
   };
 }

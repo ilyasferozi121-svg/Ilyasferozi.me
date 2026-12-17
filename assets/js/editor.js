@@ -1340,7 +1340,7 @@
     document.querySelector('.library-note').firstChild.textContent = 'Your drafts and snapshots sync to your private account. ';
     document.querySelector('[for="saved-drafts"]').textContent = 'My drafts';
     document.querySelector('#article-upload .field-hint').textContent = 'PNG, JPEG, GIF or WebP up to 3 MB. Images are queued for public release even if the article is still a draft.';
-    document.querySelector('.publishing-hint').textContent = 'GitHub checks the queue every 15 minutes. Deployment can take longer.';
+    document.querySelector('.publishing-hint').textContent = 'GitHub schedules a check every 10 minutes. Follow publication in the dashboard queue.';
     setPublishingBusy(false);
     restoreDraft();
     if (!library.revision && hasWriting()) saveDraft();

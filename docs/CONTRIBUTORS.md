@@ -1,10 +1,10 @@
 # Contributor desk
 
-Use [Write with us](https://ilyasferozi.me/contribute/) over HTTPS. Sign in with Google for private drafts, profile requests and article submissions. Approved profiles have homepages at `/authors/<handle>/`. See [Google administration](ADMIN.md) for the owner setup and publisher.
+Use [Write with us](https://perspectives.ilyasferozi.me/contribute/) over HTTPS. Sign in with Google for private drafts, profile requests and article submissions. Approved profiles have homepages at `/authors/<handle>/`. See [Google administration](ADMIN.md) for the owner setup and publisher.
 
 ### Write with Google
 
-Open **Perspectives** from the portfolio. Choose **Sign in** in the Perspectives header, then **Continue with Google** and choose a verified account. New sign-ins remember this browser by default. Uncheck **Remember me on this device** on shared devices. You can also change this setting at the bottom of **My profile** without signing in again. Your picture opens a menu with **My profile** and **Sign out**. Use [My profile](https://ilyasferozi.me/profile/) to check your application status, drafts, submissions and feedback. Only your approved author page and published articles are public.
+Open **Perspectives** from the portfolio. Choose **Sign in** in the Perspectives header, then **Continue with Google** and choose a verified account. New sign-ins remember this browser by default. Uncheck **Remember me on this device** on shared devices. You can also change this setting at the bottom of **My profile** without signing in again. Your picture opens a menu with **My profile** and **Sign out**. Use [My profile](https://perspectives.ilyasferozi.me/profile/) to check your application status, drafts, submissions and feedback. Only your approved author page and published articles are public.
 
 Choose **Complete your profile** to fill out the application. Select **Save draft** to resume on another device or **Submit for review** to send the current version to the editor. Use **Refresh** to check for feedback. After your profile is approved, choose **New article**. Authors using Google never need a GitHub account, repository or access token.
 
@@ -29,7 +29,7 @@ The browser compresses a copy to JPEG and strips the original file metadata. Tra
 
 ### Add or change your profile picture
 
-1. Sign in at [Write with us](https://ilyasferozi.me/contribute/) using the account you used for your profile. Choose **Choose picture** on a new profile, or **Add profile picture** or **Change profile picture** on an existing one.
+1. Sign in at [Write with us](https://perspectives.ilyasferozi.me/contribute/) using the account you used for your profile. Choose **Choose picture** on a new profile, or **Add profile picture** or **Change profile picture** on an existing one.
 2. Select your own JPG, PNG or WebP file, up to 12 MB and at least 128 pixels wide and tall. Adjust the zoom and position. **Undo** returns to the picture you had when you opened the form.
 3. You can save a draft without a picture. A picture is required to submit a new or updated profile. Select **Submit for review**.
 4. Your current picture stays public while the editor reviews your changes. Once approved, the new picture appears in the [author directory](https://ilyasferozi.me/authors/) and on your author page. If a profile is already in review, wait for the editor's decision before submitting another version.
@@ -38,7 +38,7 @@ The browser creates a compressed square JPEG from your crop. Only that square is
 
 ### Review and publish
 
-Sign in with an administrator Google account and choose **Review inbox**. Request changes or decline with feedback. **Approve and publish** locks the reviewed version and sends it to the publishing queue. Follow progress in the [editorial dashboard](https://ilyasferozi.me/admin/#queue). Contributors cannot approve their own submissions.
+Sign in with an administrator Google account and choose **Review inbox**. Request changes or decline with feedback. **Approve and publish** locks the reviewed version and sends it to the publishing queue. Follow progress in the [editorial dashboard](https://perspectives.ilyasferozi.me/admin/#queue). Contributors cannot approve their own submissions.
 
 ### Manage authors
 

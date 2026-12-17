@@ -1,6 +1,6 @@
 # Connect Google administration to GitHub Pages
 
-Open [Editorial dashboard](https://ilyasferozi.me/admin/) with the **same Google account that reviews contributions today**. The dashboard recognizes the existing reviewer as permanent owner. It will show the setup panel until the new rules and publisher are connected. Complete owner setup before inviting writers.
+Open [Editorial dashboard](https://perspectives.ilyasferozi.me/admin/) with the **same Google account that reviews contributions today**. The dashboard recognizes the existing reviewer as permanent owner. It will show the setup panel until the new rules and publisher are connected. Complete owner setup before inviting writers.
 
 This installation uses the existing Firebase Spark project `my-website-86ff5` and the public GitHub Pages repository. It uses neither Cloud Functions nor Firebase Storage. No DNS change is needed. Keep this Firestore database dedicated to the site. The publisher has database access, including private data, so restrict who can edit the workflow and its code on main.
 
@@ -39,14 +39,14 @@ For the [Perspectives migration](PERSPECTIVES.md), keep the same project, publis
 
 1. Confirm that [Editorial publishing](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/actions/workflows/publish.yml) appears in Actions and that repository Actions are enabled. If the workflow file was excluded by an integration permission, add the supplied workflow file at `.github/workflows/publish.yml` on main first.
 2. Resolve any interrupted publications and keep a backup of local drafts. Keep a copy of your existing [Firestore rules](https://console.firebase.google.com/project/my-website-86ff5/firestore/rules).
-3. Open [the dashboard](https://ilyasferozi.me/admin/) in your original reviewer account. Choose **Copy rules**. In the dedicated project, replace the previous desk rules with the personalized rules and click **Publish**. If there are unrelated collections, merge their policies first. Never publish the raw template with the placeholder owner ID.
+3. Open [the dashboard](https://perspectives.ilyasferozi.me/admin/) in your original reviewer account. Choose **Copy rules**. In the dedicated project, replace the previous desk rules with the personalized rules and click **Publish**. If there are unrelated collections, merge their policies first. Never publish the raw template with the placeholder owner ID.
 4. Create the Actions repository variable **DESK_ENABLED** with value `true`. Choose **Run workflow** on **main** in Editorial publishing. The first successful run registers existing profiles and pending submissions, preserves suspensions and writes a private health record. No automatic approval of pending work takes place.
 5. Refresh the dashboard. Verify the Owner label, connected publisher and existing accounts. Open the Google writing desk on your original device to sync the prior owner library. Keep the backup until you can see it on a second device. If another browser holds an older library, import its backup explicitly.
 6. For the first real publication use a reviewed article you intend to publish. Monitor **Publishing queue**, the GitHub Actions run and the Pages deployment. The next check marks the commit as deployed. The website accepts only Google sign-in. Revoke old writing tokens in GitHub after checking they are unused by other tools.
 
 ## Daily use
 
-Select your header photo and choose [My profile](https://ilyasferozi.me/profile/) to find the writing, editorial, people and settings tools available to your account. If you also have a contributor profile, **My contributions** shows your own work. **Review inbox** shows the submitted work awaiting editorial decisions. An administrator submits personal work through the contributor editor. Only another administrator or the owner can review that submission or change or remove the published article. Only the owner can publish personal portfolio articles from **My Writing**.
+Select your header photo and choose [My profile](https://perspectives.ilyasferozi.me/profile/) to find the writing, editorial, people and settings tools available to your account. If you also have a contributor profile, **My contributions** shows your own work. **Review inbox** shows the submitted work awaiting editorial decisions. An administrator submits personal work through the contributor editor. Only another administrator or the owner can review that submission or change or remove the published article. Only the owner can publish personal portfolio articles from **My Writing**.
 
 - **Account security** checks for the independent review update when the owner opens Settings. To verify the full version, open **Check Firestore rules** and compare the published rules from [Firebase](https://console.firebase.google.com/project/my-website-86ff5/firestore/rules). Back up the existing rules before using **Copy owner rules** to update the dedicated project. Publish in Firebase, refresh Settings and compare again.
 - **Administrators** lets only the owner appoint or demote an approved author. A sensitive role change may prompt for Google reauthentication. The owner's role cannot be reassigned from the dashboard.
@@ -61,7 +61,7 @@ Select your header photo and choose [My profile](https://ilyasferozi.me/profile/
 
 - Turn on [Google 2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification) for the owner and each administrator. Enable [GitHub two-factor authentication](https://github.com/settings/security) for repository users. Keep recovery codes offline.
 - In [GitHub Rulesets](https://github.com/ilyasferozi121-svg/Ilyasferozi.me/settings/rules), choose **New ruleset → Import a ruleset** and select [protect-main.json](../assets/protect-main.json). Check that the target is `main`, enforcement is **Active**, and **Restrict deletions** and **Block force pushes** are checked. Save and confirm both rules are active. These settings preserve ordinary updates by the publisher. Keep repository write access limited to the owner and trusted integrations. Site editors only need Google access.
-- Open **Settings → Account security** in the [editorial dashboard](https://ilyasferozi.me/admin/#settings) to download the ruleset or choose **Check Firestore rules**. Paste a copy of the currently published rules from Firebase and select **Compare rules**. The comparison runs locally against your personalized template. It checks the pasted copy only.
+- Open **Settings → Account security** in the [editorial dashboard](https://perspectives.ilyasferozi.me/admin/#settings) to download the ruleset or choose **Check Firestore rules**. Paste a copy of the currently published rules from Firebase and select **Compare rules**. The comparison runs locally against your personalized template. It checks the pasted copy only.
 - To compare the live release with the tested template using your own account, open [Google Cloud Shell](https://shell.cloud.google.com/) as the Firebase project owner. Run the following in a clean checkout with Node 22 or newer. The checker only reads the published rules and checks the owner against the configured hash. It accepts line ending and outer whitespace differences. No rules, owner IDs or credentials are printed.
 
 ```bash
@@ -74,11 +74,13 @@ If the comparison fails, review the [published rules](https://console.firebase.g
 
 ## Operations and recovery
 
-GitHub checks the queue at minutes 7, 22, 37 and 52 of each hour in UTC. Schedules can be delayed, skipped or disabled by GitHub after prolonged inactivity. Check **Publishing queue** for a stale heartbeat after 45 minutes. Dispatch manually if necessary. A committed post is public in GitHub before deployment.
+GitHub schedules the editorial queue every ten minutes, starting at minute 02 UTC. Perspectives checks the latest revision every ten minutes starting at minute 06. A delayed schedule can leave approved writing waiting. Install the [private Google Apps Script backup timer](BACKUP-TIMER.md) to check both workflows independently every five minutes.
+
+In **Publishing queue**, **Committed** means the change is in the public repository. **Deployed** requires the portfolio build to include that commit. For guest articles, authors and credits, the public Perspectives revision must also include it. A newer revision counts when it contains the commit. The next editorial run confirms release. **Delayed publication?** links to both workflows for the owner. **Overdue** means the last successful connection to the queue was over 45 minutes ago.
 
 Transient errors keep a processing job retryable. A failed review returns to the inbox. Reopen a changed article before editing again. Failed images need to be uploaded again. If a Pages build fails, inspect the Pages workflow, fix the build and rerun it. Monitor Firestore reads, writes and storage in Firebase Usage and monitor Actions use on GitHub. Free quotas still apply.
 
-To pause publication, set **DESK_ENABLED** to `false` and wait for any current run to finish. Keep the new access rules in place so blocked accounts remain blocked. Retain the database and reconcile pending jobs before switching versions. To revoke access remove the app installation, revoke the app key and remove the service account's IAM bindings.
+To pause publication, stop the backup timer if installed, then set **DESK_ENABLED** to `false` and wait for any current run to finish. Keep the new access rules in place so blocked accounts remain blocked. Retain the database and reconcile pending jobs before switching versions. To revoke access remove the app installation, revoke the app key and remove the service account's IAM bindings.
 
 ## Checks
 
@@ -89,6 +91,6 @@ npm ci --prefix scripts/firebase
 npm test --prefix scripts/firebase
 node scripts/check-authoring.cjs
 node --test scripts/publisher/check-rules.test.mjs
-node --test scripts/check-author-management.mjs scripts/check-contributors.mjs scripts/check-writing.mjs
+node --test scripts/check-*.mjs
 bundle exec jekyll build
 ```
