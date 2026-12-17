@@ -1,4 +1,4 @@
-import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=11';
+import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=12';
 import { watchAccess } from './desk-access.js?v=4';
 import { accountFor, quickLinks } from './account-model.js?v=3';
 
@@ -217,9 +217,10 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       const active = desk?.connection.hasSession();
       const denied = error.status === 403 || error.code === 'permission-denied' ||
         ['auth/user-disabled','auth/user-token-expired','auth/invalid-user-token'].includes(error.code);
-      if (active && denied) {
+      if (denied) {
         hint(local,false);
-        await desk.connection.close().catch(()=>{});
+        if (active) await desk.connection.close().catch(()=>{});
+        if (protectedPage && !desk?.connection.hasSession()) { openProfile(); return; }
       } else if (ready && (active || (!desk && hasHint(local)))) {
         // A dropped connection or an unavailable draft library is not a logout.
         // Keep private views closed until a fresh access check succeeds.

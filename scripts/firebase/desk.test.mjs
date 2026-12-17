@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { initializeApp, deleteApp } from 'firebase/app';
 import * as store from 'firebase/firestore/lite';
 import { GoogleDesk, publicConfig, rulesForOwner, verifyRules } from '../../assets/js/contributor-firebase.js';
-import { digest, decode } from '../../assets/js/contributor-data.js';
+import { digest } from '../../assets/js/contributor-data.js';
 
 const owner = 'editor-user';
 const config = { reviewerHash: await digest('reviewer/' + owner) };
@@ -19,10 +19,10 @@ const post = { title: 'A changing coast', summary: 'Fieldwork', body: 'Notes.\n\
 const denied = err => err.code === 'permission-denied';
 store.setLogLevel('silent');
 
-async function emulator(t, unified = false) {
+async function emulator(t) {
   const directory = await mkdtemp(join(tmpdir(), 'firebase-contributors-'));
   const path = join(directory, 'firestore.rules');
-  const template = await readFile(unified ? '../../assets/desk.rules' : '../../assets/contributor-firestore.rules', 'utf8');
+  const template = await readFile('../../assets/desk.rules', 'utf8');
   await writeFile(path, rulesForOwner(template, owner));
   const listener = createServer().listen(0, '127.0.0.1');
   await once(listener, 'listening');
@@ -55,7 +55,7 @@ async function emulator(t, unified = false) {
     store.connectFirestoreEmulator(db, '127.0.0.1', port, {
       mockUserToken: { sub: uid, email: uid + "@example.org", email_verified: true, auth_time: Math.floor(Date.now() / 1000), firebase: { sign_in_provider: provider } }
     });
-    const desk = new GoogleDesk({ store, db, shared: unified, recent: async () => {},
+    const desk = new GoogleDesk({ store, db, recent: async () => {},
       signIn: async () => ({ uid, email: uid + '@example.org' }), close: async () => {} }, config);
     desk.testPort = port;
     await desk.signIn();
@@ -96,99 +96,41 @@ test('Firestore isolates drafts, freezes submissions and restricts editorial per
   await author.prepare(draft, profile, true);
   const item = (await editor.items())[0];
   await assert.rejects(author.prepare(item, profile, true), denied);
-  await assert.rejects(other.review(item,'approved',''), /owner/);
+  await assert.rejects(other.review(item,'approved',''), /editor/);
   await assert.rejects(store.updateDoc(ref(author), { ...change, status:'publishing',version:3 }), denied);
   await editor.review(item, 'changes', 'More detail');
   const revision = (await author.items())[0];
   assert.equal(revision.feedback, 'More detail');
   await author.prepare(revision, { ...profile, location: 'Karachi' }, true);
-  await assert.rejects(editor.review(item,'declined','Old version'), /changed/);
+  await assert.rejects(editor.review(item,'declined','Old version'), /already/);
   await editor.review((await editor.items())[0], 'declined', 'Reviewed');
   assert.equal((await author.items())[0].status, 'declined');
 });
 
-test('owner confirms GitHub publication before profile access, then publishes an article', async t => {
+test('Firestore rejects GitHub sessions even with an existing Google account ID', async t => {
   const connect = await emulator(t);
-  const author = await connect('private-author-uid');
-  const editor = await connect(owner);
-  const files = new Map();
-  let interrupted = true;
-  const savedFetch = globalThis.fetch;
-  t.mock.method(globalThis, 'fetch', async (url, opts) => {
-    if (!String(url).startsWith('https://api.github.com/')) return savedFetch(url,opts);
-    const path = new URL(url).pathname;
-    const githubOwner = {id:231227306, login:'ilyasferozi121-svg', type:'User'};
-    if (path === '/user') return Response.json(githubOwner);
-    if (!path.includes('contents/')) return Response.json({ owner: githubOwner, permissions: {admin:true} });
-    const name = path.split('/contents/')[1];
-    if (opts.method === 'GET') return Response.json(files.get(name) || {}, {status: files.has(name) ? 200 : 404});
-    const data = JSON.parse(opts.body);
-    assert.equal(data.sha, files.get(name)?.sha);
-    assert.doesNotMatch(decode(data.content), /private-author-uid/);
-    const content = { content:data.content, path:name, sha:'a'.repeat(40) };
-    files.set(name,content);
-    if (interrupted) { interrupted = false; throw new Error('response interrupted'); }
-    return Response.json({content,commit:{sha:'b'.repeat(40)}});
-  });
-  await author.prepare({kind:'profile'},profile,true);
-  const first = (await editor.items())[0];
-  await assert.rejects(editor.review(first,'approved',''), /token/);
-  await editor.publisher('mock');
-  await assert.rejects(editor.review(first,'approved',''), /interrupted/);
-  assert.equal(await author.profile(),null);
-  const locked = (await editor.items())[0];
-  assert.equal(locked.status,'publishing');
-  await editor.review(locked,'approved','');
-  const published = await author.profile();
-  assert.match(published.handle,/^sara-khan-/);
-  assert.equal(published.data.photo,photo);
-  await author.prepare({kind:'post'},post,true);
-  const article = (await editor.items())[0];
-  assert.equal(article.author,profile.name);
-  await editor.review(article,'approved','');
-  assert.equal(files.size,2);
-  const result = decode([...files.values()][1].content);
-  assert.ok(result.includes('author_handle: "' + published.handle + '"'));
-  assert.doesNotMatch(result, /\{\{|<b>/);
-  assert.equal((await editor.items()).length,0);
+  const google = await connect('writer');
+  const draft = await google.prepare({kind:'profile'},profile,false);
+  const other = await connect('writer','github.com');
+  await assert.rejects(read(other,'deskAccounts','writer'),denied);
+  await assert.rejects(read(other,'deskSubmissions',draft.id),denied);
+  await assert.rejects(other.prepare(draft,profile,true),denied);
+  await assert.rejects(connect(owner,'github.com'),denied);
 });
 
-test('author administration requires a reviewer and blocks stale edits, writes and approvals after suspension', async t => {
+test('approval waits for a configured publisher and never takes a browser credential', async t => {
   const connect = await emulator(t);
-  const author = await connect('managed-author');
   const editor = await connect(owner);
-  const ref = store.doc(editor.db, 'deskProfiles', author.user.id);
-  const approved = { handle:'sara', sha:'a'.repeat(40),
-    data: { ...(await author.prepare({ kind:'profile' }, profile, true)).data } };
-  await store.setDoc(ref, approved);
-  await assert.rejects(author.accounts(), /Owner access/);
-  await assert.rejects(store.getDocs(store.collection(author.db, 'deskProfiles')), denied);
-  const [account] = await editor.accounts();
-  assert.equal(account.uid, author.user.id);
-  await assert.rejects(author.changeAccount(account, {status:'suspended'}), /reviewer/);
-  const item = await author.prepare({kind:'post'}, post, true);
-  const pending = store.doc(editor.db,'deskSubmissions',item.id);
-  const suspended = await editor.changeAccount(account, {status:'suspended'});
-  await assert.rejects(editor.changeAccount(account,{status:null}), /changed/);
-  assert.equal((await author.profile()).status, 'suspended');
-  await assert.rejects(author.prepare({kind:'profile'},profile,true), /cannot submit/);
-  const directPost = { ...item, updated:store.serverTimestamp() };
-  delete directPost.id;
-  await assert.rejects(store.setDoc(store.doc(author.db,'deskSubmissions',crypto.randomUUID()),directPost), denied);
-  await assert.rejects(store.updateDoc(pending,{status:'publishing',version:2,updated:store.serverTimestamp()}), denied);
-  await assert.rejects(store.setDoc(store.doc(author.db,'deskProfiles',author.user.id),approved), denied);
-  const active = await editor.changeAccount(suspended,{status:null});
-  await author.prepare({kind:'post'},post,true);
-  await store.updateDoc(pending,{status:'publishing',version:2,updated:store.serverTimestamp()});
-  await assert.rejects(editor.checkPublishing(account.uid), /in progress/);
-  await store.updateDoc(pending,{status:'approved',version:3,updated:store.serverTimestamp()});
-  await editor.checkPublishing(account.uid);
-  const removing = await editor.changeAccount(active, {status:'removing'});
-  await editor.changeAccount(removing, {status:'removed'});
-  assert.deepEqual(await author.profile(), {status:'removed'});
-  assert.deepEqual(await editor.accounts(), []);
-  await assert.rejects(store.setDoc(ref,approved), denied);
-  await assert.rejects(store.setDoc(store.doc(author.db,'deskSubmissions',crypto.randomUUID()),directPost), denied);
+  const author = await connect('writer');
+  const first = await author.prepare({kind:'profile'},profile,true);
+  await assert.rejects(editor.review(first,'approved',''), /GitHub Actions/);
+  assert.equal((await author.items())[0].status,'pending');
+  editor.publisherStatus = {ready:true};
+  await editor.review(first,'approved','');
+  const pending = await read(editor,'deskSubmissions',first.id);
+  assert.equal(pending.status,'publishing');
+  assert.equal((await read(editor,'deskJobs',pending.event)).state,'queued');
+  assert.equal(await author.profile(),null);
 });
 
 test('photo rules support drafts and block cross-account edits and invalid picture submissions', async t => {
@@ -222,13 +164,13 @@ async function seed(desk, path, fields) {
 }
 
 test('shared sign-in protects the owner, roles, private drafts and frozen approvals', async t => {
-  const connect = await emulator(t, true);
+  const connect = await emulator(t);
   const alice = await connect('alice');
   const bob = await connect('bob');
   const chief = await connect(owner);
   assert.equal(alice.unified, true);
   assert.equal(chief.user.owner, true);
-  await assert.rejects(chief.publisher('fixture-only'), /Use the publishing queue/);
+  assert.equal(chief.publisher,undefined);
   assert.equal(chief.user.admin, true);
   assert.equal(alice.user.admin, false);
   assert.throws(() => chief.authorView(), /approved contributor/);
@@ -376,7 +318,7 @@ async function branch(t) {
 }
 
 test('Spark publisher verifies authority, authors, images, retries and deployment on an isolated branch',async t=>{
-  const connect = await emulator(t,true);
+  const connect = await emulator(t);
   const git = await branch(t);
   const chief = await connect(owner);
   const writer = await connect('writer');
@@ -508,7 +450,7 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
 });
 
 test('cloud library syncs compressed revisions, isolates users and preserves competing changes',async t=>{
-  const connect=await emulator(t,true);
+  const connect=await emulator(t);
   const desk=await connect(owner);
   const storeForDevice = () => {
     const items = new Map();

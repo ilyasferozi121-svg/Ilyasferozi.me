@@ -1,7 +1,7 @@
-import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=11';
+import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=12';
 import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=4';
 import { publisherState, mayEditArticle } from './account-model.js?v=3';
-import { mountAccount } from './account-session.js?v=4';
+import { mountAccount } from './account-session.js?v=5';
 import { digest, Problem, validate } from './contributor-data.js?v=6';
 
 const $ = id => document.getElementById(id);
@@ -141,13 +141,6 @@ function securitySettings() {
   box.append(row('Google account','Review two-step verification and keep recovery codes offline.',google));
   if (!desk.user.owner) return box;
 
-  const github = link('GitHub security','https://github.com/settings/security');
-  const download = link('Download ruleset','/assets/protect-main.json');
-  download.download = 'protect-main.json';
-  box.append(row('GitHub account','Review two-factor authentication and retire unused personal tokens.',github),
-    row('Protect main','Import this ruleset to block branch deletion and force pushes. The publisher can still update articles.',
-      download,link('Open rulesets',repo+'/settings/rules')));
-
   const compare = el('details');
   const open = link('Open Firestore rules','https://console.firebase.google.com/project/'+desk.config.projectId+'/firestore/rules');
   open.target = '_blank';
@@ -204,6 +197,15 @@ function securitySettings() {
     });
   }
   box.append(compare);
+  return box;
+}
+
+function repositorySettings() {
+  const box = panel('Publishing repository');
+  const download = link('Download ruleset','/assets/protect-main.json');
+  download.download = 'protect-main.json';
+  box.append(row('Protect main','Import this ruleset to block branch deletion and force pushes. The publisher can still update articles.',
+      download,link('Open rulesets',repo+'/settings/rules')));
   return box;
 }
 
@@ -420,7 +422,9 @@ async function pageContent() {
       await saveSettings(desk,applications.checked,articles.checked);
       status('Settings saved.');
     },'btn'));
-    return [box,securitySettings()];
+    const panels = [box, securitySettings()];
+    if (desk.user.owner) panels.push(repositorySettings());
+    return panels;
   }
   const [accounts,items,jobs] = await Promise.all([directory(),desk.items(),latest()]);
   const cards = el('div','','metrics');

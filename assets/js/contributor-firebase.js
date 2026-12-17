@@ -1,5 +1,5 @@
 import { register, decide, configFromPage } from './desk-access.js?v=4';
-import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=6';
+import { digest, Problem, submissionData, validate } from './contributor-data.js?v=6';
 
 export function publicConfig(input) {
   if (/private_key|client_secret|service_account/i.test(input)) {
@@ -26,21 +26,21 @@ export function rulesForOwner(template, uid) {
 }
 
 // Load the pinned browser SDK only for Google sign-in or owner setup.
-export async function connectGoogle(config, shared = false, remember = true) {
+async function connectGoogle(config, remember) {
   const base = 'https://www.gstatic.com/firebasejs/13.5.1/';
   const [core, authSDK, store] = await Promise.all([
     import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore-lite.js')
   ]);
-  const app = core.initializeApp(publicConfig(JSON.stringify(config)), shared ? 'editorial' : crypto.randomUUID());
+  const app = core.initializeApp(publicConfig(JSON.stringify(config)), 'editorial');
   const persistence = local => local ? authSDK.browserLocalPersistence : authSDK.browserSessionPersistence;
   const auth = authSDK.initializeAuth(app, {
-    persistence: shared ? persistence(remember) : authSDK.inMemoryPersistence, popupRedirectResolver: authSDK.browserPopupRedirectResolver
+    persistence: persistence(remember), popupRedirectResolver: authSDK.browserPopupRedirectResolver
   });
   const provider = new authSDK.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   await auth.authStateReady();
   return {
-    store, db: store.getFirestore(app), shared,
+    store, db: store.getFirestore(app),
     hasSession: () => Boolean(auth.currentUser),
     currentId: () => auth.currentUser?.uid,
     observe: callback => authSDK.onAuthStateChanged(auth, user => callback(user?.uid)),
@@ -56,12 +56,15 @@ export async function connectGoogle(config, shared = false, remember = true) {
     async signIn(interactive = true) {
       if (!interactive && !auth.currentUser) return null;
       const user = auth.currentUser || (await authSDK.signInWithPopup(auth, provider)).user;
-      if (!user.emailVerified) throw new Problem(403, 'A verified Google account is required.');
+      // Verify the provider of this session, even for linked accounts and restored tabs.
+      const { signInProvider } = await user.getIdTokenResult();
+      if (signInProvider !== 'google.com' || !user.emailVerified) {
+        await authSDK.signOut(auth);
+        throw new Problem(403, 'Sign in with a verified Google account.');
+      }
       return user;
     },
-    async close() {
-      try { await authSDK.signOut(auth); } finally { if (!shared) await core.deleteApp(app); }
-    }
+    close: () => authSDK.signOut(auth)
   };
 }
 
@@ -93,13 +96,10 @@ export function friendlyGoogleError(error) {
   return messages[error.code] || 'Could not finish the request. Check your connection, refresh and try again.';
 }
 
-const changed = () => new Problem(409, 'This draft or submission has changed. Refresh and review the latest version.');
 const submissions = 'deskSubmissions';
 const profiles = 'deskProfiles';
 
 export class GoogleDesk {
-  google = true;
-  #publisher;
   #closed = false;
 
   constructor(connection, config) {
@@ -115,7 +115,7 @@ export class GoogleDesk {
     if (readOnly) return register(this, identity, true);
     const admin = await digest('reviewer/' + identity.uid) === this.config.reviewerHash;
     // Check independent rules in parallel. Do not grant access until all succeed.
-    const roles = this.connection.shared && this.store.getDoc(this.store.doc(this.db, 'deskCheck', 'roles'))
+    const roles = this.store.getDoc(this.store.doc(this.db, 'deskCheck', 'roles'))
       .then(() => true, error => {
         if (error.code === 'permission-denied') return false; // pre-migration project
         throw error;
@@ -127,31 +127,11 @@ export class GoogleDesk {
 
   close() {
     this.#closed = true;
-    this.#publisher?.close();
     this.connection.close().catch(() => {});
   }
 
-  get canPublish() { return this.unified ? !!this.publisherStatus?.ready : this.#publisher?.user?.admin === true; }
-
-  async publisher(token) {
-    if (this.connection.shared || this.unified) throw new Problem(403, 'Use the publishing queue.');
-    if (!this.user.admin || this.#closed) throw new Problem(403, 'Owner access required.');
-    // Only the offline migration fixtures use the retired adapter. Jekyll excludes it.
-    const { Desk } = await import('./contributor-github.js?v=6');
-    const github = new Desk(token);
-    try {
-      await github.signIn();
-      if (this.#closed || !github.user.admin) throw new Problem(403, 'Use the repository owner’s GitHub token.');
-      this.#publisher = github;
-    } catch (error) {
-      github.close();
-      throw error;
-    }
-  }
-
-  get publishingDesk() {
-    if (this.#closed || !this.user?.admin || !this.canPublish) throw new Problem(403, 'Connect GitHub publishing first.');
-    return this.#publisher;
+  get canPublish() {
+    return !this.#closed && !!(this.unified && this.user?.admin && this.publisherStatus?.ready);
   }
 
   async supportsPhotos() {
@@ -162,39 +142,6 @@ export class GoogleDesk {
       if (error.code === 'permission-denied') return false;
       throw error;
     }
-  }
-
-  async accounts() {
-    if (this.#closed || !this.user?.admin) throw new Problem(403, 'Owner access required.');
-    const s = this.store;
-    const records = await s.getDocs(s.collection(this.db, profiles));
-    return records.docs.map(doc => ({ ...doc.data(), uid: doc.id })).filter(entry => entry.status !== 'removed');
-  }
-
-  async checkPublishing(uid) {
-    if (this.#closed || !this.user?.admin) throw new Problem(403, 'Owner access required.');
-    const s = this.store;
-    const queue = await s.getDocs(s.query(s.collection(this.db, submissions), s.where('status', '==', 'publishing')));
-    if (queue.docs.some(doc => doc.data().uid === uid)) {
-      throw new Problem(409, 'A publication is in progress. If access is blocked, reactivate the author, then finish publication.');
-    }
-  }
-
-  async changeAccount(previous, update) {
-    if (this.#closed || !this.user?.admin || !previous.uid || previous.uid === this.user.id) {
-      throw new Problem(403, 'Only the reviewer can manage authors.');
-    }
-    const s = this.store;
-    const ref = s.doc(this.db, profiles, previous.uid);
-    return s.runTransaction(this.db, async tx => {
-      const record = (await tx.get(ref)).data();
-      if (!record || !record.handle || record.handle !== previous.handle || record.sha !== previous.sha ||
-          record.status !== previous.status) throw new Problem(409, 'Author details changed. Refresh the author list.');
-      const next = { ...record, ...update };
-      if (!next.status) delete next.status;
-      tx.set(ref, next.status === 'removed' ? { status: 'removed' } : next);
-      return { ...next, uid: previous.uid };
-    });
   }
 
   async profile(uid = this.user.id) {
@@ -255,60 +202,17 @@ export class GoogleDesk {
   }
 
   async review(item, action, feedback) {
-    if (this.#closed || !this.user.admin) throw new Problem(403, 'Only the owner can review submissions.');
+    if (this.#closed || !this.unified || !this.user?.admin) throw new Problem(403, 'An editor must review submissions.');
     if (!['changes', 'declined', 'approved'].includes(action) || (action !== 'approved' && !feedback.trim())) {
       throw new Problem(400, 'Choose a decision and add feedback.');
     }
-    if (this.unified) return decide(this, item, action, feedback);
-    if (action === 'approved' && !this.canPublish) throw new Problem(403, 'Connect your GitHub publishing token first.');
-    const s = this.store;
-    const ref = s.doc(this.db, submissions, item.id);
-    const current = async transaction => {
-      const doc = await transaction.get(ref);
-      const row = doc.data();
-      if (!doc.exists() || row.version !== item.version || row.status !== item.status ||
-          row.uid !== item.uid || row.kind !== item.kind) throw changed();
-      return { ...row, id: doc.id };
-    };
-    if (action !== 'approved' || item.status !== 'publishing') {
-      await s.runTransaction(this.db, async tx => {
-        const row = await current(tx);
-        if (row.status !== 'pending') throw changed();
-        if (action === 'approved') {
-          submissionData(row.kind, row.data);
-          const account = (await tx.get(s.doc(this.db, profiles, row.uid))).data();
-          if (account?.status || (row.kind === 'post' && !account)) {
-            throw new Problem(403, 'This author does not have active publishing access.');
-          }
-        }
-        tx.update(ref, { status: action === 'approved' ? 'publishing' : action, feedback: feedback.trim(),
-          version: row.version + 1, updated: s.serverTimestamp() });
-      });
-      if (action !== 'approved') return;
-      item = { ...item, status: 'publishing', version: item.version + 1 };
-    }
-
-    // A failed or interrupted write leaves a locked snapshot. Retries reuse
-    // the same timestamp, GitHub path and contents, even after a page reload.
-    const row = await s.runTransaction(this.db, current);
-    const profile = await this.profile(row.uid);
-    if (profile?.status) throw new Problem(403, 'This account cannot publish.');
-    const file = await googlePublication(row, profile);
-    const sha = await this.#publisher.commit(file);
-    await s.runTransaction(this.db, async tx => {
-      await current(tx);
-      if (row.kind === 'profile') {
-        tx.set(s.doc(this.db, profiles, row.uid), { handle: file.handle, data: validate('profile', row.data, true), sha });
-      }
-      tx.update(ref, { status: 'approved', version: row.version + 1, updated: s.serverTimestamp() });
-    });
+    return decide(this, item, action, feedback);
   }
 }
-
 
 let sharedConnection;
 export async function sharedDesk(remember = true) {
   const config = configFromPage();
-  sharedConnection ||= connectGoogle(config, true, remember).catch(error => { sharedConnection = null; throw error; });
+  sharedConnection ||= connectGoogle(config, remember).catch(error => { sharedConnection = null; throw error; });
   return new GoogleDesk(await sharedConnection, config);
 }

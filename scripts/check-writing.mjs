@@ -1,7 +1,7 @@
 // Exercise the same bundled modules served to browsers, with no sign-in or network.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { googlePublication, publication } from '../assets/js/contributor-data.js';
+import { googlePublication } from '../assets/js/contributor-data.js';
 import { articleBody, articleLength, jpegPrefix, packPictures, safeLink, unpackPictures } from '../assets/js/writing/markdown.js';
 import { photo } from './photo-fixture.mjs';
 import { visualDocument } from '../assets/js/writing/engine.js';
@@ -36,16 +36,14 @@ test('existing advanced articles stay in source view to retain their original sy
   ]) assert.equal(visualDocument(source), null, source);
 });
 
-test('review, Google approval and GitHub approval produce the same formatted article', async () => {
+test('the Google review preview matches published formatting', async () => {
   const item = { kind: 'post', data: { title: 'A field study', summary: 'Notes', body } };
-  const profile = { handle: 'writer', github_id: 17 };
-  const git = publication({ ...item, handle: 'writer', userId: 17, number: 3, created: '2026-01-02' }, profile);
+  const profile = { handle: 'writer' };
   const google = await googlePublication({
     ...item, id: crypto.randomUUID(), updated: { toDate: () => new Date('2026-01-02') }
   }, profile);
   const preview = articleBody(body);
   assert.ok(preview.includes('<img src="' + jpegPrefix + photo + '" alt="Fieldwork &amp; research">'));
-  assert.ok(git.text.endsWith(preview));
   assert.ok(google.text.endsWith(preview));
   for (const tag of ['h2', 'strong', 'em', 'ul', 'ol', 'blockquote', 'code']) assert.ok(preview.includes('<' + tag + '>'), tag);
   assert.ok(preview.includes('<a href="https://example.org/notes">source</a>'));

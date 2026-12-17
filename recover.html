@@ -1,25 +1,20 @@
 ---
-layout: default
-title: Recover a draft
-description: Export drafts saved by the earlier GitHub contributor desk.
+layout: null
 permalink: /recover/
-editor: true
-local_archive: true
-desk_script: recovery.js
 noindex: true
 ---
-<section class="wrap editorial">
-  <div class="access-card">
-    <div class="eyebrow">Contributor archive</div>
-    <h1>Recover a draft</h1>
-    <p>Open this page in the browser where you saved your draft. Enter the original GitHub token to unlock your local copies, even if it has expired.</p>
-    <p>Use an expired or revoked token. This page only decrypts local drafts and cannot sign you in. Your download contains readable text and should be kept private.</p>
-    <form id="recovery" method="post">
-      <label>Original GitHub token<input id="old-token" type="password" required autocomplete="off" spellcheck="false"></label>
-      <button class="btn" disabled>Find drafts on this device</button>
-    </form>
-    <p id="result" role="status"></p>
-    <div id="exports"></div>
-    <p><a href="{{ site.perspectives_url }}/profile/">Open your Perspectives profile</a></p>
-  </div>
-</section>
+{%- assign profile_url = site.perspectives_url | append: '/profile/' -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,follow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>My drafts · Perspectives</title>
+  <link rel="canonical" href="{{ profile_url | absolute_url }}">
+  <meta http-equiv="refresh" content="0; url={{ profile_url }}#drafts">
+</head>
+<body><a href="{{ profile_url }}#drafts">Open my drafts on Perspectives</a></body>
+</html>

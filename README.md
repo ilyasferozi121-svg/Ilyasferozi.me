@@ -12,7 +12,8 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 - `/profile/` — shared Google sign-in and private tools for the current user
 - `/admin/` — Google editorial dashboard and [owner activation guide](docs/ADMIN.md)
 - `/contribute/` — Google contributor desk and submission review
-- `/recover/` — local export of earlier encrypted GitHub drafts
+- `/recover/` — opens Google drafts on Perspectives for older bookmarks
+- `/recover/library/` — local export of administrator backups with a valid Google session
 - `/write/` — administrator sign-in, article editor, reading preview, and authenticated publishing
 - `/contact/` — Web3Forms enquiry form and LinkedIn
 
@@ -34,7 +35,7 @@ Open **Perspectives** from the portfolio and choose **Sign in** to open [My prof
 
 New users can apply to write. Approved contributors can edit their profile, save drafts, check feedback and submit articles. Administrators also get the editorial dashboard and publishing tools. Only the owner can appoint administrators or change personal portfolio articles. Administrators submit their own articles and profile changes for another editor to review. Each approved author has a homepage at `/authors/<handle>/`.
 
-Use the [Google Apps Script backup timer](docs/BACKUP-TIMER.md) to catch delayed publishing runs. Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. The [contributor guide](docs/CONTRIBUTORS.md) also covers the earlier review system.
+Use the [Google Apps Script backup timer](docs/BACKUP-TIMER.md) to catch delayed publishing runs. Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. See the [contributor guide](docs/CONTRIBUTORS.md) for Google sign-in, applications and reviews.
 
 Build the portfolio and [export Perspectives](docs/PERSPECTIVES.md#operations-and-verification) locally. Use Python Playwright and Chromium to run `python3 scripts/check-session.py "$out/public" _site` against both builds. It checks mobile and desktop navigation, session restoration, bookmark redirects and draft recovery using simulated accounts.
 

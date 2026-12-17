@@ -1372,7 +1372,7 @@
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=4').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=5').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
   })).catch(()=>{

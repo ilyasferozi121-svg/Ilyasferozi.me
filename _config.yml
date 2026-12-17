@@ -22,9 +22,5 @@ exclude:
   - Gemfile.lock
   - vendor
   - scripts
-  # Retain prior migration fixtures for local tests only.
-  - assets/js/contributor-github.js
-  - assets/js/contributor-setup.js
-  - assets/js/author-management.js
-  - assets/js/author-directory.js
+  # Older Firestore rules stay out of both sites.
   - assets/contributor-firestore.rules

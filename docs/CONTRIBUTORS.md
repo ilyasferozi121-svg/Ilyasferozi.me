@@ -1,6 +1,6 @@
 # Contributor desk
 
-Use [Write with us](https://perspectives.ilyasferozi.me/contribute/) over HTTPS. Sign in with Google for private drafts, profile requests and article submissions. Approved profiles have homepages at `/authors/<handle>/`. See [Google administration](ADMIN.md) for the owner setup and publisher.
+Use [Contributor desk](https://perspectives.ilyasferozi.me/contribute/) over HTTPS. Sign in with Google for private drafts, profile requests and article submissions. Approved profiles have homepages at `/authors/<handle>/`. See [Google administration](ADMIN.md) for the owner setup and publisher.
 
 ### Write with Google
 
@@ -29,12 +29,12 @@ The browser compresses a copy to JPEG and strips the original file metadata. Tra
 
 ### Add or change your profile picture
 
-1. Sign in at [Write with us](https://perspectives.ilyasferozi.me/contribute/) using the account you used for your profile. Choose **Choose picture** on a new profile, or **Add profile picture** or **Change profile picture** on an existing one.
+1. Sign in at [Contributor desk](https://perspectives.ilyasferozi.me/contribute/) using the account you used for your profile. Choose **Choose picture** on a new profile, or **Add profile picture** or **Change profile picture** on an existing one.
 2. Select your own JPG, PNG or WebP file, up to 12 MB and at least 128 pixels wide and tall. Adjust the zoom and position. **Undo** returns to the picture you had when you opened the form.
 3. You can save a draft without a picture. A picture is required to submit a new or updated profile. Select **Submit for review**.
 4. Your current picture stays public while the editor reviews your changes. Once approved, the new picture appears in the [author directory](https://ilyasferozi.me/authors/) and on your author page. If a profile is already in review, wait for the editor's decision before submitting another version.
 
-The browser creates a compressed square JPEG from your crop. Only that square is saved with the profile. The public layout displays it inside a circle. Approved photos remain in public Git history after replacement. Existing profiles retain their previous initials or GitHub avatar until their first picture is approved.
+The browser creates a compressed square JPEG from your crop. Only that square is saved with the profile. The public layout displays it inside a circle. Approved photos remain in public Git history after replacement. Profiles without an approved photo show the author’s initial.
 
 ### Review and publish
 
@@ -50,7 +50,7 @@ Firebase Authentication handles Google sign-in. Firestore stores drafts, submiss
 
 Google account email addresses and Firebase user IDs stay out of published files. Approved profile fields, article content and Git history are public. Choose your profile details accordingly. The desk generates a stable handle from the initial name and a short hash. Changing your name keeps the original URL.
 
-The old GitHub issue inbox is retired. [Recover earlier drafts](https://ilyasferozi.me/recover/) in the original browser with the expired or revoked token used to encrypt them. Recovery runs on the device. Keep downloaded drafts private.
+Open [My drafts](https://perspectives.ilyasferozi.me/profile/#drafts) with the same Google account you used to write. The website never asks for a personal access token. Earlier encrypted copies stored only in the browser stay on that device and cannot be opened through Google sign-in.
 
 ## Tests
 

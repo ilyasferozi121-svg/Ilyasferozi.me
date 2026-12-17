@@ -181,7 +181,23 @@ description: A sample for the test
             for marker in ("account-nav", "data-account-pending", "desk-firebase-config", "public-account.js",
                            "account.css", 'href="/profile/', 'href="/contribute/', 'href="/admin/', 'href="/write/'):
                 assert marker not in html, (route, marker)
-    assert f'href="{ORIGIN}/profile/"' in page(live, "recover")
+    assert f'content="0; url={ORIGIN}/profile/#drafts"' in page(live, "recover")
+    for build_dir in (live, publication):
+        for path in ["profile", "admin", "write", "contribute", "recover"]:
+            if path == "recover" and build_dir == publication:
+                continue
+            shell = page(build_dir, path)
+            assert 'type="password"' not in shell and 'old-token' not in shell
+            assert "GitHub token" not in shell and "GitHub draft" not in shell
+        for module in ("contributor-github", "contributor-setup", "author-directory", "author-management", "recovery"):
+            assert not (build_dir / "assets/js" / (module + ".js")).exists()
+        auth = (build_dir / "assets/js/contributor-firebase.js").read_text()
+        assert "GoogleAuthProvider" in auth and "signInProvider !== 'google.com'" in auth
+        assert "GithubAuthProvider" not in auth and "contributor-github" not in auth
+    assert "github" not in page(publication, "profile").lower()
+    assert "api.github.com" not in page(publication, "contribute")
+    for route in ("admin", "write"):
+        assert "https://api.github.com" in page(publication, route)
     archive = page(live, "recover/library")
     assert 'draft-library.js' in archive and 'account-nav' not in archive and 'desk-redirect.js' not in archive
     assert '<meta name="referrer" content="strict-origin">' in archive

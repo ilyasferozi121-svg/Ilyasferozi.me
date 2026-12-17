@@ -204,11 +204,19 @@ jobs:
             grep -Fq 'content="noindex,follow"' page.html
             if [ "$path" = /profile/ ]; then
               grep -Fq 'data-google-login' page.html
+              if grep -Eiq 'type="password"|old-token|/recover/|github[^<]*sign.in' page.html; then
+                echo "::error::Unexpected credential prompt on the Google sign-in page."
+                exit 1
+              fi
             elif grep -Fq 'data-google-login' page.html; then
               echo "::error::Unexpected duplicate sign-in form on $path"
               exit 1
             fi
           done
+          curl -fsS --max-time 12 "$ORIGIN/assets/js/contributor-firebase.js?check=$REVISION" -o auth.js
+          grep -Fq "signInProvider !== 'google.com'" auth.js
+          if grep -Eiq 'GithubAuthProvider|contributor-github|GitHub token' auth.js; then exit 1; fi
+          echo "::notice::Verified the Google-only login page and Firebase provider check."
           echo "::notice::All four writing desk pages use the strict-origin referrer policy."
           curl -fsS --max-time 12 "$ORIGIN/write-for-us/?check=$REVISION" -o legacy.html
           grep -Fq "content=\"0; url=$ORIGIN/publish/\"" legacy.html
@@ -251,6 +259,12 @@ jobs:
               ! grep -Fq 'data-google-login' redirect.html || exit 1
             done
             echo "::notice::The public portfolio and all four old desk URLs point to Perspectives."
+            if curl -fsS --max-time 12 "$base/recover/?check=$REVISION" -o legacy-recovery.html &&
+               grep -Fq "content=\"0; url=$ORIGIN/profile/#drafts\"" legacy-recovery.html; then
+              echo "::notice::The retired token page now points to Google drafts."
+            else
+              echo "::warning::Could not confirm the updated draft redirect. Check the portfolio deployment."
+            fi
             if curl -fsS --max-time 12 "$base/recover/library/?check=$REVISION" -o archive.html &&
                grep -Fq '<meta name="referrer" content="strict-origin">' archive.html; then
               echo "::notice::The portfolio draft library also uses the strict-origin referrer policy."

@@ -12,11 +12,8 @@
 <!doctype html>
 <html lang="{{ site.lang | default: 'en' }}"{% if desk_page %} data-account-pending{% if site.perspectives_build %} data-perspectives-desk{% endif %}{% endif %}>
 <head>
-  {% if page.desk_script == 'recovery.js' %}
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="referrer" content="no-referrer">
-  {% elsif page.editor %}
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/13.5.1/ https://apis.google.com; style-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com{% if page.page_id == 'admin' %} https:{% endif %}; connect-src 'self' https://api.github.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  {% if page.editor %}
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/13.5.1/ https://apis.google.com; style-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com{% if page.page_id == 'admin' %} https:{% endif %}; connect-src 'self'{% if page.page_id == 'editorial' or page.page_id == 'admin' %} https://api.github.com{% endif %} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   {% comment %}Firebase website restrictions need the origin. Keep private paths and queries out of Referer.{% endcomment %}
   <meta name="referrer" content="strict-origin">
   {% if site.data.contributor_firebase %}

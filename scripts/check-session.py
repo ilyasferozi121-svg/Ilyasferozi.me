@@ -16,7 +16,8 @@ site = "https://perspectives.ilyasferozi.me" if publication else "https://portfo
 fixtures = {
     "firebase-app.js": "export function initializeApp() { return {} }",
     "firebase-auth.js": """
-        const user = {uid:'author', displayName:'A. Writer', emailVerified:true};
+        const user = {uid:'author', displayName:'A. Writer', emailVerified:true,
+          async getIdTokenResult() { return {signInProvider:localStorage.testProvider || 'google.com'}; }};
         export const browserSessionPersistence=sessionStorage, browserLocalPersistence=localStorage;
         export function initializeAuth(app,{persistence}) {
           return {persistence, currentUser:persistence.signedIn ? user : null,
@@ -85,6 +86,9 @@ with sync_playwright() as playwright:
     signin.click()
     expect(page).to_have_url(site + "/profile/")
     expect(page.locator("#remember-device")).to_be_checked()
+    expect(page.locator('[data-google-login]')).to_have_count(1)
+    expect(page.locator('input[type="password"],a[href$="/recover/"]')).to_have_count(0)
+    assert "GitHub" not in page.locator("body").inner_text()
     page.locator("#profile-google").click()
     expect(page.locator("#private-profile")).to_be_visible()
 
@@ -177,8 +181,26 @@ with sync_playwright() as playwright:
     expect(page.locator('#account-panel [href="/admin/"]')).to_have_count(0)
     page.locator(".profile-out").click()
     expect(page.locator("#profile-google")).to_be_visible()
+    # A linked identity or a stale non-Google session cannot unlock the desk.
+    page.evaluate("""() => {
+        localStorage.testProvider='github.com';
+        localStorage.signedIn='yes';
+        localStorage['ilyas.account.active']='1';
+    }""")
+    page.goto(site + "/contribute/#new")
+    expect(page.locator("#profile-google")).to_be_enabled()
+    assert urlsplit(page.url).path == "/profile/"
+    assert page.evaluate("!localStorage.signedIn && !localStorage['ilyas.account.active']")
+    expect(page.locator("#private-profile")).to_be_hidden()
+    page.evaluate("delete localStorage.testProvider")
+    page.locator("#profile-google").click()
+    expect(page.locator("#desk-work input[name=title]")).to_be_visible()
+    page.locator("#desk-out").click()
+    expect(page.locator("#profile-google")).to_be_visible()
+    print("Passed Google-only sign-in and rejected non-Google session recovery.")
     if cutover:
         cases = [
+            ("/recover/?token=private", "/profile/#drafts"),
             ("/admin/?security&token=private#settings", "/admin/?security#settings"),
             ("/profile/?next=example.org#feedback", "/profile/#feedback"),
             ("/contribute/#item-ddef-1234", "/contribute/#item-ddef-1234"),
