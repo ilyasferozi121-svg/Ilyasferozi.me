@@ -22,6 +22,7 @@ jobs:
     outputs:
       publish: ${{ steps.check.outputs.publish }}
       ready: ${{ steps.pages.outputs.ready }}
+      revision: ${{ steps.check.outputs.revision }}
     steps:
       - name: Check Pages source and custom domain
         id: pages
@@ -57,6 +58,7 @@ jobs:
         if: github.event_name != 'schedule' || steps.pages.outputs.ready == 'true'
         run: |
           revision=$(git rev-parse HEAD)
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             live=$(curl --fail --silent --max-time 12 https://perspectives.ilyasferozi.me/revision.txt || true)
             if [ "$revision" = "$live" ]; then exit 0; fi
@@ -93,3 +95,56 @@ jobs:
     steps:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: publish
+  verify:
+    name: Check public release
+    needs: [build, deploy]
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      ORIGIN: https://perspectives.ilyasferozi.me
+      REVISION: ${{ needs.build.outputs.revision }}
+    steps:
+      - name: Check DNS and HTTPS
+        id: https
+        run: |
+          host=perspectives.ilyasferozi.me
+          if ! getent ahosts "$host" >/dev/null; then
+            echo "::warning::The publication domain does not resolve yet. Check the perspectives CNAME."
+            exit 0
+          fi
+          if curl -fsS --retry 2 --max-time 12 --output /dev/null "$ORIGIN/"; then
+            echo "HTTPS connection verified."
+          else
+            failure=$?
+            if command -v dig >/dev/null && dig +short +time=3 +tries=2 "$host" CNAME | grep -Fxiq 'ilyasferozi121-svg.github.io.'; then
+              echo "::notice::The public CNAME points to ilyasferozi121-svg.github.io."
+            else
+              echo "::warning::DNS resolves but the expected GitHub Pages CNAME could not be confirmed. Check the DNS-only record."
+            fi
+            case "$failure" in
+              60) echo "::warning::The HTTPS certificate is not valid for Perspectives yet. Check certificate issuance in Pages settings." ;;
+              22) echo "::warning::HTTPS connected but the homepage returned an HTTP error. Check the Pages deployment." ;;
+              *) echo "::warning::The HTTPS check failed with curl error $failure. Retry after DNS and certificate provisioning." ;;
+            esac
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Verify the deployed revision and public pages
+        if: steps.https.outputs.ready == 'true'
+        run: |
+          # A CDN edge may still have the previous revision just after publication.
+          for attempt in 1 2 3 4; do
+            live=$(curl -fsS --max-time 10 "$ORIGIN/revision.txt?check=$REVISION" || true)
+            if [ "$live" = "$REVISION" ]; then break; fi
+            sleep 5
+          done
+          test "$live" = "$REVISION"
+          for path in / /articles/ /topics/ /authors/ /about/ /write-for-us/; do
+            curl -fsS --max-time 12 "$ORIGIN$path" -o page.html
+            grep -Fq 'data-publication="perspectives"' page.html
+            grep -Fq "<link rel=\"canonical\" href=\"$ORIGIN$path\">" page.html
+          done
+          curl -fsS --max-time 12 "$ORIGIN/sitemap.xml" -o sitemap.xml
+          grep -Fq "<loc>$ORIGIN/</loc>" sitemap.xml
+          echo "Verified the public HTTPS pages, sitemap and revision $REVISION." >> "$GITHUB_STEP_SUMMARY"

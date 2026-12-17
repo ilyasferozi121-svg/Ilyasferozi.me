@@ -20,7 +20,7 @@ The [publishing workflow](https://github.com/ilyasferozi121-svg/Perspectives/blo
 1. In [Perspectives → Settings → Pages](https://github.com/ilyasferozi121-svg/Perspectives/settings/pages), select **GitHub Actions** as the source. Save **perspectives.ilyasferozi.me** as the custom domain. Verify domain ownership if GitHub requests it.
 2. After GitHub has accepted the custom domain, add a DNS-only CNAME record for just **perspectives** pointing to **ilyasferozi121-svg.github.io**. Leave the main domain and www records alone. No DNS provider integration is needed.
 3. The workflow checks the Pages settings every 15 minutes. To deploy sooner, run **Publish Perspectives** on main from [Actions](https://github.com/ilyasferozi121-svg/Perspectives/actions). Check that the **deploy** job succeeded. A successful **build** with **deploy** skipped may mean that Pages setup is still pending. Check the run summary for instructions.
-4. Allow time for DNS and GitHub’s TLS certificate, then enable **Enforce HTTPS**. Check the homepage, /authors/, /articles/, /sitemap.xml and /revision.txt over HTTPS. The revision should match the portfolio main commit.
+4. Open **Check public release** in the latest deployment. If GitHub is still issuing the certificate, the run reports a warning and skips **Verify the deployed revision and public pages**. Wait until that step passes before enabling **Enforce HTTPS**. It checks the live revision, six public pages and the sitemap over HTTPS. If the step was skipped during setup, run the workflow manually to check again.
 5. Only when the publication works over HTTPS, add the following setting to the portfolio’s [_config.yml](../_config.yml) and publish the change.
 
 ```yaml

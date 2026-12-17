@@ -70,7 +70,10 @@ description: A sample for the test
 {picture if slug == "guest-markdown" else ""}
 """)
     fallback, raw, live, publication = [base / name for name in ("fallback", "raw", "live", "export")]
-    build("_config.yml", fallback)
+    # Always exercise the pre-launch layout, even after the live domain is enabled.
+    local = base / "fallback.yml"
+    local.write_text("perspectives_url: null")
+    build("_config.yml," + str(local), fallback)
     home = page(fallback, "")
     library = page(fallback, "blogs")
     assert "Title owner-last" in home and "Title owner-mid" in home and "Title owner-first" not in home
@@ -88,6 +91,8 @@ description: A sample for the test
     assert "Title retained" not in page(fallback, "authors/writer")
     assert page(fallback, "admin").count('data-section="guest-articles"') == 3
     assert PORTFOLIO + "/blogs/guest-essay/" in urls(fallback)
+    assert 'href="/perspectives/"' in home
+    assert 'href="/authors/"' in page(fallback, "perspectives")
 
     build("_config.yml,scripts/perspectives/standalone.yml", raw)
     export(raw, publication)
@@ -120,6 +125,8 @@ description: A sample for the test
     cutover.write_text("perspectives_url: " + ORIGIN)
     build("_config.yml," + str(cutover), live)
     assert PORTFOLIO + "/blogs/owner-last/" in urls(live)
+    assert f'href="{ORIGIN}/"' in page(live, "")
+    assert f'href="{ORIGIN}/blogs/guest-essay/"' in page(live, "profile")
     assert not any("guest-" in url or "retained" in url or "/authors/" in url or "/perspectives/" in url
                    for url in urls(live))
     for route in ["perspectives/", "perspectives/topics/", "blogs/guest-essay/", "authors/writer/"]:
