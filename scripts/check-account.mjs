@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountFor, articleGroups, quickLinks } from '../assets/js/account-model.js';
+import { deskPath, afterSignIn } from '../assets/js/desk-routes.js';
+import { mayEditArticle, accountFor, articleGroups, quickLinks } from '../assets/js/account-model.js';
 import { photo } from './photo-fixture.mjs';
 
 const googlePhoto = 'https://lh3.googleusercontent.com/a/example';
@@ -39,12 +40,17 @@ test('an administrator keeps their byline and the owner keeps the site portrait'
   assert.equal(admin.role, 'Administrator');
   assert.ok(admin.author);
   assert.ok(urls(admin).includes('/admin/'));
+  assert.ok(urls(admin).includes('/contribute/#new'));
+  assert.ok(urls(admin).includes('/profile/#drafts'));
+  assert.ok(!urls(admin).some(url => url.startsWith('/write/')));
   assert.ok(urls(admin).includes('/contribute/#review'));
   assert.ok(urls(admin).includes('/authors/sara-khan/'));
 
   const owner = { ...user, owner:true };
   const account = accountFor({ user:owner, unified:true, approvedProfile });
   assert.equal(account.role, 'Owner');
+  assert.ok(urls(account).includes('/write/#new'));
+  assert.ok(!urls(account).includes('/contribute/#new'));
   const publication = accountFor({ user:owner, unified:true }, 'https://ilyasferozi.me/');
   assert.equal(publication.publicUrl, 'https://ilyasferozi.me/');
   assert.ok(urls(publication).includes('/admin/'));
@@ -62,4 +68,27 @@ test('drafts, submissions and feedback reflect the review state', () => {
   assert.deepEqual(groups.drafts, [draft,edit]);
   assert.deepEqual(groups.submissions, [edit,pending,approved]);
   assert.deepEqual(groups.feedback, [application,edit]);
+});
+
+test('only safe destinations for the signed-in role are restored', () => {
+  const editor = {ready:true, admin:true, author:true};
+  const owner = {...editor, owner:true, author:false};
+  for (const value of ['//example.org','https://example.org','/admin/../write/','/not-a-tool/','/profile/'])
+    assert.equal(afterSignIn(value, owner), '');
+  assert.equal(deskPath('/admin/?security&token=private#settings'),'/admin/?security#settings');
+  assert.equal(deskPath('/write/?article=//example.org#unknown'),'/write/');
+  assert.equal(afterSignIn('/write/#new', owner),'/write/#new');
+  assert.equal(afterSignIn('/write/#new', editor),'/contribute/#new');
+  assert.equal(afterSignIn('/admin/#admins', editor),'/admin/');
+  assert.equal(afterSignIn('/contribute/#new',{ready:true}),'/contribute/#profile');
+  assert.equal(afterSignIn('/admin/',{ready:true,author:true}),'');
+});
+
+test('independent editors can manage only other identified authors', () => {
+  const editor = {user:{admin:true,id:'editor'},approvedProfile};
+  assert.equal(mayEditArticle(editor, 'sara-khan'),false);
+  assert.equal(mayEditArticle(editor, 'peer', 'editor'),false);
+  assert.equal(mayEditArticle(editor, ''),false);
+  assert.equal(mayEditArticle(editor, 'peer'),true);
+  assert.equal(mayEditArticle({user:{owner:true}}, ''),true);
 });

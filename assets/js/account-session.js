@@ -1,6 +1,8 @@
-import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=10';
-import { watchAccess } from './desk-access.js?v=3';
-import { accountFor, quickLinks } from './account-model.js?v=2';
+import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=11';
+import { watchAccess } from './desk-access.js?v=4';
+import { accountFor, quickLinks } from './account-model.js?v=3';
+
+import { deskPath, afterSignIn } from './desk-routes.js';
 
 const marker = 'ilyas.account.active';
 function hasHint(local) {
@@ -100,7 +102,12 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
   const profileRemember = document.querySelector('#profile-remember');
   const notice = document.querySelector('.account-message');
   const report = message => { if (notice) notice.textContent = message; };
-  if (ready && !login) return finishRestore();
+  const protectedPage = !!ready && !login;
+  function openProfile() {
+    const path = deskPath(location.pathname + location.search + location.hash);
+    leaving = true;
+    location.replace('/profile/' + (path ? '?next=' + encodeURIComponent(path) : ''));
+  }
   if (!window.isSecureContext || !window.crypto?.subtle) {
     finishRestore();
     report('Use HTTPS in a current browser to sign in.');
@@ -152,7 +159,7 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       }
     }
     // A change in another tab must never navigate this one to another tool.
-    if (login && reason !== 'switched') location.replace('/profile/');
+    if (ready && reason !== 'switched') location.replace('/profile/');
     else location.reload();
   }
 
@@ -165,11 +172,12 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       if (!interactive && !desk.connection.hasSession()) {
         hint(local,false);
         // A closed tab session can leave a stale hint. Use the default for the next login.
-        if (login && !local) {
+        if (ready && !local) {
           if (hasHint(true)) { location.reload(); return; }
           await desk.connection.remember(true);
           local = true;
         }
+        if (protectedPage) openProfile();
         return;
       }
       if (interactive && local !== remember.checked) {
@@ -177,7 +185,7 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
         local = remember.checked;
       }
       if (interactive) report('Signing in…');
-      await desk.signIn({ interactive, readOnly:!login });
+      await desk.signIn({ interactive, readOnly:!ready });
       const uid = desk.user.id;
       if (uid !== desk.connection.currentId()) return leave('switched');
       hint(local,true);
@@ -191,6 +199,11 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       }
       const perspectives = root.hasAttribute('data-perspectives-desk') || root.dataset.publication === 'perspectives';
       const account = accountFor(desk, perspectives ? 'https://ilyasferozi.me/' : '/');
+      if (login) {
+        const target = afterSignIn(new URLSearchParams(location.search).get('next'), account);
+        if (target) { leaving = true; location.replace(target); return; }
+        if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+      }
       hideMenu = showMenu(account);
       if (profileRemember) {
         profileRemember.checked = local;
@@ -207,25 +220,21 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       if (active && denied) {
         hint(local,false);
         await desk.connection.close().catch(()=>{});
-      } else if (login && (active || (!desk && hasHint(local)))) {
+      } else if (ready && (active || (!desk && hasHint(local)))) {
         // A dropped connection or an unavailable draft library is not a logout.
         // Keep private views closed until a fresh access check succeeds.
         if (active) hint(local,true);
         showRetry(friendlyGoogleError(error), active ? () => leave('retry') : null);
         return;
       }
-      if (login && error.code === 'auth/unauthorized-domain' && root.hasAttribute('data-perspectives-desk') && notice) {
-        report('Sign-in is still moving to Perspectives. ');
-        const previous = document.createElement('a');
-        previous.href = 'https://ilyasferozi.me/profile/';
-        previous.textContent = 'Use the current writing desk';
-        notice.append(previous);
-      } else if (login) report(friendlyGoogleError(error));
+      if (ready) report(friendlyGoogleError(error));
       else if (!denied) document.querySelector('.account-enter').textContent = 'Profile';
     } finally {
       busy = false;
-      if (root.dataset.accountPending !== 'retry') finishRestore();
-      if (!hideMenu) disable(false);
+      if (!leaving) {
+        if (root.dataset.accountPending !== 'retry') finishRestore();
+        if (!hideMenu) disable(false);
+      }
     }
   }
 
@@ -233,7 +242,7 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
     if (hideMenu && event.target.closest('[data-sign-out]')) leave('manual');
   });
   window.addEventListener('pageshow', event => {
-    if (event.persisted && login) location.reload();
+    if (event.persisted && ready) location.reload();
   });
   if (login) {
     window.addEventListener('storage', event => {

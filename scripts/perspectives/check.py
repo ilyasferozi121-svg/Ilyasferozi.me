@@ -113,6 +113,9 @@ description: A sample for the test
         assert 'content="noindex,follow"' in shell and "googletagmanager" not in shell
         assert 'href="/profile/"' in shell
         assert 'http-equiv="refresh"' not in shell
+        for build_dir in (fallback, publication):
+            assert page(build_dir, route).count("data-google-login") == int(route == "profile")
+    assert (publication / 'assets/js/desk-routes.js').is_file()
     for route in ["recover", "assets/js/recovery.js", "blogs/owner-last", "assets/js/contributor-github.js"]:
         assert not (publication / route).exists()
     writing = page(publication, "write")
@@ -149,7 +152,9 @@ description: A sample for the test
     assert f'href="{PORTFOLIO}/blogs/owner-last/"' in page(publication, "admin")
     assert 'class="account-nav"' not in page(live, "")
     assert 'desk-firebase-config' not in page(live, "")
-    assert f'href="{ORIGIN}/profile/">Writing desk' in page(live, "")
+    for route in ["", "blogs", "blogs/owner-last"]:
+        assert "/profile/" not in page(live, route).split('<footer class="site-footer">')[-1]
+        assert "desk-firebase-config" not in page(live, route)
     archive = page(live, "recover/library")
     assert 'draft-library.js' in archive and 'account-nav' not in archive and 'desk-redirect.js' not in archive
     assert 'desk-firebase-config' not in page(live, "recover")

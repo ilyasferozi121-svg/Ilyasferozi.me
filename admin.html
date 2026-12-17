@@ -11,15 +11,12 @@ noindex: true
 <section class="wrap editorial">
   <div id="article-index" hidden>
     {% for post in site.posts %}{% include post-author.html post=post %}
-    <a data-path="{{ post.path | escape }}" data-credit="{{ author_name | escape }}" data-section="{% if post.author_handle or post.author_credit %}guest-articles{% else %}articles{% endif %}" href="{% if post.author_handle or post.author_credit %}{{ site.perspectives_url }}{% elsif site.perspectives_build %}{{ site.url }}{% endif %}{{ post.url | relative_url | escape }}">{{ post.title | escape }}</a>
+    <a data-path="{{ post.path | escape }}" data-author="{{ post.author_handle | escape }}" data-credit="{{ author_name | escape }}" data-section="{% if post.author_handle or post.author_credit %}guest-articles{% else %}articles{% endif %}" href="{% if post.author_handle or post.author_credit %}{{ site.perspectives_url }}{% elsif site.perspectives_build %}{{ site.url }}{% endif %}{{ post.url | relative_url | escape }}">{{ post.title | escape }}</a>
     {% endfor %}
   </div>
   <div id="welcome" data-login-view class="access-card">
-    <div class="eyebrow">Perspectives · Administration</div>
-    <h1>Editorial dashboard</h1>
-    <p>Sign in with your Google account to review submissions, manage authors and publish articles.</p>
-    {% include account-login.html id="google-login" %}
-    <p><a href="/contribute/">Write as a contributor</a> · <a href="/write/">Open writing desk</a></p>
+    <p class="account-message" role="status"></p>
+    <a href="/profile/">Open My profile</a>
   </div>
   <div class="editorial-shell" id="dashboard" hidden>
     <div class="editorial-user">

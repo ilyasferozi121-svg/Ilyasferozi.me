@@ -26,7 +26,7 @@ export async function privileges(db, actor, ownerHash) {
   const owner = await digest('reviewer/'+actor) === ownerHash;
   const account = await db.read('deskAccounts/'+actor);
   const profile = await db.read('deskProfiles/'+actor);
-  check(account && !account.data.blocked && !profile?.data.status && (owner || (account.data.role === 'admin' && profile)),
+  check(account && !account.data.blocked && !profile?.data.status && (owner || (account.data.role === 'admin' && validHandle(profile?.data.handle))),
     'Publishing access has changed. Ask the owner to review this action.');
   return { owner, profile:profile?.data };
 }
@@ -48,7 +48,7 @@ function guestCredit(text) {
   return null;
 }
 
-function article(snapshot,p,editor,original,created) {
+function article(snapshot,p,original,created) {
   const [,date,slug,format] = clean(p.path,post).match(post);
   check(format !== 'html');
   const v = p.values;
@@ -65,10 +65,6 @@ function article(snapshot,p,editor,original,created) {
     check(slug === v.slug && content.slugify(slug) === slug);
     check(![...snapshot.files.keys()].some(path => content.slugify(path.match(post)?.[2] || ' ') === slug && post.test(path)),
       'This URL is already in use. Choose another article address.');
-    if (!editor.owner) {
-      check(validHandle(editor.profile.handle));
-      lines.push('author_handle: '+JSON.stringify(editor.profile.handle));
-    }
   }
   // No executable Liquid, raw HTML or arbitrary kramdown attributes from the desk.
   const plain = v.body.replace(/\{:(?:\s+(?:width|height)="\d{1,5}"|\s+(?:sizes|srcset)="[a-zA-Z0-9 :/.%(),_-]+")+\s*\}/g,'');
@@ -110,14 +106,19 @@ export async function planChanges(db,snapshot,job,ownerHash) {
     const path = clean(p.path,post);
     expected(snapshot,path,p.sha);
     const original = p.sha && (!editor.owner || kind === 'article') ? await snapshot.text(path) : null;
-    if (p.sha && !editor.owner) {
-      check(guestCredit(original), 'Only the owner can change personal writing.');
+    if (!editor.owner) {
+      check(p.sha, 'Submit your own articles for independent review.');
+      const byline = guestCredit(original);
+      check(byline, 'Only the owner can change personal writing.');
+      // An unlinked credit cannot establish independent authorship.
+      check(byline.handle && byline.handle !== editor.profile.handle,
+        'Another editor must change or remove this article.');
     }
     if (kind === 'delete') {
       check(p.sha && p.confirm === path.slice(7));
       changes.push({path});
     } else {
-      changes.push(article(snapshot,p,editor,original,created));
+      changes.push(article(snapshot,p,original,created));
       const assets = changes[0].text.match(/source-assets\/blog\/\d{4}\/\d\d\/[a-f0-9-]{36}(?:-\d+w)?\.(?:jpg|png|gif|webp)/g) || [];
       for (const asset of assets) check(snapshot.files.has(asset),'A picture is still pending. Retry after it is published.');
     }
@@ -126,8 +127,8 @@ export async function planChanges(db,snapshot,job,ownerHash) {
     const record = await db.read(ref);
     const row = record?.data;
     const edit = kind === 'guest';
-    check(row && row.version === p.version && (edit ? row.kind === 'post' && row.status === 'approved'
-      : row.status === 'publishing' && row.event === id && row.uid !== actor), 'This submission is no longer pending.');
+    check(row && row.uid !== actor && row.version === p.version && (edit ? row.kind === 'post' && row.status === 'approved'
+      : row.status === 'publishing' && row.event === id), 'This submission is no longer pending.');
     const target = uid(row.uid);
     const account = await db.read('deskAccounts/'+target);
     const profile = await db.read('deskProfiles/'+target);
@@ -136,6 +137,8 @@ export async function planChanges(db,snapshot,job,ownerHash) {
     const data = submissionData(row.kind,edit ? p.data : row.data);
     const date = edit ? row.publicationDate || row.updated : row.updated;
     const file = await googlePublication({ ...row,id:p.id,data,updated:{toDate:()=>date} },profile?.data);
+    if (row.kind === 'post' && !editor.owner)
+      check(file.handle !== editor.profile.handle, 'Another editor must review your work.');
     if (edit) check(typeof p.sha === 'string');
     if (edit && !row.publicationDate) {
       const paths = [...snapshot.files.keys()].filter(path=>post.test(path) && path.endsWith('-essay-'+p.id+'.html'));

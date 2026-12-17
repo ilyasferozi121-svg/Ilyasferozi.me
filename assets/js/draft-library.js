@@ -1,6 +1,6 @@
 // Local export only. Never start another Google login, send draft data across
 // origins, or enumerate other accounts' storage on a shared computer.
-import { sharedDesk } from './contributor-firebase.js?v=10';
+import { sharedDesk } from './contributor-firebase.js?v=11';
 
 const message = document.querySelector('#archive-status');
 const files = document.querySelector('#archive-files');

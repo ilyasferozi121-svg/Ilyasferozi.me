@@ -1,4 +1,4 @@
-import { register, decide, configFromPage } from './desk-access.js?v=3';
+import { register, decide, configFromPage } from './desk-access.js?v=4';
 import { digest, googlePublication, Problem, submissionData, validate } from './contributor-data.js?v=6';
 
 export function publicConfig(input) {

@@ -17,7 +17,7 @@ CSS = ("article", "account", "account-profile", "administration", "contributors"
        "editor", "interactions", "site", "writing-room")
 JS = ("article", "account-model", "account-profile", "account-session", "administration",
       "contributor-data", "contributor-firebase", "contributor-photo", "contributors",
-      "desk-access", "draft-cloud", "editor", "editor-content", "editor-media",
+      "desk-access", "desk-routes", "draft-cloud", "editor", "editor-content", "editor-media",
       "interactions", "navigation", "public-account", "writing-room")
 
 

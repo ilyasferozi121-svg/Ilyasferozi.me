@@ -65,7 +65,7 @@
 .account-wait { display:none; }
 @media (scripting: enabled) {
   [data-account-pending] :is([data-login-view], .account-enter) { display:none !important; }
-  [data-account-pending] main:has([data-login-view]:not([hidden]) [data-google-login]) .account-wait {
+  [data-account-pending] main:has([data-login-view]:not([hidden])) .account-wait {
     display:grid; justify-items:center; gap:14px; text-align:center; margin:clamp(42px,15vh,150px) auto;
     width:min(390px,90%); font-size:.94rem; color:var(--muted);
   }

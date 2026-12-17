@@ -1,8 +1,8 @@
 import { Problem, validate, validPhoto } from './contributor-data.js?v=6';
-import { friendlyGoogleError } from './contributor-firebase.js?v=10';
-import { read } from './desk-access.js?v=3';
-import { mountAccount } from './account-session.js?v=3';
-import { labels } from './account-model.js';
+import { friendlyGoogleError } from './contributor-firebase.js?v=11';
+import { read } from './desk-access.js?v=4';
+import { mountAccount } from './account-session.js?v=4';
+import { labels } from './account-model.js?v=3';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
 
@@ -308,7 +308,7 @@ function render(target = '') {
   entry.hidden = true;
   session.hidden = false;
   byId('desk-identity').textContent = 'Google · ' + user.login;
-  byId('desk-title').textContent = user.admin ? 'Review submissions' : 'Your writing desk';
+  byId('desk-title').textContent = user.admin ? 'Review submissions' : profile ? 'Your writing desk' : 'Your application';
   tools.replaceChildren();
   list.replaceChildren();
   const restriction = user.status || profile?.status;
@@ -322,6 +322,7 @@ function render(target = '') {
     const home = node('a', 'Dashboard', 'btn secondary');
     home.href = '/admin/';
     tools.append(home);
+    if (user.staff) tools.append(node('p','Another editor will review your submissions before publication.', 'desk-note'));
     if (user.admin && !desk.canPublish) tools.append(node('p', 'Publishing setup is pending. You can still send feedback.'));
   }
   if (user.admin) {

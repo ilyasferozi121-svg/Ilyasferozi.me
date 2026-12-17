@@ -140,6 +140,24 @@ with sync_playwright() as playwright:
     page.locator(".profile-out").click()
     expect(page.locator("#profile-google")).to_be_visible()
     assert page.evaluate("!sessionStorage.signedIn && !localStorage.signedIn")
+    # Direct bookmarks use one sign-in page, then resume only an authorized destination.
+    page.goto(site + "/contribute/?unexpected=private#new")
+    expect(page.locator("#profile-google")).to_be_visible()
+    assert urlsplit(page.url).path == "/profile/" and 'private' not in page.url
+    page.locator("#profile-google").click()
+    expect(page.locator("#desk-work input[name=title]")).to_be_visible()
+    assert page.url == site + "/contribute/#new"
+    assert page.evaluate("localStorage.popups==='2'")
+    page.locator("#desk-out").click()
+    expect(page.locator("#profile-google")).to_be_visible()
+    page.goto(site + "/admin/#admins")
+    expect(page.locator("#profile-google")).to_be_visible()
+    page.locator("#profile-google").click()
+    expect(page.locator("#private-profile")).to_be_visible()
+    assert page.url == site + "/profile/"
+    expect(page.locator('#account-panel [href="/admin/"]')).to_have_count(0)
+    page.locator(".profile-out").click()
+    expect(page.locator("#profile-google")).to_be_visible()
     if cutover:
         cases = [
             ("/admin/?security&token=private#settings", "/admin/?security#settings"),

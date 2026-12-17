@@ -1,4 +1,4 @@
-import { documentRef, read } from './desk-access.js?v=3';
+import { documentRef, read } from './desk-access.js?v=4';
 import { Problem } from './contributor-data.js?v=6';
 
 const conflict = () => new Problem(409, 'A newer copy exists on another device. Your local library is saved separately. Download it, then reload to open the cloud copy.');

@@ -1,7 +1,7 @@
-import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=10';
-import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=3';
-import { publisherState } from './account-model.js';
-import { mountAccount } from './account-session.js?v=3';
+import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=11';
+import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=4';
+import { publisherState, mayEditArticle } from './account-model.js?v=3';
+import { mountAccount } from './account-session.js?v=4';
 import { digest, Problem, validate } from './contributor-data.js?v=6';
 
 const $ = id => document.getElementById(id);
@@ -99,8 +99,13 @@ function navigation() {
   for (const [key,label,path,url] of tabs) {
     if (!available(key)) continue;
     if (!desk.unified && !['overview','review','write'].includes(key)) continue;
-    const title = key === 'queue' && !desk.user.owner ? 'My publishing queue' : label;
-    const a = link(title,url || '#'+key);
+    const authorLinks = {
+      write:['New submission','/contribute/#new'],
+      drafts:['My drafts','/profile/#drafts'],
+      queue:['My publishing queue','#queue']
+    };
+    const [title,href] = (!desk.user.owner && authorLinks[key]) || [label,url || '#'+key];
+    const a = link(title,href);
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
     const shape = document.createElementNS(svg.namespaceURI,'path');
     svg.setAttribute('aria-hidden','true');
@@ -116,7 +121,7 @@ function navigation() {
       select.append(group);
     }
     nav.append(a);
-    group.append(new Option(title,url || '#'+key,false,key === section));
+    group.append(new Option(title,href,false,key === section));
   }
   select.onchange = () => location.assign(select.value);
 }
@@ -184,6 +189,20 @@ function securitySettings() {
     }
   });
   compare.append(el('summary','Check Firestore rules'),hint,copy,label,check,result);
+  if (desk.unified) {
+    // A named permission indicates the rules version. Only a full comparison
+    // can confirm that every rule and the owner ID match the template.
+    const status = el('p','Checking for the independent review update…');
+    status.setAttribute('role','status');
+    box.append(status);
+    read(desk,'deskCheck','independentReview').then(() => {
+      status.textContent = 'Independent review update detected. Compare the full rules below to verify them.';
+    }, error => {
+      status.textContent = error.code === 'permission-denied'
+        ? 'Update Firestore for independent review. Back up your published rules, then open Check Firestore rules below and copy the owner rules into Firebase.'
+        : 'Could not check the rules version. Compare your published rules below.';
+    });
+  }
   box.append(compare);
   return box;
 }
@@ -298,6 +317,10 @@ async function articles() {
     const path = post.dataset.path;
     const guest = guests.find(g=>g.kind==='post' && path.endsWith('-essay-'+g.id+'.html'));
     const actions = [link('View',post.href,'quiet')];
+    if (!mayEditArticle(desk,post.dataset.author,guest?.uid)) {
+      const note = post.dataset.author ? 'Another editor must manage your article.' : 'Only the owner can change this archived credit.';
+      return row(post.textContent,note,...actions);
+    }
     async function currentSHA() {
       const result = await fetch('https://api.github.com/repos/ilyasferozi121-svg/Ilyasferozi.me/contents/'+encodeURI(path)+'?ref=main');
       if (!result.ok) throw new Problem(409,'Refresh the library before changing this article.');
@@ -329,7 +352,8 @@ function queuePanel(jobs, compact = false) {
       profile:'Profile update',remove:'Profile removal',guest:'Contributor article'}[job.kind];
     const p = job.payload;
     const label = p.values?.title || p.data?.title || p.data?.name || p.path?.split('/').pop();
-    const retry = job.state === 'failed' && job.kind !== 'review' && job.kind !== 'picture' && job.actor === desk.user.id;
+    const retry = job.state === 'failed' && !['review','picture'].includes(job.kind) &&
+      job.actor === desk.user.id && (desk.user.owner || !['article','delete','guest'].includes(job.kind));
     box.append(row(title+(label?' · '+label:''),[date(job.created),job.message].filter(Boolean).join(' · '),
       badge(job.state), job.commit && job.state !== 'processing' && link('Commit',repo+'/commit/'+job.commit,'quiet'),
       retry && button('Retry',async()=>{await enqueue(desk,job.kind,p); await render();})));
@@ -411,7 +435,8 @@ async function render() {
   section = tab[0];
   $('heading').textContent = desk.unified ? tab[1] : 'Owner setup';
   const newArticle = document.querySelector('.editorial-heading a');
-  newArticle.textContent = desk.user.owner ? '+ Personal article' : '+ Guest article';
+  newArticle.textContent = desk.user.owner ? '+ Personal article' : '+ New submission';
+  newArticle.href = desk.user.owner ? '/write/#new' : '/contribute/#new';
   navigation();
   status('');
   view.replaceChildren(el('p','Loading…'));

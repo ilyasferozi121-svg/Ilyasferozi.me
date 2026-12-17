@@ -10,28 +10,10 @@ noindex: true
 ---
 <section class="wrap page-content desk">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives</a> / Contributor desk</nav>
-  {% assign google = site.data.contributor_firebase %}
-  <div id="entry" data-login-view class="desk-entry">
-    <div>
-      <div class="eyebrow">Contributor desk</div>
-      <h1>Write for Perspectives.</h1>
-      <p class="page-lead">Share your perspective on international relations, diplomacy, and the environment.</p>
-      <ol class="desk-steps">
-        <li><strong>Introduce yourself.</strong> Add your own profile picture, fill out your details and submit them for approval.</li>
-        <li><strong>Write your essay.</strong> Once approved, save drafts and send your work for review.</li>
-        <li><strong>Follow the decision.</strong> Check back for feedback. Only approved pieces appear on your author page.</li>
-      </ol>
-    </div>
-    <div class="desk-panel" id="desk-signin">
-      {% if google %}
-      <h2>Sign in to write</h2>
-      <p>Use Google to submit your profile and save private drafts across devices. You won’t need a GitHub account.</p>
-      {% include account-login.html id="desk-google" %}
-      <p class="desk-note">Google submissions go directly to the editor through Firebase. Your email address stays off your public profile.</p>
-      <p><a href="{{ site.url }}/recover/">Recover a previous GitHub draft</a></p>
-      {% else %}
-      <p>Google sign-in is unavailable. Please contact the site owner.</p>
-      {% endif %}
+  <div id="entry" data-login-view>
+    <div id="desk-signin">
+      <p class="account-message" role="status"></p>
+      <a href="/profile/">Open My profile</a>
       <noscript>JavaScript is required for the contributor desk.</noscript>
     </div>
   </div>

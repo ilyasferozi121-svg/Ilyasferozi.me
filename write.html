@@ -7,24 +7,13 @@ page_id: admin
 editor: true
 noindex: true
 ---
-<section class="page-hero wrap" data-login-view>
-  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives</a><span aria-hidden="true"> / </span><span>Write a post</span></nav>
-  <p class="eyebrow">Writing desk</p>
-  <h1>Make space for a new idea.</h1>
-  <p class="page-lead">Sign in as the administrator to draft, preview, and publish your next article.</p>
-  <p><a href="{{ '/contribute/' | relative_url }}">Review guest profiles and submissions →</a></p>
-</section>
 <section class="wrap page-content writer-space" aria-label="Blog writing desk">
-  <noscript><p class="note">The writing desk needs JavaScript. You can also create a Markdown post directly in the repository’s <code>_posts</code> folder.</p></noscript>
-  <section class="administrator-signin" id="administrator-signin" data-login-view aria-labelledby="signin-heading">
-    <div class="signin-heading"><p class="eyebrow">Administrator access</p><h2 id="signin-heading">Sign in to your writing desk.</h2><p>Sign in with your administrator Google account.</p></div>
-    <div>
-      {% include account-login.html id="editor-google" %}
-    <p class="field-hint"><a href="/admin/">Open dashboard</a></p>
-    <p class="signin-status" id="signin-status" role="status" aria-live="polite"></p>
-    </div>
-  </section>
-  <template id="guest-writing-index">{% for post in site.posts %}{% if post.author_handle or post.author_credit %}<span data-path="{{ post.path | escape }}"></span>{% endif %}{% endfor %}</template>
+  <noscript>Enable JavaScript to use the writing desk.</noscript>
+  <div id="administrator-signin" data-login-view>
+    <p id="signin-status" class="account-message signin-status" role="status"></p>
+    <a href="/profile/">Open My profile</a>
+  </div>
+  <template id="guest-writing-index">{% for post in site.posts %}{% if post.author_handle or post.author_credit %}<span data-path="{{ post.path | escape }}" data-author="{{ post.author_handle | escape }}"></span>{% endif %}{% endfor %}</template>
   <div id="administrator-workspace" hidden>
     <div class="administrator-session"><p id="administrator-identity"></p><button class="writer-text-button" id="administrator-logout" data-sign-out type="button">Sign out</button></div>
     <div class="cloud-tools" hidden>
@@ -32,6 +21,7 @@ noindex: true
       <span id="cloud-status" role="status"></span>
       <button class="writer-text-button" id="cloud-sync" type="button">Sync now</button>
     </div>
+    <p class="field-hint" id="submission-hint" hidden>Use this library for earlier drafts and edits to other authors’ articles. <a href="/contribute/#new">Write your own article for review</a></p>
     <div class="writer-launch">
       <div><h1>Writing desk</h1><span id="article-destination" class="field-hint" data-journal="{{ site.perspectives_url | default: site.url }}"></span></div>
       <div class="actions">
@@ -254,6 +244,7 @@ noindex: true
           </ul>
           <div class="writer-actions">
             <button class="btn" id="publish-post" type="submit" disabled><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg><span>Publish article</span></button>
+            <button type="button" class="btn" id="copy-submission" hidden>Copy to my contributor drafts</button>
             <button class="btn secondary" id="download-post" type="button"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download Markdown</button>
           </div>
           <p class="field-hint publishing-hint">Changes go live after GitHub Pages rebuilds the site.</p>

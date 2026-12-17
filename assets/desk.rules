@@ -16,7 +16,10 @@ service cloud.firestore {
         && (!exists(profile(uid)) || !('status' in get(profile(uid)).data));
     }
     function member() { return googleUser() && active(request.auth.uid); }
-    function editor() { return member() && (owner() || get(account(request.auth.uid)).data.role == 'admin'); }
+    function editor() {
+      return member() && (owner() || (get(account(request.auth.uid)).data.role == 'admin'
+        && exists(profile(request.auth.uid))));
+    }
     function author(uid) { return member() && request.auth.uid == uid && !owner(); }
     function accepting(key) {
       let settings = /databases/$(database)/documents/deskSystem/settings;
@@ -53,6 +56,7 @@ service cloud.firestore {
           || (d.kind == 'post' && id.matches('^[a-f0-9-]{36}$') && exists(profile(d.uid)) && validPost(d.data)));
     }
     match /deskCheck/owner { allow get: if owner(); }
+    match /deskCheck/independentReview { allow get: if owner(); }
     match /deskCheck/roles { allow get: if googleUser(); }
     match /deskCheck/profilePhotos { allow get: if googleUser(); }
     match /deskAccounts/{uid} {
@@ -126,6 +130,22 @@ service cloud.firestore {
           || (resource.data.kind == 'profile' && resource.data.status in ['approved','declined'])));
     }
     match /deskJobs/{id} {
+      // The publisher also verifies the byline of the exact Git revision.
+      function allowedJob(d) {
+        return (d.kind == 'article' && (owner() || d.payload.sha.matches('^[a-f0-9]{40}$')))
+          || (d.kind == 'review' && independentReview(d.payload.id))
+          || (d.kind == 'guest' && otherArticle(d.payload.id))
+          || (d.kind in ['profile','remove'] && d.payload.uid != request.auth.uid && d.payload.uid != ownerId())
+          || d.kind in ['delete','picture'];
+      }
+      function independentReview(submission) {
+        let row = getAfter(/databases/$(database)/documents/deskSubmissions/$(submission)).data;
+        return row.uid != request.auth.uid && row.status == 'publishing' && row.event == id;
+      }
+      function otherArticle(submission) {
+        let row = get(/databases/$(database)/documents/deskSubmissions/$(submission)).data;
+        return row.uid != request.auth.uid && row.kind == 'post' && row.status == 'approved';
+      }
       // Publication payloads can contain an unpublished personal article.
       allow read: if editor() && (owner() || resource.data.actor == request.auth.uid);
       allow create: if editor() && id.matches('^[a-f0-9-]{36}$')
@@ -133,7 +153,7 @@ service cloud.firestore {
         && request.resource.data.actor == request.auth.uid
         && request.resource.data.created == request.time && request.resource.data.state == 'queued'
         && request.resource.data.payload is map
-        && request.resource.data.kind in ['review','article','delete','picture','profile','remove','guest'];
+        && allowedJob(request.resource.data);
       match /parts/{part} {
         allow get: if editor() && (owner()
           || get(/databases/$(database)/documents/deskJobs/$(id)).data.actor == request.auth.uid);

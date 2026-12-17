@@ -1,6 +1,6 @@
-import { mountAccount, avatar } from './account-session.js?v=3';
-import { articleGroups, labels, publisherState } from './account-model.js';
-import { read } from './desk-access.js?v=3';
+import { mountAccount, avatar } from './account-session.js?v=4';
+import { articleGroups, labels, publisherState } from './account-model.js?v=3';
+import { read } from './desk-access.js?v=4';
 
 const welcome = document.querySelector('#profile-welcome');
 const page = document.querySelector('#private-profile');
@@ -74,8 +74,9 @@ function identity(account) {
     info.append(bio);
   }
   head.append(photo,info);
-  if (account.ready && (account.author || account.admin))
-    head.append(link('+ New article',account.admin ? '/write/#new' : '/contribute/#new','btn'));
+  if (account.ready && (account.author || account.owner))
+    head.append(link(account.owner ? '+ Personal article' : '+ New article',
+      account.owner ? '/write/#new' : '/contribute/#new','btn'));
   return head;
 }
 
@@ -89,7 +90,7 @@ function staffCards(owner) {
       ['Preview portfolio','https://ilyasferozi.me/','user']
     ]),
     card('Perspectives', [
-      ...(!owner ? writing : []),
+      !owner && ['Editorial drafts and backups','/write/#drafts','folder'],
       ['Profile requests','/contribute/#applications','team'],['Review inbox','/contribute/#review','inbox'],
       ['Guest articles','/admin/#guest-articles','book'],['Authors','/admin/#authors','pen']
     ]),
@@ -112,7 +113,7 @@ function authorCards(account, request) {
     card('Author profile', [
       [locked ? 'View profile request' : 'Edit profile','/contribute/#profile','user'],
       !locked && ['Change profile picture','/contribute/#photo','camera'],
-      account.admin ? ['Submit for review','/contribute/#new','pen'] :
+      account.admin ? ['New submission','/contribute/#new','pen'] :
         ['Account security','https://myaccount.google.com/security','shield']
     ])
   ];
@@ -192,6 +193,7 @@ async function render(desk, account) {
       stats.append(metric('Publisher',publisherState(desk.publisherStatus),'/admin/#queue'));
     }
     if (account.author) {
+      if (account.admin) content.push(el('p','Your own articles and profile changes go to another editor for review.'));
       const published = articles.filter(a => a.dataset.author === account.profile.handle);
       const groups = articleGroups(items);
       if (!account.admin) stats.append(metric('Drafts',groups.drafts.length,'#drafts'),

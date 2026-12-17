@@ -15,12 +15,15 @@
   let storageKey = ownerStorage;
   let cloud, desk, access;
   const queuedPictures = new Map();
-  const guestPaths = new Set([...document.querySelector('#guest-writing-index').content.children].map(el=>el.dataset.path));
+  const guestPaths = new Map([...document.querySelector('#guest-writing-index').content.children]
+    .map(el=>[el.dataset.path,el.dataset.author]));
   const portfolio = 'https://ilyasferozi.me';
   const journal = document.querySelector('#article-destination').dataset.journal;
   const onJournal = document.documentElement.hasAttribute('data-perspectives-desk');
   const publishedImage = src => onJournal && src?.startsWith('/source-assets/blog/') ? portfolio + src : src;
-  const canEdit = path => desk.user.owner || guestPaths.has(path);
+  let mayEditArticle;
+  const canEdit = path => !!desk && mayEditArticle(desk, guestPaths.get(path));
+  const copySubmission = document.querySelector('#copy-submission');
   const publicArticle = (path, url = articleUrl(path)) => (guestPaths.has(path) ? journal : portfolio) + url;
   const syncStatus = document.querySelector('#cloud-status');
   const legacyStorageKey = 'ilyasferozi.blog-draft.v1';
@@ -321,7 +324,7 @@
     const guest = currentSource ? currentSource.frontmatterLines.some(line => /^author_(handle|credit):/.test(line)) : desk && !desk.user.owner;
     const destination = document.querySelector('#article-destination');
     const publication = guest ? 'Perspectives' : 'My Writing';
-    destination.textContent = 'Publishing to ' + publication;
+    destination.textContent = desk && !canEdit(currentSource?.path) ? 'Private draft · Review required' : 'Publishing to ' + publication;
     document.querySelector('#preview-publication').textContent = publication;
     const origin = guest ? journal : portfolio;
     document.querySelector('#search-url').textContent = origin + (currentSource?.url || articleUrl(null, [], draftValues()));
@@ -462,7 +465,11 @@
     document.querySelector('#writer-view').disabled = busy || !authenticated;
     document.querySelector('#open-writing-room').disabled = busy || !authenticated;
     document.querySelector('#download-post').disabled = busy || !authenticated;
-    publishButton.disabled = busy || !authenticated || publishedCurrentDraft;
+    const allowed = authenticated && canEdit(currentSource?.path);
+    publishButton.hidden = !allowed;
+    publishButton.disabled = busy || !allowed || publishedCurrentDraft;
+    copySubmission.hidden = !authenticated || allowed || !!currentSource;
+    copySubmission.disabled = busy || copySubmission.hidden;
     publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Queued' : 'Publish article';
     document.querySelector('#upload-image').textContent = uploadBusy ? 'Uploading picture…' : 'Upload & insert';
     document.querySelectorAll('.writer-dashboard button, .writer-dashboard select, .writer-dashboard input').forEach(control => { control.disabled = busy || !authenticated; });
@@ -474,8 +481,8 @@
     fields.date.readOnly = Boolean(currentSource);
     if (!busy && authenticated && !publishedCurrentDraft) publishLabel.textContent = currentSource ? 'Update article' : 'Publish article';
     const deleteButton = document.querySelector('#delete-published');
-    deleteButton.hidden = !authenticated || !currentSource;
-    deleteButton.disabled = busy || !authenticated || !currentSource;
+    deleteButton.hidden = !allowed || !currentSource;
+    deleteButton.disabled = busy || !allowed || !currentSource;
     const confirmation = document.querySelector('#delete-article-confirmation');
     confirmation.disabled = busy || !authenticated || !pendingDeletion;
     document.querySelector('#confirm-delete-article').disabled = busy || !authenticated || !pendingDeletion || !currentSource || currentSource.path !== pendingDeletion.path || currentSource.sha !== pendingDeletion.sha || confirmation.value !== pendingDeletion.filename;
@@ -574,8 +581,9 @@
       const markdown = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, character => character.charCodeAt(0)));
       let parsed;
       try { parsed = content.parsePost(markdown); } catch { throw new GitHubError('This article uses metadata the editor cannot safely change. Download or edit it in GitHub so no fields are lost.'); }
-      if (!desk.user.owner && !parsed.frontmatterLines.some(line => /^author_(handle|credit):/.test(line))) {
-        throw new GitHubError('Only the owner can change personal writing.');
+      if (!desk.user.owner && (!canEdit(path) ||
+          !parsed.frontmatterLines.includes('author_handle: ' + JSON.stringify(guestPaths.get(path))))) {
+        throw new GitHubError('The article byline changed. Refresh the library before editing.');
       }
       const values = cleanValues({ ...parsed.values, date: parsed.values.date || path.slice(7, 17) });
       values.slug ||= path.split('/').at(-1).replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '');
@@ -789,7 +797,7 @@
   }
 
   function openDeletePanel(origin) {
-    if (!canChangeDraft() || !currentSource || !desk) return;
+    if (!canChangeDraft() || !currentSource || !canEdit(currentSource.path)) return;
     const source = cleanSource(currentSource);
     if (!source) return;
     if (!saveDraft(true)) {
@@ -827,6 +835,7 @@
   document.querySelector('#confirm-delete-article').addEventListener('click', async () => {
     if (!canChangeDraft() || !currentSource || !pendingDeletion || !desk) return;
     const source = pendingDeletion;
+    if (!canEdit(source.path)) return;
     if (source.session !== sessionGeneration || source.draftVersion !== draftGeneration || source.draftId !== draftLibrary.activeId || source.path !== currentSource.path || source.sha !== currentSource.sha) { showDeleteStatus('This article selection changed. Close this confirmation and open it again for the current article.', 'error'); return; }
     if (document.querySelector('#delete-article-confirmation').value !== source.filename) { showDeleteStatus('Type the exact filename shown above before deleting.', 'error'); return; }
     if (!saveDraft(true)) { showDeleteStatus('Your recovery draft could not be saved in this browser. Download it before deleting the published article.', 'error'); return; }
@@ -1180,9 +1189,35 @@
     } catch (error) { fail(error.message); }
   });
 
+  // Keep the original library and its snapshots. The contributor desk checks
+  // field lengths and will only submit the private copy on explicit request.
+  copySubmission.addEventListener('click', async () => {
+    if (!canChangeDraft() || !desk || desk.user.owner || currentSource) return;
+    if (!hasWriting()) {
+      setPublishMessage('Open a saved draft or add some text before copying.',true);
+      return;
+    }
+    if (!confirm('Copy the title, summary, tags and article text to a private contributor draft? Check pictures there before submitting. Your original and its settings will stay here.')) return;
+    const session = desk;
+    const {title,summary,tags,body} = draftValues();
+    setPublishingBusy(true);
+    try {
+      if (!saveDraft()) throw new Error('Save a local backup before copying this draft.');
+      await cloud.flush();
+      const saved = await session.authorView().prepare({kind:'post'}, {title,summary,topics:tags,body}, false);
+      if (desk === session) location.assign('/contribute/#item-' + saved.id);
+    } catch (error) {
+      if (desk === session) setPublishMessage(error.message,true);
+    } finally { if (desk === session) setPublishingBusy(false); }
+  });
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!authenticated || !desk) { setSignInStatus('Sign in as the administrator before publishing.', true); return; }
+    if (!canEdit(currentSource?.path)) {
+      setPublishMessage('Your work needs another editor. Use your contributor drafts to submit for review.',true);
+      return;
+    }
     if (!canChangeDraft() || publishedCurrentDraft || !validate()) return;
     if (runPublishChecks().some(check => check.severity === 'error')) { setPublishMessage('Resolve the issues marked Fix before publishing. Your draft is kept here.', true); document.querySelector('#publish-checks').scrollIntoView({ block: 'center' }); return; }
     if (currentSource && !substantiveChanges()) { setPublishMessage('This article has no changes to save. Its publication and updated dates have been kept.'); return; }
@@ -1258,7 +1293,13 @@
   async function openWriter(candidate) {
     if (!candidate.user.admin) { location.replace('/contribute/'); return; }
     if (!candidate.unified) { location.replace('/admin/'); return; }
-    access = await import('./desk-access.js?v=3');
+    const requested = new URLSearchParams(location.search).get('article');
+    if (!candidate.user.owner && !requested && location.hash !== '#drafts') {
+      location.replace('/contribute/#new');
+      return;
+    }
+    ({mayEditArticle} = await import('./account-model.js?v=3'));
+    access = await import('./desk-access.js?v=4');
     const { DraftCloud } = await import('./draft-cloud.js');
     const library = new DraftCloud(candidate,(message,error=false)=>{
       syncStatus.textContent = message;
@@ -1280,6 +1321,8 @@
       recovery.onclick = () => downloadFile('draft-recovery.json',localStorage.getItem(storageKey+'.conflict'),'application/json');
     }
     desk = candidate;
+    document.querySelector('#submission-hint').hidden = candidate.user.owner;
+    document.querySelector('#new-draft').hidden = !candidate.user.owner;
     cloud = library;
     authenticated = true;
     libraryLoaded = pendingDraftUnsaved = false;
@@ -1305,7 +1348,7 @@
     if (location.hash === '#drafts') document.querySelector('#writer-library').open = true;
     const path = new URLSearchParams(location.search).get('article');
     if (path && validPostPath(path) && !canEdit(path)) {
-      setPublishMessage('You can only edit Perspectives articles.', true);
+      setPublishMessage('You can only edit other authors’ Perspectives articles.', true);
     } else if (path && validPostPath(path)) {
       document.querySelector('#writer-library').open = true;
       await refreshArticles();
@@ -1316,7 +1359,10 @@
   }
 
   window.addEventListener('hashchange', () => {
-    if (authenticated && location.hash === '#new') document.querySelector('#new-draft').click();
+    if (authenticated && location.hash === '#new') {
+      if (desk.user.owner) document.querySelector('#new-draft').click();
+      else location.replace('/contribute/#new');
+    }
     if (authenticated && location.hash === '#drafts') {
       document.querySelector('#writer-library').open = true;
       document.querySelector('#writer-library').scrollIntoView({block:'start'});
@@ -1326,7 +1372,7 @@
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=3').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=4').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
   })).catch(()=>{

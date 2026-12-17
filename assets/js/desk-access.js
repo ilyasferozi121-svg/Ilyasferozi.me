@@ -34,7 +34,7 @@ export async function register(desk, identity, readOnly = false) {
   if (!account || account.blocked || profile?.status) throw roleError();
   desk.approvedProfile = profile;
   const owner = await digest('reviewer/' + uid) === desk.config.reviewerHash;
-  desk.user = { id: uid, login: identity.displayName || 'Google account', photo: identity.photoURL, owner, admin: owner || account.role === 'admin' };
+  desk.user = { id: uid, login: identity.displayName || 'Google account', photo: identity.photoURL, owner, admin: owner || (account.role === 'admin' && !!profile?.handle) };
   desk.unified = true;
   if (!readOnly && desk.user.admin) desk.publisherStatus = await read(desk, 'deskSystem', 'publisher');
 }
@@ -52,7 +52,7 @@ export function watchAccess(desk, onLoss, onChange) {
       if (stopped) return;
       if (!account || account.blocked || profile?.status || (!owner && admin && account.role !== 'admin'))
         throw roleError();
-      if ((!admin && account.role === 'admin') || desk.approvedProfile?.sha !== profile?.sha ||
+      if ((!admin && account.role === 'admin' && profile?.handle) || desk.approvedProfile?.sha !== profile?.sha ||
           desk.approvedProfile?.handle !== profile?.handle) onChange?.();
     } catch (error) {
       if (!stopped && (error.code === 'permission-denied' || error instanceof Problem)) {

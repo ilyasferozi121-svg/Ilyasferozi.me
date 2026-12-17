@@ -212,6 +212,7 @@ test('photo rules support drafts and block cross-account edits and invalid pictu
   await assert.rejects(store.updateDoc(ref(author),{version:3,updated:store.serverTimestamp(),'data.photo':''}),denied);
 });
 
+import { planChanges } from '../../scripts/publisher/changes.mjs';
 import { changeAccess, saveSettings, enqueue, stagePicture, read } from '../../assets/js/desk-access.js';
 
 async function seed(desk, path, fields) {
@@ -241,6 +242,8 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
   await changeAccess(chief, account, { role:'admin' });
   const admin = await connect('alice');
   assert.ok(admin.user.admin && !admin.user.owner);
+  await read(chief, 'deskCheck', 'independentReview');
+  await assert.rejects(read(admin, 'deskCheck', 'independentReview'), denied);
   await assert.rejects(changeAccess(admin, await getAccount(owner), {blocked:true}), denied);
   await assert.rejects(changeAccess(admin, await getAccount('bob'), {role:'admin'}), denied);
   await store.setDoc(store.doc(admin.db, 'deskAccounts/alice/library/current'), { content:'private' });
@@ -389,17 +392,50 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   const path = '_posts/2025-05-10-coast.md';
   const imagePath = 'source-assets/blog/2025/05/'+crypto.randomUUID()+'.jpg';
   const picture = await stagePicture(editor,imagePath,photo);
-  const id = await enqueue(editor,'article',{path,sha:null,values});
+  const create = {path,sha:null,values};
+  await assert.rejects(enqueue(editor,'article',create),denied);
+  const rejectedByPublisher = async (kind,payload,reason) => {
+    const job = {path:'deskJobs/'+crypto.randomUUID(),data:{kind,payload,created:new Date(),actor:editor.user.id}};
+    await assert.rejects(planChanges(db,await git.snapshot(),job,config.reviewerHash), reason);
+  };
+  await rejectedByPublisher('article',create,/independent review/);
+  const ownRevision = {id:article.id,version:approved.version+1,sha:(await git.snapshot()).files.get(file),data:post};
+  await assert.rejects(enqueue(editor,'guest',ownRevision),denied);
+  await rejectedByPublisher('guest',ownRevision,/no longer pending/);
+  await rejectedByPublisher('delete',{path:file,sha:ownRevision.sha,confirm:file.slice(7)},/Another editor/);
+  // A second approved administrator may publish the first one's submission.
+  await connect('peer');
+  await seed(chief,'deskProfiles/peer',{handle:{stringValue:'peer'}});
+  await changeAccess(chief,{id:'peer',...await read(chief,'deskAccounts','peer')},{role:'admin'});
+  const peer = await connect('peer');
+  const own = await editor.authorView().prepare({kind:'post'},post,true);
+  await assert.rejects(editor.review(own,'approved',''),/Another administrator/);
+  await assert.rejects(enqueue(editor,'review',{id:own.id,version:own.version}),denied);
+  await peer.review(own,'approved','Approved by another editor');
+  const id = (await read(peer,'deskSubmissions',own.id)).event;
   await publish();
-  assert.equal((await read(editor,'deskJobs',id)).state,'committed');
+  assert.equal((await read(peer,'deskJobs',id)).state,'committed');
+  assert.equal((await read(editor,'deskSubmissions',own.id)).status,'approved');
   assert.equal((await read(editor,'deskJobs',picture)).state,'committed');
   assert.equal(await db.read('deskJobs/'+picture+'/parts/0'),null);
+  // Preserve Markdown published before independent review became mandatory.
+  const text = globalThis.IlyasEditorContent.serializePost(values,
+    {originalFrontmatter:['author_handle: '+JSON.stringify(p.handle)]});
+  await git.advance(await git.prepare(await git.snapshot(),[{path,text}],'legacy guest article'));
   const snapshot = await git.snapshot();
   assert.ok((await snapshot.text(path)).includes(p.handle));
   assert.ok(snapshot.files.has(imagePath));
-  const guestEdit = await enqueue(editor,'article',{path,sha:snapshot.files.get(path),values:{...values,title:'Guest revision'}});
+  const edit = {path,sha:snapshot.files.get(path),values:{...values,title:'Guest revision'}};
+  const selfEdit = await enqueue(editor,'article',edit);
+  const selfDelete = await enqueue(editor,'delete',{path,sha:edit.sha,confirm:path.slice(7)});
   await publish();
-  assert.equal((await read(editor,'deskJobs',guestEdit)).state,'committed');
+  for (const key of [selfEdit,selfDelete]) {
+    assert.match((await read(editor,'deskJobs',key)).message,/Another editor/);
+  }
+  assert.equal((await git.snapshot()).files.get(path),edit.sha);
+  const guestEdit = await enqueue(peer,'article',edit);
+  await publish();
+  assert.equal((await read(peer,'deskJobs',guestEdit)).state,'committed');
   const guestSha = (await git.snapshot()).files.get(path);
   assert.notEqual(guestSha,snapshot.files.get(path));
   const personal = '_posts/2025-05-10-owner.md';
