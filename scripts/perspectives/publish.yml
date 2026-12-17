@@ -247,16 +247,47 @@ jobs:
       - name: Check portfolio DNS for certificate renewal
         run: |
           if ! command -v dig >/dev/null; then exit 0; fi
-          records=$(dig +short +tries=2 +time=4 ilyasferozi.me A)
-          v6=$(dig +short +tries=2 +time=4 ilyasferozi.me AAAA)
-          www=$(dig +short +tries=2 +time=4 www.ilyasferozi.me CNAME)
-          if [ -z "$records" ] || grep -Evq '^185[.]199[.](108|109|110|111)[.]153$' <<< "$records"; then
-            echo "::warning::Check the apex A records. They do not exclusively point to GitHub Pages."
-          elif [ -n "$v6" ] && grep -Evq '^2606:50c0:800[0-3]::153$' <<< "$v6"; then
-            echo "::warning::Check the apex AAAA records for addresses outside GitHub Pages."
-          else
-            echo "::notice::The portfolio address records point to GitHub Pages."
-          fi
-          if [ -n "$www" ] && [ "$www" != "ilyasferozi121-svg.github.io." ]; then
-            echo "::warning::Check the www CNAME against the GitHub Pages target."
-          fi
+          python3 - <<'PYDNS'
+          import ipaddress
+          import subprocess
+          import re
+
+          def records(host, kind):
+              result = subprocess.run(['dig','+short','+tries=2','+time=4',host,kind], capture_output=True, text=True)
+              if result.returncode:
+                  print(f"::warning::Could not resolve {kind} records for {host}.")
+                  return None
+              return result.stdout.splitlines()
+
+          apex = 'ilyasferozi.me'
+          expected = {
+              'A': {f'185.199.{number}.153' for number in range(108,112)},
+              'AAAA': {f'2606:50c0:{number}::153' for number in range(8000,8004)}
+          }
+          for kind in ('A', 'AAAA'):
+              answer = records(apex,kind)
+              if answer is None:
+                  continue
+              ips = set()
+              for item in answer:
+                  try:
+                      ips.add(str(ipaddress.ip_address(item)))
+                  except ValueError:
+                      pass
+              if not ips and kind == 'A':
+                  print("::warning::No portfolio IPv4 records found.")
+              elif ips - expected[kind]:
+                  print(f"::warning::Portfolio {kind} records outside GitHub Pages: {', '.join(sorted(ips-expected[kind]))}. Check proxy status and DNS.")
+              elif ips:
+                  print(f"::notice::Portfolio {kind} records point to GitHub Pages.")
+          www = records('www.'+apex, 'CNAME')
+          if www and www != ['ilyasferozi121-svg.github.io.']:
+              print("::warning::Check the www CNAME against the GitHub Pages target.")
+          try:
+              info = subprocess.run(['curl','-fsS','--max-time','10','-o','/dev/null','-w','%{certs}','https://'+apex+'/'], capture_output=True,text=True,check=True)
+              issuer = re.search(r'^Issuer:.*?CN = ([a-zA-Z0-9._ -]+)',info.stdout,re.M)
+              if issuer:
+                  print('::notice::Public portfolio certificate issuer: '+issuer[1])
+          except subprocess.CalledProcessError:
+              print('::warning::Could not check the public portfolio certificate issuer.')
+          PYDNS
