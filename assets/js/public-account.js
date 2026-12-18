@@ -22,7 +22,7 @@ function restore() {
   } catch { return; }
   document.documentElement.setAttribute('data-account-pending','');
   started = true;
-  import('./account-session.js?v=6').then(({mountAccount}) => mountAccount()).catch(() => {
+  import('./account-session.js?v=7').then(({mountAccount}) => mountAccount()).catch(() => {
     document.documentElement.removeAttribute('data-account-pending');
     started = false;
   });

@@ -26,6 +26,7 @@
   const copySubmission = document.querySelector('#copy-submission');
   const publicArticle = (path, url = articleUrl(path)) => (guestPaths.has(path) ? journal : portfolio) + url;
   const syncStatus = document.querySelector('#cloud-status');
+  const libraryPanel = document.querySelector('#writer-library');
   const legacyStorageKey = 'ilyasferozi.blog-draft.v1';
   const repository = 'ilyasferozi121-svg/Ilyasferozi.me';
   const githubBase = `https://github.com/${repository}`;
@@ -237,7 +238,7 @@
       unsavedChanges = false;
       pendingDraftUnsaved = false;
       renderDraftLibrary();
-      setStatus('Draft saved in this browser.');
+      setStatus(cloud ? '' : 'Draft saved in this browser.');
       return true;
     } catch (error) {
       unsavedChanges = true;
@@ -258,7 +259,7 @@
       pendingDraft = null;
       pendingDraftUnsaved = false;
       if (needsSaving) { unsavedChanges = true; if (!saveDraft()) return; }
-      setStatus(cloud ? 'Cloud autosave' : 'Autosave on this device');
+      setStatus(cloud ? '' : 'Autosave on this device');
     } catch {
       libraryLoaded = true;
       const item = newDraftRecord(pendingDraft || draftValues());
@@ -640,6 +641,8 @@
     const item = draftLibrary.drafts.find(draft => draft.id === document.querySelector('#saved-drafts').value);
     if (!item) return;
     draftLibrary.activeId = item.id; applyDraft(item); saveDraft();
+    libraryPanel.open = false;
+    fields.title.focus({preventScroll:true});
   });
   document.querySelector('#duplicate-draft').addEventListener('click', () => {
     if (!canChangeDraft() || !safeToLeaveDraft()) return;
@@ -753,7 +756,8 @@
     uploadController?.abort();
     for (const url of queuedPictures.values()) URL.revokeObjectURL(url);
     queuedPictures.clear();
-    document.querySelector('#administrator-identity').textContent = '';
+    syncStatus.textContent = 'Cloud autosave';
+    syncStatus.classList.remove('sync-error');
     desk = cloud = null;
   }
 
@@ -1263,6 +1267,7 @@
     if (draftLibrary.drafts.length >= 100) { setStatus('Your draft library is full. Download a backup and remove an unused draft first.', true); return; }
     const item = newDraftRecord(); draftLibrary.drafts.push(item); draftLibrary.activeId = item.id;
     pendingDraft = null; pendingDraftUnsaved = false; applyDraft(item); saveDraft();
+    libraryPanel.open = false;
     fields.title.focus();
   });
   window.addEventListener('storage', event => {
@@ -1333,10 +1338,7 @@
     signInView.hidden = true;
     workspace.hidden = false;
     form.inert = false;
-    document.querySelector('.cloud-tools').hidden = false;
-    syncStatus.textContent ||= 'Cloud autosave';
     document.querySelector('#cloud-sync').onclick = () => { if (unsavedChanges) saveDraft(); cloud.flush(); };
-    document.querySelector('#administrator-identity').textContent = desk.user.login;
     document.querySelector('.library-note').firstChild.textContent = 'Your drafts and snapshots sync to your private account. ';
     document.querySelector('[for="saved-drafts"]').textContent = 'My drafts';
     document.querySelector('#article-upload .field-hint').textContent = 'PNG, JPEG, GIF or WebP up to 3 MB. Images are queued for public release even if the article is still a draft.';
@@ -1344,35 +1346,43 @@
     setPublishingBusy(false);
     restoreDraft();
     if (!library.revision && hasWriting()) saveDraft();
-    if (location.hash === '#new' && hasWriting()) document.querySelector('#new-draft').click();
-    if (location.hash === '#drafts') document.querySelector('#writer-library').open = true;
+    if (location.hash === '#new') startNewArticle();
+    libraryPanel.open = location.hash === '#drafts';
     const path = new URLSearchParams(location.search).get('article');
     if (path && validPostPath(path) && !canEdit(path)) {
       setPublishMessage('You can only edit other authors’ Perspectives articles.', true);
     } else if (path && validPostPath(path)) {
-      document.querySelector('#writer-library').open = true;
+      libraryPanel.open = true;
       await refreshArticles();
       document.querySelector('#published-articles').value = path;
       await openPublishedArticle({ expectedPath:path });
     }
-    workspace.scrollIntoView({block:'start'});
   }
 
+  function startNewArticle() {
+    if (!desk.user.owner) { location.replace('/contribute/#new'); return; }
+    // A new draft is an action. Back from Drafts must restore this editor, not create another draft.
+    history.replaceState(null, '', location.pathname + location.search);
+    if (hasWriting()) document.querySelector('#new-draft').click();
+  }
+
+  // Keep the desk shortcuts and the browser's Back button in step with the library.
+  libraryPanel.addEventListener('toggle', () => {
+    if (authenticated && !libraryPanel.open && location.hash === '#drafts') location.replace('#editor');
+  });
   window.addEventListener('hashchange', () => {
-    if (authenticated && location.hash === '#new') {
-      if (desk.user.owner) document.querySelector('#new-draft').click();
-      else location.replace('/contribute/#new');
-    }
-    if (authenticated && location.hash === '#drafts') {
-      document.querySelector('#writer-library').open = true;
-      document.querySelector('#writer-library').scrollIntoView({block:'start'});
+    if (!authenticated) return;
+    if (location.hash === '#new') startNewArticle();
+    libraryPanel.open = location.hash === '#drafts';
+    if (['#drafts','#editor',''].includes(location.hash)) {
+      document.querySelector('.workspace-nav').scrollIntoView({block:'start'});
     }
   });
   document.addEventListener('visibilitychange',()=>{ if (document.hidden && cloud) cloud.flush(); });
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=6').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=7').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
   })).catch(()=>{

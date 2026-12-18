@@ -214,6 +214,7 @@
     <div class="account-wait" role="status">
       <p>{% if page.page_id == 'account' %}Opening your profile…{% elsif page.page_id == 'editorial' %}Opening the dashboard…{% else %}Opening your writing desk…{% endif %}</p>
     </div>
+    {% include workspace-nav.html %}
     {% endif %}
     {{ content }}
   </main>

@@ -33,6 +33,42 @@ export function avatar(container, account) {
   container.append(image);
 }
 
+// These are shortcuts inside the signed-in desk. The public masthead stays the same.
+function showWorkspace(account) {
+  const nav = document.querySelector('.workspace-nav');
+  if (!nav || !account.ready || !(account.admin || account.author)) return;
+  const links = Object.fromEntries([...nav.querySelectorAll('a')].map(a => [a.dataset.page, a]));
+  const writing = location.pathname === '/write/';
+  // Preserve the open article and unsaved form when switching the library in place.
+  links.editor.href = writing ? '#editor' : account.owner ? '/write/' : '/contribute/#new';
+  links.drafts.href = writing ? '#drafts' : account.owner ? '/write/#drafts' : '/profile/#drafts';
+  links.dashboard.hidden = links.review.hidden = !account.admin;
+  links.profile.hidden = links.submissions.hidden = account.admin;
+  links.editor.hidden = links.drafts.hidden = false;
+
+  function markCurrent() {
+    const {pathname, hash} = location;
+    let current;
+    if (writing) current = hash === '#drafts' ? 'drafts' : 'editor';
+    else if (pathname === '/admin/') current = 'dashboard';
+    else if (pathname === '/profile/') {
+      current = hash === '#drafts' ? 'drafts' : hash === '#submissions' ? 'submissions' : 'profile';
+    } else if (pathname === '/contribute/') {
+      if (account.admin && !/^#(new|profile|photo|item-)/.test(hash)) current = 'review';
+      else current = ['#profile','#photo'].includes(hash) ? 'profile' : 'editor';
+    }
+    nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    if (links[current] && !links[current].hidden) links[current].setAttribute('aria-current','page');
+  }
+  markCurrent();
+  nav.hidden = false;
+  window.addEventListener('hashchange',markCurrent);
+  return () => {
+    window.removeEventListener('hashchange',markCurrent);
+    nav.hidden = true;
+  };
+}
+
 function showMenu(account) {
   const nav = document.querySelector('.account-nav');
   const enter = nav.querySelector('.account-enter');
@@ -45,6 +81,7 @@ function showMenu(account) {
   name.textContent = account.name;
   identity.append(name,account.role);
   panel.replaceChildren(identity);
+  const closeWorkspace = showWorkspace(account);
   const links = quickLinks(account);
   // Promote the editor destination already authorized for this account.
   const compose = links.find(([, href]) => href.endsWith('/#new'));
@@ -72,6 +109,7 @@ function showMenu(account) {
   enter.hidden = true;
   toggle.hidden = false;
   return () => {
+    closeWorkspace?.();
     shortcut?.replaceWith(publish);
     toggle.hidden = true;
     toggle.setAttribute('aria-expanded','false');

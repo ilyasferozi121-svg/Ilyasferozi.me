@@ -9,7 +9,6 @@ contributor_desk: true
 noindex: true
 ---
 <section class="wrap page-content desk">
-  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives</a> / Contributor desk</nav>
   <div id="entry" data-login-view>
     <div id="desk-signin">
       <p class="account-message" role="status"></p>
@@ -19,8 +18,8 @@ noindex: true
   </div>
   <div id="desk-session" hidden>
     <div class="desk-toolbar">
-      <div><div class="eyebrow" id="desk-identity"></div><h1 id="desk-title"></h1></div>
-      <div class="actions"><button class="btn" id="desk-manage" hidden>Manage authors</button><button class="btn secondary" id="desk-refresh">Refresh</button><button class="btn secondary" id="desk-out" data-sign-out>Sign out</button></div>
+      <h1 id="desk-title"></h1>
+      <div class="actions"><button class="btn" id="desk-manage" hidden>Manage authors</button><button class="btn secondary" id="desk-refresh">Refresh</button></div>
     </div>
     <div class="desk-columns">
       <aside>

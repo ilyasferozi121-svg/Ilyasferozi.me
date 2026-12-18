@@ -58,7 +58,6 @@
 .profile-session .remember-device { margin:0; }
 .profile-session [role=status] { flex-basis:100%; color:var(--muted); font-size:.84rem; }
 .profile-session [role=status]:empty { display:none; }
-.profile-out { justify-self:end; background:none; border:0; font-size:.9rem; color:var(--teal); padding:10px; cursor:pointer; text-decoration:underline; }
 @media (min-width:940px) {
   .profile-grid.owner-tools { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; }
   .owner-tools .profile-card { padding-inline:19px; }

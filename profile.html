@@ -24,7 +24,6 @@ noindex: true
   <section id="private-profile" aria-label="My profile" hidden></section>
   <div class="profile-session">
     <label class="remember-device"><input id="profile-remember" type="checkbox" autocomplete="off" disabled>Remember me on this device</label>
-    <button class="profile-out" type="button" data-sign-out>Sign out</button>
     <span id="profile-duration" role="status"></span>
   </div>
   <template id="published-index">{% for post in site.posts %}<a data-section="{% if post.author_handle or post.author_credit %}guest-articles{% else %}articles{% endif %}" href="{% if post.author_handle or post.author_credit %}{{ site.perspectives_url }}{% elsif site.perspectives_build %}{{ site.url }}{% endif %}{{ post.url | relative_url | escape }}" data-author="{{ post.author_handle | escape }}">{{ post.title | escape }}</a>{% endfor %}</template>

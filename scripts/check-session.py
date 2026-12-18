@@ -1,4 +1,6 @@
 """Run with Python Playwright and Chromium against a Jekyll build. All requests stay local."""
+import hashlib
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -39,9 +41,20 @@ fixtures = {
         export async function signOut(auth) { auth.persistence.removeItem('signedIn'); auth.currentUser=null; }
     """,
     "firebase-firestore-lite.js": """
-        export const getFirestore=()=>({}), doc=(db,collection)=>collection;
-        export const getDocs=async()=>({docs:[]}), collection=()=>{}, query=()=>{}, where=()=>{};
+        export const getFirestore=()=>({});
+        const library=new Map();
+        export const doc=(db,collection,id,subcollection,part)=>subcollection ? subcollection+'/'+part :
+          (collection==='deskCheck' || collection==='deskSystem' ? id : collection);
+        export const getCount=async()=>({data:()=>({count:0})});
+        export const getDocs=async()=>({docs:[]}), collection=()=>{}, query=()=>{}, where=()=>{}, limit=()=>{}, orderBy=()=>{};
+        export const serverTimestamp=()=>0, Bytes={fromUint8Array:bytes=>bytes};
+        export const runTransaction=async(db,fn)=>fn({
+          get:ref=>getDoc(ref), set:(ref,value)=>library.set(ref,value), delete:ref=>library.delete(ref)
+        });
         export async function getDoc(collection) {
+          if (collection.startsWith('library/')) return {data:()=>library.get(collection)};
+          if (collection==='forbidden') throw {code:'permission-denied'};
+          if (collection==='publisher') return {data:()=>({ready:true})};
           if (localStorage.offline) throw new Error('Offline');
           const docs={deskAccounts:{role:localStorage.role||'member',email:'author@example.org'},
                       deskProfiles:localStorage.applicant ? null : {handle:'writer',data:{name:'A. Writer'}}};
@@ -66,8 +79,78 @@ def serve(route):
     route.abort()
 
 
+def sign_out(page):
+    expect(page.locator("main [data-sign-out]")).to_have_count(0)
+    page.locator(".account-toggle").click()
+    page.locator("#account-panel [data-sign-out]").click()
+
+
+def check_owner(browser):
+    # Model the owner locally with a separate browser session and test UID.
+    context = browser.new_context(viewport={"width": 360, "height": 710}, reduced_motion="reduce")
+    context.route("**/*", serve)
+    page = context.new_page()
+
+    def owner_page(route):
+        path = urlsplit(route.request.url).path.strip("/")
+        html = (root / path / "index.html").read_text()
+        digest = hashlib.sha256(b"reviewer/author").hexdigest()
+        html, count = re.subn(r'("reviewerHash"\s*:\s*")[a-f0-9]+', lambda m: m[1] + digest, html)
+        assert count == 1
+        route.fulfill(body=html, content_type="text/html")
+
+    page.route(re.compile(re.escape(site) + r"/(write|admin|profile|contribute)/"), owner_page)
+    page.goto(site + "/profile/")
+    page.locator("#profile-google").click()
+    expect(page.locator("#private-profile")).to_be_visible()
+    nav = page.locator(".workspace-nav")
+    expect(nav.locator("a:visible")).to_have_text(["Dashboard", "Editor", "Drafts", "Review"])
+    nav.get_by_text("Dashboard").click()
+    expect(page.locator("#workspace .metrics")).to_be_visible()
+    expect(nav.locator("[aria-current]")).to_have_text("Dashboard")
+    nav.get_by_text("Review").click()
+    expect(page.locator("#desk-title")).to_have_text("Review submissions")
+    expect(nav.locator("[aria-current]")).to_have_text("Review")
+    nav.get_by_text("Editor").click()
+    title = page.locator("#post-title")
+    expect(title).to_be_visible()
+    expect(nav.locator("[aria-current]")).to_have_text("Editor")
+    expect(page.locator("main")).not_to_contain_text("A. Writer")
+    expect(page.get_by_text("Cloud autosave", exact=True)).to_have_count(1)
+    for width in [320, 360, 390, 768, 1280]:
+        page.set_viewport_size({"width": width, "height": 710})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        for link in nav.locator("a:visible").all():
+            expect(link).to_be_in_viewport()
+            assert link.bounding_box()["height"] >= 44
+    page.set_viewport_size({"width": 360, "height": 710})
+    page.evaluate("window.sameEditor = true")
+    title.fill("My unfinished article")
+    page.locator("#cloud-sync").click()
+    expect(page.locator("#cloud-status")).to_have_text("Synced to Google account")
+    nav.get_by_text("Drafts").click()
+    expect(nav.locator("[aria-current]")).to_have_text("Drafts")
+    expect(page.locator("#saved-drafts")).to_be_in_viewport()
+    expect(page.locator("#saved-drafts option:checked")).to_have_text("My unfinished article")
+    nav.get_by_text("Editor").click()
+    expect(page.locator("#saved-drafts")).to_be_hidden()
+    expect(title).to_have_value("My unfinished article")
+    page.go_back()
+    expect(page.locator("#saved-drafts")).to_be_visible()
+    page.locator("#open-draft").click()
+    expect(nav.locator("[aria-current]")).to_have_text("Editor")
+    expect(title).to_have_value("My unfinished article")
+    assert page.evaluate("window.sameEditor && localStorage.popups === '1'")
+    sign_out(page)
+    expect(page.locator("#profile-google")).to_be_visible()
+    expect(nav).to_be_hidden()
+    context.close()
+    print("Passed owner workspace navigation, in-place draft switching, sync and account sign-out.")
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+    check_owner(browser)
     context = browser.new_context(viewport={"width": 360, "height": 780}, service_workers="block")
     context.route("**/*", serve)
     page = context.new_page()
@@ -107,6 +190,7 @@ with sync_playwright() as playwright:
     assert "GitHub" not in page.locator("body").inner_text()
     page.locator("#profile-google").click()
     expect(page.locator("#private-profile")).to_be_visible()
+    expect(page.locator(".workspace-nav a:visible")).to_have_text(["Profile", "Editor", "Drafts", "Submissions"])
     assert topics.bounding_box()["y"] == sections.first.bounding_box()["y"]
     topics.click()
     page.locator(".account-toggle").click()
@@ -118,7 +202,12 @@ with sync_playwright() as playwright:
     expect(page.locator(".pub-write")).to_have_attribute("href", "/contribute/#new")
     page.locator(".pub-write").click()
     expect(page.locator("#desk-work input[name=title]")).to_be_visible()
+    expect(page.locator(".workspace-nav [aria-current]")).to_have_text("Editor")
     page.evaluate("localStorage.role='admin'")
+    page.goto(site + "/admin/")
+    expect(page.locator(".workspace-nav a:visible")).to_have_text(["Dashboard", "Editor", "Drafts", "Review"])
+    expect(page.locator(".workspace-nav [data-page=editor]")).to_have_attribute("href", "/contribute/#new")
+    expect(page.locator(".workspace-nav [data-page=drafts]")).to_have_attribute("href", "/profile/#drafts")
     page.goto(site + home)
     expect(page.locator(".account-toggle")).to_be_visible()
     expect(page.locator(".pub-write")).to_have_attribute("href", "/contribute/#new")
@@ -199,7 +288,7 @@ with sync_playwright() as playwright:
     expect(other.locator("#profile-google")).to_be_visible()
     page.locator("#profile-remember").check()
     expect(other.locator("#private-profile")).to_be_visible()
-    page.locator(".profile-out").click()
+    sign_out(page)
     expect(page.locator("#profile-google")).to_be_visible()
     assert page.evaluate("!sessionStorage.signedIn && !localStorage.signedIn")
     # Direct bookmarks use one sign-in page, then resume only an authorized destination.
@@ -210,7 +299,7 @@ with sync_playwright() as playwright:
     expect(page.locator("#desk-work input[name=title]")).to_be_visible()
     assert page.url == site + "/contribute/#new"
     assert page.evaluate("localStorage.popups==='2'")
-    page.locator("#desk-out").click()
+    sign_out(page)
     expect(page.locator("#profile-google")).to_be_visible()
     page.goto(site + "/admin/#admins")
     expect(page.locator("#profile-google")).to_be_visible()
@@ -218,7 +307,7 @@ with sync_playwright() as playwright:
     expect(page.locator("#private-profile")).to_be_visible()
     assert page.url == site + "/profile/"
     expect(page.locator('#account-panel [href="/admin/"]')).to_have_count(0)
-    page.locator(".profile-out").click()
+    sign_out(page)
     expect(page.locator("#profile-google")).to_be_visible()
     # A linked identity or a stale non-Google session cannot unlock the desk.
     page.evaluate("""() => {
@@ -234,7 +323,7 @@ with sync_playwright() as playwright:
     page.evaluate("delete localStorage.testProvider")
     page.locator("#profile-google").click()
     expect(page.locator("#desk-work input[name=title]")).to_be_visible()
-    page.locator("#desk-out").click()
+    sign_out(page)
     expect(page.locator("#profile-google")).to_be_visible()
     print("Passed Google-only sign-in and rejected non-Google session recovery.")
     if cutover:

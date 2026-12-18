@@ -1,7 +1,7 @@
 import { Problem, validate, validPhoto } from './contributor-data.js?v=6';
 import { friendlyGoogleError } from './contributor-firebase.js?v=12';
 import { read } from './desk-access.js?v=4';
-import { mountAccount } from './account-session.js?v=6';
+import { mountAccount } from './account-session.js?v=7';
 import { labels } from './account-model.js?v=3';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
@@ -67,7 +67,7 @@ function clearDesk() {
   work.replaceChildren();
   list.replaceChildren();
   tools.replaceChildren();
-  byId('desk-identity').textContent = byId('desk-title').textContent = '';
+  byId('desk-title').textContent = '';
   session.hidden = true;
   entry.hidden = false;
 }
@@ -308,7 +308,6 @@ function render(target = '') {
   management.textContent = 'Manage authors';
   entry.hidden = true;
   session.hidden = false;
-  byId('desk-identity').textContent = 'Google · ' + user.login;
   byId('desk-title').textContent = user.admin ? 'Review submissions' : profile ? 'Your writing desk' : 'Your application';
   tools.replaceChildren();
   list.replaceChildren();
@@ -320,9 +319,6 @@ function render(target = '') {
   }
   const editProfile = () => show({ kind: 'profile', data: profile?.data || {} });
   if (user.admin || user.staff) {
-    const home = node('a', 'Dashboard', 'btn secondary');
-    home.href = '/admin/';
-    tools.append(home);
     if (user.staff) tools.append(node('p','Another editor will review your submissions before publication.', 'desk-note'));
     if (user.admin && !desk.canPublish) tools.append(node('p', 'Publishing setup is pending. You can still send feedback.'));
   }
