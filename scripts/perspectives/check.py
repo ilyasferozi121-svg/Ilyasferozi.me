@@ -103,8 +103,10 @@ description: A sample for the test
     for site, prefix in [(fallback, "perspectives"), (publication, "")]:
         for route in [prefix, prefix + "/articles", "authors/writer", "blogs/guest-essay"]:
             html = page(site, route.strip("/"))
-            header = html.split('class="mast-top">', 1)[1].split('</header>', 1)[0]
-            assert 'class="account-enter" href="/profile/">Sign in</a>' in header.split('<nav id="pub-nav"')[0]
+            header = html.split('<header class="pub-header">', 1)[1].split('</header>', 1)[0]
+            assert header.count('class="account-enter" href="/profile/">Sign in</a>') == 1
+            assert 'id="pub-nav"' in header and 'perspectives/masthead.css' in html
+            assert '/topics/#diplomacy"' in header and header.count('aria-current="page"') == 1
             assert 'class="account-toggle"' in header and 'public-account.js' in html
     exported = publication / "source-assets/blog/2024/01"
     assert {file.stem for file in exported.iterdir()} == {"cover", "body", "body-480w"}
@@ -118,7 +120,9 @@ description: A sample for the test
             desk = page(build_dir, route)
             assert '<meta name="referrer" content="strict-origin">' in desk
             assert desk.count("data-google-login") == int(route == "profile")
-            assert f'class="brand" href="{prefix}/"' in desk and "perspectives/desk.css" in desk
+            assert f'class="pub-brand" href="{prefix}/"' in desk and "perspectives/desk.css" in desk
+            assert 'id="pub-nav"' in desk and 'perspectives/masthead.css' in desk
+            assert 'perspectives/journal.js' in desk and 'js/navigation.js' not in desk
             for target in ("articles", "topics", "about", "publish"):
                 assert f'href="{prefix}/{target}/"' in desk
             assert 'href="/authors/"' in desk

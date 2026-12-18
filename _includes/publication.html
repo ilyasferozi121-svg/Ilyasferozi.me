@@ -40,6 +40,7 @@
   <script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
   <script src="/assets/perspectives/session-hint.js"></script>
   <script type="module" src="/assets/js/public-account.js?v={{ site.time | date: '%s' }}"></script>
+  <link rel="stylesheet" href="/assets/perspectives/masthead.css?v={{ site.time | date: '%s' }}">
   <script defer src="/assets/perspectives/journal.js?v={{ site.time | date: '%s' }}"></script>
   {% assign section = page.section %}
   {% if page.collection == 'authors' %}{% assign section = 'authors' %}{% endif %}
@@ -54,23 +55,7 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="mast width">
-  <div class="mast-top">
-    <a class="portfolio" href="{{ site.url }}/"><span aria-hidden="true">←</span> Mohammad Ilyas</a>
-    <a class="wordmark" href="{{ journal }}/"><img src="/assets/perspectives/mark.svg" width="44" height="44" alt="">Perspectives</a>
-    {% include account-nav.html %}
-    <button class="toggle" aria-label="Menu" aria-expanded="false" aria-controls="pub-nav" hidden><span></span><span></span></button>
-  </div>
-  <nav id="pub-nav" aria-label="Publication">
-    <a href="{{ journal }}/"{% if section == 'home' %} aria-current="page"{% endif %}>Home</a>
-    <a href="{{ journal }}/articles/"{% if section == 'articles' %} aria-current="page"{% endif %}>Articles</a>
-    <a href="{{ journal }}/topics/"{% if section == 'topics' %} aria-current="page"{% endif %}>Topics</a>
-    <a href="{{ site.perspectives_url }}/authors/"{% if section == 'authors' %} aria-current="page"{% endif %}>Authors</a>
-    <a href="{{ journal }}/about/"{% if section == 'about' %} aria-current="page"{% endif %}>About</a>
-    <a class="submit" href="{{ journal }}/publish/"{% if section == 'publish' %} aria-current="page"{% endif %}>{{ pub.publish_label }} {% include p-icon.html %}</a>
-    <a class="mobile" href="{{ site.url }}/">Mohammad Ilyas · Portfolio</a>
-  </nav>
-</header>
+{% include publication-nav.html base=journal %}
 <main class="width" id="main">{{ content }}</main>
 <footer><div class="width foot">
   <div><a class="wordmark" href="{{ journal }}/"><img src="/assets/perspectives/mark.svg" width="32" height="32" alt="">Perspectives</a>

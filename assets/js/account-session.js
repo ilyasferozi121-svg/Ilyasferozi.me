@@ -45,7 +45,20 @@ function showMenu(account) {
   name.textContent = account.name;
   identity.append(name,account.role);
   panel.replaceChildren(identity);
-  for (const [label,href] of quickLinks(account)) {
+  const links = quickLinks(account);
+  // Promote the editor destination already authorized for this account.
+  const compose = links.find(([, href]) => href.endsWith('/#new'));
+  const publish = document.querySelector('.pub-write');
+  let shortcut;
+  if (publish && compose) {
+    shortcut = publish.cloneNode(true);
+    shortcut.href = compose[1];
+    shortcut.removeAttribute('aria-current');
+    shortcut.querySelector('.pub-long').textContent = 'New article';
+    shortcut.querySelector('.pub-short').textContent = 'Write';
+    publish.replaceWith(shortcut);
+  }
+  for (const [label,href] of links) {
     const link = document.createElement('a');
     link.href = href;
     link.textContent = label;
@@ -59,6 +72,7 @@ function showMenu(account) {
   enter.hidden = true;
   toggle.hidden = false;
   return () => {
+    shortcut?.replaceWith(publish);
     toggle.hidden = true;
     toggle.setAttribute('aria-expanded','false');
     toggle.setAttribute('aria-label','Account menu');

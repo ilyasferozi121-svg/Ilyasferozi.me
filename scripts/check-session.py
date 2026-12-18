@@ -44,7 +44,7 @@ fixtures = {
         export async function getDoc(collection) {
           if (localStorage.offline) throw new Error('Offline');
           const docs={deskAccounts:{role:localStorage.role||'member',email:'author@example.org'},
-                      deskProfiles:{handle:'writer',data:{name:'A. Writer'}}};
+                      deskProfiles:localStorage.applicant ? null : {handle:'writer',data:{name:'A. Writer'}}};
           return {data:()=>docs[collection]};
         }
     """,
@@ -74,15 +74,31 @@ with sync_playwright() as playwright:
     home = "/" if publication else "/perspectives/"
     page.goto(site + home)
     signin = page.get_by_role("link", name="Sign in", exact=True)
-    for width in [320, 360, 390, 562, 768, 1280]:
+    sections = page.locator("#pub-nav > a, #pub-nav summary")
+    topics = page.locator("#pub-nav summary")
+    expect(sections).to_have_text(["Home", "Articles", "Topics", "Authors", "About"])
+    for width in [320, 360, 390, 562, 768, 944, 945, 1280]:
         page.set_viewport_size({"width": width, "height": 780})
         expect(signin).to_be_in_viewport()
-        if width <= 740:
-            expect(page.locator("#pub-nav")).to_be_hidden()
-        else:
-            expect(page.locator("#pub-nav")).to_be_visible()
+        expect(page.locator(".pub-write")).to_be_in_viewport()
+        for link in sections.all():
+            expect(link).to_be_in_viewport()
+            target = link.bounding_box()
+            assert min(target["width"], target["height"]) >= 44, (width, target)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    topics.press("Enter")
+    page.keyboard.press("Tab")
+    expect(page.locator(".pub-all")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(topics).to_be_focused()
+    expect(page.locator(".pub-subjects")).to_be_hidden()
     page.set_viewport_size({"width": 360, "height": 780})
+    topics.click()
+    page.locator('.pub-subjects a[href$="#diplomacy"]').click()
+    expect(page).to_have_url(site + home + "topics/#diplomacy")
+    expect(topics).to_have_attribute("aria-current", "page")
+    expect(page.locator("#diplomacy")).to_be_in_viewport()
+    assert page.locator("#diplomacy").bounding_box()["y"] >= page.locator(".pub-header").bounding_box()["height"]
     signin.click()
     expect(page).to_have_url(site + "/profile/")
     expect(page.locator("#remember-device")).to_be_checked()
@@ -91,6 +107,29 @@ with sync_playwright() as playwright:
     assert "GitHub" not in page.locator("body").inner_text()
     page.locator("#profile-google").click()
     expect(page.locator("#private-profile")).to_be_visible()
+    assert topics.bounding_box()["y"] == sections.first.bounding_box()["y"]
+    topics.click()
+    page.locator(".account-toggle").click()
+    expect(page.locator(".pub-subjects")).to_be_hidden()
+    expect(page.locator("#account-panel")).to_be_in_viewport()
+    topics.click()
+    expect(page.locator("#account-panel")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(page.locator(".pub-write")).to_have_attribute("href", "/contribute/#new")
+    page.locator(".pub-write").click()
+    expect(page.locator("#desk-work input[name=title]")).to_be_visible()
+    page.evaluate("localStorage.role='admin'")
+    page.goto(site + home)
+    expect(page.locator(".account-toggle")).to_be_visible()
+    expect(page.locator(".pub-write")).to_have_attribute("href", "/contribute/#new")
+    expect(page.locator('#account-panel [href="/admin/"]')).to_have_count(1)
+    page.evaluate("delete localStorage.role; localStorage.applicant='yes'")
+    page.reload()
+    expect(page.locator(".account-toggle")).to_be_visible()
+    expect(page.locator(".pub-write")).to_have_attribute("href", site + home + "publish/" if publication else home + "publish/")
+    expect(page.locator('#account-panel [href$="/#new"]')).to_have_count(0)
+    page.evaluate("delete localStorage.applicant")
+    print("Passed section links, topics, keyboard and author, admin and applicant shortcuts.")
 
     # The portfolio stays public even with a remembered session. Its single
     # Perspectives link must work before and after enabling the subdomain.

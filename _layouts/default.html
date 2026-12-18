@@ -95,11 +95,14 @@
   {% if desk_page %}
   <link rel="stylesheet" href="{{ '/assets/css/account.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="/assets/perspectives/desk.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/assets/perspectives/masthead.css?v={{ asset_version }}">
+  <script src="/assets/perspectives/journal.js?v={{ asset_version }}" defer></script>
+  {% else %}
+  <script src="{{ '/assets/js/navigation.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
   {% if desk_page or page.desk_script == 'draft-library.js' %}
     <script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
   {% endif %}
-  <script src="{{ '/assets/js/navigation.js' | relative_url }}?v={{ asset_version }}" defer></script>
   <script src="{{ '/assets/js/interactions.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% if page.page_id == 'home' %}<link rel="stylesheet" href="{{ '/assets/css/home-sections.css' | relative_url }}?v={{ asset_version }}"><link rel="stylesheet" href="{{ '/assets/css/profile.css' | relative_url }}?v={{ asset_version }}">{% endif %}
   {% if page.page_id == 'home' %}
@@ -190,28 +193,22 @@
 <body class="page-{{ page.page_id | default: 'post' }}">
   <div class="reading-progress" aria-hidden="true"><span></span></div>
   <a class="skip-link" href="#main-content">Skip to content</a>
+  {% if desk_page %}
+  {% include publication-nav.html base=journal_path %}
+  {% else %}
   <header class="topbar">
     <div class="wrap nav">
-      {% if desk_page %}
-      <a class="brand" href="{{ journal_path }}/"><img src="/assets/perspectives/mark.svg" alt="" width="32" height="32">Perspectives</a>
-      {% else %}
       <a class="brand" href="{{ '/' | relative_url }}"{% if page.page_id == 'home' %} aria-current="page"{% endif %}><img class="brand-portrait" src="{{ '/source-assets/portrait/mohammad-ilyas-profile-96.webp' | relative_url }}" alt="" width="32" height="32" decoding="async"><span>Mohammad Ilyas</span></a>
-      {% endif %}
       <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-controls="main-navigation" aria-expanded="false">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
       </button>
       {% assign current_page = page.page_id %}{% if page.collection == 'posts' %}{% assign current_page = 'blogs' %}{% endif %}
       <nav class="navlinks" id="main-navigation" aria-label="Main navigation">
-        {% if desk_page %}
-        <a href="{{ journal_path }}/">Home</a><a href="{{ journal_path }}/articles/">Articles</a><a href="{{ journal_path }}/topics/">Topics</a>
-        <a href="/authors/">Authors</a><a href="{{ journal_path }}/about/">About</a><a href="{{ journal_path }}/publish/">{{ site.data.perspectives.publish_label }}</a>
-        {% else %}
         {% for item in site.data.navigation %}<a href="{% if item.id == 'perspectives' and site.perspectives_url %}{{ site.perspectives_url }}/{% else %}{{ item.url | relative_url }}{% endif %}"{% if item.id == current_page %} aria-current="page"{% endif %}>{{ item.title }}{% if item.id == 'perspectives' %} {% include external-arrow.html %}{% endif %}</a>{% endfor %}
-        {% endif %}
       </nav>
-      {% if desk_page %}{% include account-nav.html %}{% endif %}
     </div>
   </header>
+  {% endif %}
   <main id="main-content" tabindex="-1">
     {% if desk_page %}
     <div class="account-wait" role="status">

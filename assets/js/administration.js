@@ -1,7 +1,7 @@
 import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=12';
 import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=4';
 import { publisherState, mayEditArticle } from './account-model.js?v=3';
-import { mountAccount } from './account-session.js?v=5';
+import { mountAccount } from './account-session.js?v=6';
 import { digest, Problem, validate } from './contributor-data.js?v=6';
 
 const $ = id => document.getElementById(id);

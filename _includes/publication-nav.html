@@ -1,0 +1,33 @@
+<header class="pub-header">
+  <div class="pub-bar">
+    <a class="pub-brand" href="{{ include.base }}/" aria-label="Perspectives home">
+      <img src="/assets/perspectives/mark.svg" width="38" height="38" alt="">Perspectives
+    </a>
+    <nav id="pub-nav" aria-label="Publication">
+      <a href="{{ include.base }}/"{% if section == 'home' %} aria-current="page"{% endif %}>Home</a>
+      <a href="{{ include.base }}/articles/"{% if section == 'articles' %} aria-current="page"{% endif %}>Articles</a>
+      <details class="pub-topics">
+        <summary{% if section == 'topics' %} aria-current="page"{% endif %}>Topics
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        </summary>
+        <div class="pub-subjects">
+          <a class="pub-all" href="{{ include.base }}/topics/">All topics {% include p-icon.html %}</a>
+          {% for topic in site.data.perspectives.topics %}
+          <a href="{{ include.base }}/topics/#{{ topic.name | slugify }}">{% include p-icon.html icon=topic.icon %}{{ topic.name | escape }}</a>
+          {% endfor %}
+        </div>
+      </details>
+      <a href="/authors/"{% if section == 'authors' %} aria-current="page"{% endif %}>Authors</a>
+      <a href="{{ include.base }}/about/"{% if section == 'about' %} aria-current="page"{% endif %}>About</a>
+    </nav>
+    <div class="pub-actions">
+      <a class="pub-write" href="{{ include.base }}/publish/"{% if section == 'publish' %} aria-current="page"{% endif %}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.5 3.5a5.4 5.4 0 0 0-7.7 0L5 11.3 4 20l8.7-1 4-4H13l5.5-1.8 2-2a5.4 5.4 0 0 0 0-7.7ZM2 22 15 9"/>
+        </svg>
+        <span class="pub-long">{{ site.data.perspectives.publish_label }}</span><span class="pub-short">Publish</span>
+      </a>
+      {% include account-nav.html %}
+    </div>
+  </div>
+</header>

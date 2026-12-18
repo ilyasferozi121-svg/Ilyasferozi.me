@@ -1,7 +1,7 @@
 import { Problem, validate, validPhoto } from './contributor-data.js?v=6';
 import { friendlyGoogleError } from './contributor-firebase.js?v=12';
 import { read } from './desk-access.js?v=4';
-import { mountAccount } from './account-session.js?v=5';
+import { mountAccount } from './account-session.js?v=6';
 import { labels } from './account-model.js?v=3';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
