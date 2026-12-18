@@ -1366,7 +1366,7 @@
     if (hasWriting()) document.querySelector('#new-draft').click();
   }
 
-  // Keep the desk shortcuts and the browser's Back button in step with the library.
+  // Keep the account menu's My drafts link and browser history in step with the library.
   libraryPanel.addEventListener('toggle', () => {
     if (authenticated && !libraryPanel.open && location.hash === '#drafts') location.replace('#editor');
   });
@@ -1375,7 +1375,8 @@
     if (location.hash === '#new') startNewArticle();
     libraryPanel.open = location.hash === '#drafts';
     if (['#drafts','#editor',''].includes(location.hash)) {
-      document.querySelector('.workspace-nav').scrollIntoView({block:'start'});
+      const target = libraryPanel.open ? libraryPanel : workspace;
+      target.scrollIntoView({block:'start'});
     }
   });
   document.addEventListener('visibilitychange',()=>{ if (document.hidden && cloud) cloud.flush(); });
