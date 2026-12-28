@@ -33,6 +33,7 @@ with TemporaryDirectory() as tmp:
     source.mkdir()
     for name in ["_data", "_includes", "_layouts", "perspectives", "assets"]:
         shutil.copytree(name, source / name)
+    (source / "_data/domains.json").write_text(json.dumps(["History", "Environment & Climate"]))
     portrait = Path("source-assets/portrait/mohammad-ilyas-profile-96.webp")
     (source / portrait).parent.mkdir(parents=True)
     shutil.copyfile(portrait,source / portrait)
@@ -47,17 +48,28 @@ bio: Field researcher
 ---
 """)
     (source / "_posts").mkdir()
+    (source / "_posts/2024-01-07-private.html").write_text("""---
+layout: post
+published: false
+author_handle: writer
+title: Private essay
+domain: Private Work
+tags: [Unpublished]
+---
+""")
     media = source / "source-assets/blog/2024/01"
     media.mkdir(parents=True)
     for image in ("cover", "body", "body-480w", "unused"):
         (media / (image + ".webp")).write_bytes(b"image fixture")
+    personal = "domain: Personal Work\ntags: [Portfolio Only]"
     samples = [
-        ("owner-first", ""), ("owner-mid", ""), ("owner-last", ""),
-        ("retained", "author_credit: Former Author"),
-        ("guest-markdown", "author_handle: writer\ncover_image: /source-assets/blog/2024/01/cover.webp"),
-        ("guest-essay", "author_handle: writer"),
+        ("owner-first", "", personal), ("owner-mid", "", personal), ("owner-last", "", personal),
+        ("retained", "author_credit: Former Author", "tags: [diplomacy]"),
+        ("guest-markdown", "author_handle: writer\ncover_image: /source-assets/blog/2024/01/cover.webp",
+         "domain: Regional Studies\ntags: [Coastal Cities, Research & Policy]"),
+        ("guest-essay", "author_handle: writer", "domain: Environment & Climate\ntags: [Diplomacy, Coastal Cities]"),
     ]
-    for i, (slug, author) in enumerate(samples):
+    for i, (slug, author, subjects) in enumerate(samples):
         ext = "html" if slug in ("retained", "guest-essay") else "md"
         path = source / f"_posts/2024-01-0{i+1}-{slug}.{ext}"
         picture = ('<img src="/source-assets/blog/2024/01/body.webp" '
@@ -65,7 +77,7 @@ bio: Field researcher
         path.write_text(f"""---
 layout: post
 title: Title {slug}
-tags: [diplomacy, Coastal Cities]
+{subjects}
 description: A sample for the test
 {author}
 ---
@@ -82,7 +94,7 @@ description: A sample for the test
     library = page(fallback, "blogs")
     assert "Title owner-last" in home and "Title owner-mid" in home and "Title owner-first" not in home
     assert "Title owner-first" in library
-    for slug, author in samples:
+    for slug, author, _ in samples:
         if author:
             assert slug not in home + library + page(fallback, "blogs/owner-mid")
             assert slug in page(fallback, "perspectives/articles")
@@ -106,8 +118,28 @@ description: A sample for the test
             header = html.split('<header class="pub-header">', 1)[1].split('</header>', 1)[0]
             assert header.count('class="account-enter" href="/profile/">Sign in</a>') == 1
             assert 'id="pub-nav"' in header and 'perspectives/masthead.css' in html
-            assert '/topics/#diplomacy"' in header and header.count('aria-current="page"') == 1
+            assert '/topics/#browse-tags"' in header and header.count('aria-current="page"') == 1
+            assert '/articles/?domain=Environment+%26+Climate"' in header
             assert 'class="account-toggle"' in header and 'public-account.js' in html
+        archive = page(site, (prefix + "/articles").strip("/"))
+        topics = page(site, (prefix + "/topics").strip("/"))
+        base_url = "/perspectives" if prefix else ORIGIN
+        assert (site / "assets/perspectives/archive.js").is_file()
+        assert "perspectives/archive.js" in archive and "<noscript>" in archive
+        assert archive.count('<article class="story">') == 3 and "Former Author" in archive
+        assert archive.count('class="story-domain"') == 2
+        assert re.findall(r'<option value="([^"]+)">', archive) == [
+            "History", "Environment &amp; Climate", "Regional Studies",
+            "Coastal Cities", "Diplomacy", "Research &amp; Policy"]
+        assert 'id="pakistan"' in topics and 'id="coastal-cities"' in topics
+        assert topics.count('id="diplomacy"') == 1
+        assert topics.count("Title guest-essay") == 3 and topics.count("Title retained") == 1
+        assert f'href="{base_url}/articles/?domain=Regional+Studies"' in topics
+        assert f'href="{base_url}/articles/?tag=Research+%26+Policy"' in topics
+        for html in [page(site, prefix), archive, topics, page(site, "blogs/guest-essay"), page(site, "authors/writer")]:
+            assert "Personal Work" not in html and "Portfolio Only" not in html
+            assert "Private Work" not in html and "Unpublished" not in html
+            assert f'href="{base_url}/articles/?tag=Coastal+Cities"' in html
     exported = publication / "source-assets/blog/2024/01"
     assert {file.stem for file in exported.iterdir()} == {"cover", "body", "body-480w"}
     for route in ["profile", "admin", "write", "contribute"]:
@@ -118,6 +150,14 @@ description: A sample for the test
         assert 'http-equiv="refresh"' not in shell
         for build_dir, prefix in [(fallback, "/perspectives"), (publication, "")]:
             desk = page(build_dir, route)
+            if route in ("contribute", "admin"):
+                taxonomy = json.loads(desk.split('id="article-taxonomy">', 1)[1].split('</script>', 1)[0])
+                assert taxonomy["domains"] == ["History", "Environment & Climate"]
+                assert {"Coastal Cities", "Research & Policy", "Diplomacy", "Pakistan",
+                        "Balochistan", "China", "South Asia", "Water Security", "Geopolitics",
+                        "Environmental Security"} <= set(taxonomy["tags"])
+                assert "Portfolio Only" not in taxonomy["tags"] and "Unpublished" not in taxonomy["tags"]
+                assert sum(tag.lower() == "diplomacy" for tag in taxonomy["tags"]) == 1
             assert '<meta name="referrer" content="strict-origin">' in desk
             assert desk.count("data-google-login") == int(route == "profile")
             assert f'class="pub-brand" href="{prefix}/"' in desk and "perspectives/desk.css" in desk
@@ -127,6 +167,7 @@ description: A sample for the test
                 assert f'href="{prefix}/{target}/"' in desk
             assert 'href="/authors/"' in desk
     assert (publication / 'assets/js/desk-routes.js').is_file()
+    assert (publication / 'assets/js/article-topics.js').is_file()
     for route in ["recover", "assets/js/recovery.js", "blogs/owner-last", "assets/js/contributor-github.js"]:
         assert not (publication / route).exists()
     writing = page(publication, "write")
@@ -152,12 +193,11 @@ description: A sample for the test
     legacy = page(publication, "write-for-us")
     assert f'content="0; url={ORIGIN}/publish/"' in legacy and "noindex" in legacy
     assert 'content="0; url=/perspectives/publish/"' in page(fallback, "perspectives/write-for-us")
-    topics = page(publication, "topics")
-    assert topics.count('id="diplomacy"') == 1 and 'id="coastal-cities"' in topics
-    assert topics.count("Title guest-essay") == 2
     article = page(publication, "blogs/guest-essay")
     schema = json.loads(re.search('<script type="application/ld\\+json">(.*?)</script>', article, re.S)[1])
     assert schema["url"] == ORIGIN + "/blogs/guest-essay/"
+    assert schema["articleSection"] == "Environment & Climate"
+    assert schema["keywords"] == ["Diplomacy", "Coastal Cities"]
     assert schema["author"]["name"] == "Test Writer"
     assert schema["author"]["url"] == ORIGIN + "/authors/writer/"
     assert schema["publisher"]["url"] == ORIGIN + "/"

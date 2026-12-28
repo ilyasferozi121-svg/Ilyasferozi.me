@@ -12,9 +12,12 @@
         </summary>
         <div class="pub-subjects">
           <a class="pub-all" href="{{ include.base }}/topics/">All topics {% include p-icon.html %}</a>
-          {% for topic in site.data.perspectives.topics %}
-          <a href="{{ include.base }}/topics/#{{ topic.name | slugify }}">{% include p-icon.html icon=topic.icon %}{{ topic.name | escape }}</a>
+          {% for domain in site.data.domains %}
+          {% assign key = domain | slugify %}
+          {% assign detail = site.data.perspectives.domain_details[key] %}
+          <a href="{{ include.base }}/articles/?domain={{ domain | url_encode | escape }}">{% include p-icon.html icon=detail.icon %}{{ domain | escape }}</a>
           {% endfor %}
+          <a class="pub-all" href="{{ include.base }}/topics/#browse-tags">Browse tags {% include p-icon.html %}</a>
         </div>
       </details>
       <a href="/authors/"{% if section == 'authors' %} aria-current="page"{% endif %}>Authors</a>

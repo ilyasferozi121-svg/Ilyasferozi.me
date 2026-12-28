@@ -245,6 +245,12 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       if (!fields.body.value.trim()) body.textContent = 'Your article will appear here as you write.';
       for (const anchor of body.querySelectorAll('a')) { anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
       reader.replaceChildren(heading, summary, body);
+      if (fields.domain) {
+        const topics = document.createElement('p');
+        topics.className = 'room-topics';
+        topics.textContent = [fields.domain.value, ...fields.topics.value.split(',')].filter(Boolean).join(' · ');
+        if (topics.textContent) heading.after(topics);
+      }
       scroller.scrollTop = 0;
     } else {
       reader.replaceChildren();
@@ -305,6 +311,22 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     input.readOnly = field.readOnly;
     if (field.max) input.max = field.max;
     input.oninput = () => sync(field, input.value);
+  }
+  // Reuse the desk controls so the dialog preserves unfinished tag entries.
+  // Keep the named fields linked to their original form for in-room saves.
+  if (fields.domain) {
+    const group = fields.domain.closest('.article-topics');
+    const form = fields.domain.form;
+    const marker = document.createComment('Article topics');
+    group.before(marker);
+    for (const field of [fields.domain, fields.topics]) field.setAttribute('form', form.id);
+    action('next').before(group);
+    listen(group, 'input', () => {
+      form.dispatchEvent(new Event('input'));
+      changed = true;
+      message('Unsaved changes');
+    });
+    lifecycle.signal.addEventListener('abort', () => marker.replaceWith(group));
   }
   action('next').textContent = admin ? 'Continue to publishing' : 'Continue to submission';
   find('.room-next-note').textContent = admin ? 'Check your cover and settings before publishing.' :

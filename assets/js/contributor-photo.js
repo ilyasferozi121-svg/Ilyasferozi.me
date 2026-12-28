@@ -1,4 +1,4 @@
-import { photoLimit, validPhoto } from './contributor-data.js?v=6';
+import { photoLimit, validPhoto } from './contributor-data.js?v=7';
 import { jpegPrefix as jpeg, pictureLimit, validJpeg } from './writing/markdown.js?v=2';
 
 const maxBytes = 12 * 1024 * 1024;

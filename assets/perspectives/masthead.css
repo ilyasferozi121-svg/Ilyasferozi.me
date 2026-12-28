@@ -105,6 +105,8 @@
 }
 .pub-subjects a {
   display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 12px;
   min-height: 50px;

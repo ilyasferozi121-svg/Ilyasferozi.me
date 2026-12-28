@@ -997,7 +997,7 @@
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=4');
+      const { openWritingRoom } = await import('./writing-room.js?v=5');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
@@ -1304,7 +1304,7 @@
       return;
     }
     ({mayEditArticle} = await import('./account-model.js?v=3'));
-    access = await import('./desk-access.js?v=5');
+    access = await import('./desk-access.js?v=6');
     const { DraftCloud } = await import('./draft-cloud.js');
     const library = new DraftCloud(candidate,(message,error=false)=>{
       syncStatus.textContent = message;
@@ -1383,7 +1383,7 @@
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=8').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=9').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
   })).catch(()=>{

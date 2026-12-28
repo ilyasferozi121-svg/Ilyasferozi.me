@@ -13,8 +13,37 @@ export class Problem extends Error {
 const fields = {
   profile: { name: 90, headline: 140, location: 90, institution: 150, bio: 3000,
     education: 1500, experience: 1500, interests: 600, website: 300, linkedin: 300, orcid: 300 },
-  post: { title: 140, summary: 400, topics: 150, body: 40000 }
+  post: { title: 140, summary: 400, domain: 60, topics: 150, body: 40000 }
 };
+
+// Keep the existing comma-separated draft field. The first spelling wins so
+// acronyms and proper names keep their case in the published tags array.
+const label = value => value.normalize('NFC').trim().replace(/\s+/gu, ' ');
+export function parseTags(value) {
+  const tags = new Map();
+  for (const part of (typeof value === 'string' ? value : '').split(',')) {
+    const tag = label(part);
+    const key = tag.toLowerCase();
+    if (tag && !tags.has(key)) tags.set(key, tag);
+  }
+  return [...tags.values()];
+}
+
+function domainName(value) {
+  const name = typeof value === 'string' ? label(value) : '';
+  if (name.length > 60 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} &.,'’()/:–-]*$/u.test(name))
+    throw new Problem(400, 'Use a subject name of up to 60 characters for each domain.');
+  return name;
+}
+
+export function validateDomains(values) {
+  if (!Array.isArray(values) || !values.length || values.length > 40)
+    throw new Problem(400, 'Keep between 1 and 40 article domains.');
+  const domains = values.map(domainName);
+  if (new Set(domains.map(name => name.toLowerCase())).size !== domains.length)
+    throw new Problem(400, 'Each domain must have a different name.');
+  return domains;
+}
 
 // Only inline, square photos are accepted.
 export const photoLimit = 20000;
@@ -48,6 +77,18 @@ export function validate(kind, input, submit) {
   if (submit) {
     const required = kind === 'profile' ? ['name', 'headline', 'bio'] : ['title', 'summary', 'body'];
     for (const key of required) if (!data[key]) throw new Problem(400, 'Please complete ' + key + '.');
+  }
+  if (kind === 'post') {
+    if (data.domain) data.domain = domainName(data.domain);
+    else if (submit) throw new Problem(400, 'Choose a domain before submitting.');
+    else delete data.domain; // A draft can still be saved before a domain is chosen.
+    const tags = parseTags(data.topics);
+    if (submit && (!tags.length || tags.length > 5))
+      throw new Problem(400, 'Add 1 to 5 different tags before submitting.');
+    if (submit && tags.some(tag => !/[\p{L}\p{N}]/u.test(tag) || /[<>]/.test(tag)))
+      throw new Problem(400, 'Each tag needs a word or number. Remove any angle brackets.');
+    data.topics = tags.join(',');
+    if (data.topics.length > fields.post.topics) throw new Problem(400, 'Shorten the tags to 150 characters in total.');
   }
   for (const key of ['website', 'linkedin', 'orcid']) {
     if (!data[key]) continue;
@@ -103,6 +144,6 @@ export async function googlePublication(item, profile) {
   const date = item.updated.toDate().toISOString().slice(0, 10);
   return { handle, path: '_posts/' + date + '-essay-' + item.id + '.html',
     text: frontMatter({ layout: 'post', title: data.title, description: data.summary,
-      author_handle: handle, tags: data.topics.split(',').map(t => t.trim()).filter(Boolean) })
+      author_handle: handle, domain: data.domain, tags: parseTags(data.topics) })
       + articleBody(data.body) };
 }

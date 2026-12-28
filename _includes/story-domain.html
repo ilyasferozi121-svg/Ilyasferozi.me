@@ -1,0 +1,4 @@
+{%- assign primary_domain = include.post.domain | split: ' ' | join: ' ' -%}
+{%- unless primary_domain == '' -%}
+<a class="story-domain" href="{{ journal }}/articles/?domain={{ primary_domain | url_encode | escape }}">{{ primary_domain | escape }}</a>
+{%- endunless -%}

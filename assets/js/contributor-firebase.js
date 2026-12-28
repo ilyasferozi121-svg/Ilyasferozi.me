@@ -1,5 +1,5 @@
-import { register, decide, configFromPage, queueMail, withMail } from './desk-access.js?v=5';
-import { digest, Problem, submissionData, validate } from './contributor-data.js?v=6';
+import { register, decide, configFromPage, queueMail, withMail } from './desk-access.js?v=6';
+import { digest, Problem, submissionData, validate } from './contributor-data.js?v=7';
 
 export function publicConfig(input) {
   if (/private_key|client_secret|service_account/i.test(input)) {
@@ -134,9 +134,9 @@ export class GoogleDesk {
     return !this.#closed && !!(this.unified && this.user?.admin && this.publisherStatus?.ready);
   }
 
-  async supportsPhotos() {
+  async supports(check) {
     try {
-      await this.store.getDoc(this.store.doc(this.db, 'deskCheck', 'profilePhotos'));
+      await this.store.getDoc(this.store.doc(this.db, 'deskCheck', check));
       return true;
     } catch (error) {
       if (error.code === 'permission-denied') return false;
@@ -202,7 +202,10 @@ export class GoogleDesk {
         return batch.commit();
       });
     } catch (error) {
-      if (data.photo && error.code === 'permission-denied' && !await this.supportsPhotos()) {
+      if (data.domain && error.code === 'permission-denied' && !await this.supports('articleDomains')) {
+        throw new Problem(403, 'Ask the editor to enable article domains in Firestore. Your changes are still in this form.');
+      }
+      if (data.photo && error.code === 'permission-denied' && !await this.supports('profilePhotos')) {
         throw new Problem(403, 'Ask the site owner to enable profile pictures in Manage authors. Your changes are still in this form.');
       }
       throw error;
@@ -210,12 +213,12 @@ export class GoogleDesk {
     return { ...next, updated: s.Timestamp.now(), id };
   }
 
-  async review(item, action, feedback) {
+  async review(item, action, feedback, taxonomy) {
     if (this.#closed || !this.unified || !this.user?.admin) throw new Problem(403, 'An editor must review submissions.');
     if (!['changes', 'declined', 'approved'].includes(action) || (action !== 'approved' && !feedback.trim())) {
       throw new Problem(400, 'Choose a decision and add feedback.');
     }
-    return decide(this, item, action, feedback);
+    return decide(this, item, action, feedback, taxonomy);
   }
 }
 

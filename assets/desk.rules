@@ -42,9 +42,16 @@ service cloud.firestore {
         && short(d.education,1500) && short(d.experience,1500) && short(d.website,300)
         && short(d.linkedin,300) && short(d.orcid,300);
     }
-    function validPost(d) {
-      return d.keys().hasOnly(['title','summary','topics','body'])
-        && short(d.title,140) && short(d.summary,400) && short(d.topics,150) && short(d.body,40000);
+    // Drafts can predate domains or contain an unfinished tag list. The
+    // publisher checks the current editorial domain list at the Git revision.
+    function validTopics(d) {
+      return short(d.domain,60) && d.domain.matches('^[^\\s<>].*$')
+        && short(d.topics,150) && d.topics.matches('^[^,<>\\s][^,<>]*(,[^,<>\\s][^,<>]*){0,4}$');
+    }
+    function validPost(d, draft) {
+      return d.keys().hasOnly(['title','summary','domain','topics','body'])
+        && short(d.title,140) && short(d.summary,400) && short(d.body,40000)
+        && (draft ? (short(d.topics,150) && (!('domain' in d) || short(d.domain,60))) : validTopics(d));
     }
     function submittedByAuthor(id, d) {
       return author(d.uid) && d.keys().hasOnly(['uid','kind','status','data','feedback','version','updated'])
@@ -53,12 +60,13 @@ service cloud.firestore {
         && d.data is map && d.version is int
         && ((d.kind == 'profile' && id == 'profile-' + d.uid && validProfile(d.data)
             && (d.status == 'draft' || 'photo' in d.data))
-          || (d.kind == 'post' && id.matches('^[a-f0-9-]{36}$') && exists(profile(d.uid)) && validPost(d.data)));
+          || (d.kind == 'post' && id.matches('^[a-f0-9-]{36}$') && exists(profile(d.uid)) && validPost(d.data, d.status == 'draft')));
     }
     match /deskCheck/owner { allow get: if owner(); }
     match /deskCheck/independentReview { allow get: if owner(); }
     match /deskCheck/roles { allow get: if googleUser(); }
     match /deskCheck/profilePhotos { allow get: if googleUser(); }
+    match /deskCheck/articleDomains { allow get: if googleUser(); }
     match /deskAccounts/{uid} {
       allow get: if googleUser() && (request.auth.uid == uid || editor());
       allow list: if editor();
@@ -160,14 +168,21 @@ service cloud.firestore {
       // The publisher also verifies the byline of the exact Git revision.
       function allowedJob(d) {
         return (d.kind == 'article' && (owner() || d.payload.sha.matches('^[a-f0-9]{40}$')))
-          || (d.kind == 'review' && independentReview(d.payload.id))
+          || (d.kind == 'review' && independentReview(d.payload))
+          || (d.kind == 'domains' && d.payload.keys().hasOnly(['previous','domains'])
+            && d.payload.previous is list && d.payload.domains is list
+            && d.payload.domains.size() > 0 && d.payload.domains.size() <= 40)
           || (d.kind == 'guest' && otherArticle(d.payload.id))
           || (d.kind in ['profile','remove'] && d.payload.uid != request.auth.uid && d.payload.uid != ownerId())
           || d.kind in ['delete','picture'];
       }
-      function independentReview(submission) {
-        let row = getAfter(/databases/$(database)/documents/deskSubmissions/$(submission)).data;
-        return row.uid != request.auth.uid && row.status == 'publishing' && row.event == id;
+      function independentReview(p) {
+        let row = getAfter(/databases/$(database)/documents/deskSubmissions/$(p.id)).data;
+        return row.uid != request.auth.uid && row.status == 'publishing' && row.event == id
+          && p.keys().hasOnly(['id','version','taxonomy'])
+          && (row.kind == 'post'
+            ? (p.taxonomy is map && p.taxonomy.keys().hasOnly(['domain','topics']) && validTopics(p.taxonomy))
+            : !('taxonomy' in p));
       }
       function otherArticle(submission) {
         let row = get(/databases/$(database)/documents/deskSubmissions/$(submission)).data;

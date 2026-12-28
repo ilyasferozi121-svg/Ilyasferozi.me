@@ -174,17 +174,17 @@ with sync_playwright() as playwright:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     topics.press("Enter")
     page.keyboard.press("Tab")
-    expect(page.locator(".pub-all")).to_be_focused()
+    expect(page.locator(".pub-all").first).to_be_focused()
     page.keyboard.press("Escape")
     expect(topics).to_be_focused()
     expect(page.locator(".pub-subjects")).to_be_hidden()
     page.set_viewport_size({"width": 360, "height": 780})
     topics.click()
-    page.locator('.pub-subjects a[href$="#diplomacy"]').click()
-    expect(page).to_have_url(site + home + "topics/#diplomacy")
+    page.locator('.pub-subjects a[href$="#browse-tags"]').click()
+    expect(page).to_have_url(site + home + "topics/#browse-tags")
     expect(topics).to_have_attribute("aria-current", "page")
-    expect(page.locator("#diplomacy")).to_be_in_viewport()
-    assert page.locator("#diplomacy").bounding_box()["y"] >= page.locator(".pub-header").bounding_box()["height"]
+    expect(page.locator("#browse-tags")).to_be_in_viewport()
+    assert page.locator("#browse-tags").bounding_box()["y"] >= page.locator(".pub-header").bounding_box()["height"]
     signin.click()
     expect(page).to_have_url(site + "/profile/")
     expect(page.locator("#remember-device")).to_be_checked()
@@ -207,6 +207,26 @@ with sync_playwright() as playwright:
     page.locator(".pub-write").click()
     expect(page.locator("#desk-work input[name=title]")).to_be_visible()
     expect(page.locator(".workspace-nav")).to_have_count(0)
+    # The full-screen editor and the desk must submit the same controls,
+    # including a last tag entered without pressing Add.
+    domain = page.locator('select[name=domain]')
+    tag = page.locator("#article-tag")
+    assert not domain.evaluate("el => el.checkValidity()") and not tag.evaluate("el => el.checkValidity()")
+    chosen = domain.select_option(index=1)[0]
+    page.locator(".topic-options button").first.click()
+    tag.fill("Coastal livelihoods, coastal   LIVELIHOODS,")
+    expect(page.locator(".topic-picked button")).to_have_count(2)
+    page.get_by_role("button", name="Full-screen editor").click()
+    page.get_by_role("button", name="Article details").click()
+    expect(page.locator(".room-details select[name=domain]")).to_have_value(chosen)
+    page.locator(".room-details .topic-picked button").first.click()
+    tag.fill("River deltas")
+    expected = "Coastal livelihoods,River deltas"
+    assert page.locator("#article-form").evaluate("form => new FormData(form).get('topics')") == expected
+    page.get_by_role("button", name="Continue to submission").click()
+    expect(page.locator("#desk-work input[name=topics]")).to_have_value(expected)
+    expect(domain).to_have_value(chosen)
+    print("Passed author domain selection and tag editing across both writing views.")
     page.evaluate("localStorage.role='admin'")
     page.goto(site + "/admin/")
     expect(page.locator("#dashboard")).to_be_visible()

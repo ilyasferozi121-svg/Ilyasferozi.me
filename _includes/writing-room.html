@@ -72,8 +72,10 @@
     <aside id="room-details" class="room-details room-float" aria-label="Article details" hidden>
       <div class="room-aside-title"><h2>Article details</h2><button data-action="close-details" data-icon="close" title="Close details" aria-label="Close details"></button></div>
       <label>Summary<textarea rows="5" data-field="summary" placeholder="Introduce your article in a few sentences."></textarea></label>
+      {% unless page.contributor_desk %}
       <label>Topics<input data-field="topics" placeholder="Diplomacy, climate, research"></label>
       <p>Separate topics with commas.</p>
+      {% endunless %}
       <label>Publication date<input type="date" data-field="date"></label>
       <button data-action="next" class="room-save"></button>
       <p class="room-next-note"></p>

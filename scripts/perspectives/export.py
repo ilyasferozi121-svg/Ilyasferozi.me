@@ -15,7 +15,7 @@ PORTFOLIO = "https://ilyasferozi.me"
 DESKS = ("profile", "contribute", "write", "admin")
 CSS = ("article", "account", "account-profile", "administration", "contributors",
        "editor", "interactions", "site", "writing-room")
-JS = ("article", "account-model", "account-profile", "account-session", "administration",
+JS = ("article", "article-topics", "account-model", "account-profile", "account-session", "administration",
       "contributor-data", "contributor-firebase", "contributor-photo", "contributors",
       "desk-access", "desk-routes", "draft-cloud", "editor", "editor-content", "editor-media",
       "interactions", "navigation", "public-account", "writing-room")

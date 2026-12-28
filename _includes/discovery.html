@@ -1,0 +1,15 @@
+{%- include writing.html -%}
+{%- include published-tags.html -%}
+{%- comment -%}Keep older articles discoverable when the editorial list changes.{%- endcomment -%}
+{%- assign reader_domains = '' | split: ',' -%}
+{%- assign domain_keys = '' | split: ',' -%}
+{%- assign previous_domains = guest_posts | map: 'domain' | compact -%}
+{%- assign all_domains = site.data.domains | concat: previous_domains -%}
+{%- for raw_domain in all_domains -%}
+  {%- assign domain_name = raw_domain | split: ' ' | join: ' ' -%}
+  {%- assign domain_key = domain_name | downcase -%}
+  {%- unless domain_key == '' or domain_keys contains domain_key -%}
+    {%- assign domain_keys = domain_keys | push: domain_key -%}
+    {%- assign reader_domains = reader_domains | push: domain_name -%}
+  {%- endunless -%}
+{%- endfor -%}

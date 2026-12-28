@@ -37,7 +37,7 @@ test('existing advanced articles stay in source view to retain their original sy
 });
 
 test('the Google review preview matches published formatting', async () => {
-  const item = { kind: 'post', data: { title: 'A field study', summary: 'Notes', body } };
+  const item = { kind: 'post', data: { title: 'A field study', summary: 'Notes', domain:'Society & Culture', topics:'Fieldwork', body } };
   const profile = { handle: 'writer' };
   const google = await googlePublication({
     ...item, id: crypto.randomUUID(), updated: { toDate: () => new Date('2026-01-02') }

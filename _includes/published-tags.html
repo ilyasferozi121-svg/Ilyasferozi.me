@@ -1,0 +1,15 @@
+{%- comment -%}Use after writing.html. Preserve the spelling of the newest public example.
+Keep punctuation in the identity, since slugs can collapse distinct tags.{%- endcomment -%}
+{%- assign published_tags = '' | split: ',' -%}
+{%- assign published_tag_keys = '' | split: ',' -%}
+{%- for public_story in guest_posts -%}
+  {%- for raw_tag in public_story.tags -%}
+    {%- assign public_tag = raw_tag | split: ' ' | join: ' ' -%}
+    {%- assign public_key = public_tag | downcase -%}
+    {%- unless public_key == '' or published_tag_keys contains public_key -%}
+      {%- assign published_tag_keys = published_tag_keys | push: public_key -%}
+      {%- assign published_tags = published_tags | push: public_tag -%}
+    {%- endunless -%}
+  {%- endfor -%}
+{%- endfor -%}
+{%- assign published_tags = published_tags | sort_natural -%}

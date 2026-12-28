@@ -15,7 +15,8 @@ import { digest } from '../../assets/js/contributor-data.js';
 const owner = 'editor-user';
 const config = { reviewerHash: await digest('reviewer/' + owner) };
 const profile = { photo, name: 'Sara Khan', headline: 'Writer', bio: 'Coastal governance' };
-const post = { title: 'A changing coast', summary: 'Fieldwork', body: 'Notes.\n\n## Results\n\n{{ site.title }} <b>text</b>' };
+const domains = JSON.parse(await readFile('../../_data/domains.json','utf8'));
+const post = { domain: domains[0], topics:'Coastal Cities,Pakistan', title: 'A changing coast', summary: 'Fieldwork', body: 'Notes.\n\n## Results\n\n{{ site.title }} <b>text</b>' };
 const denied = err => err.code === 'permission-denied';
 store.setLogLevel('silent');
 
@@ -138,7 +139,8 @@ test('photo rules support drafts and block cross-account edits and invalid pictu
   const author = await connect('portrait-owner');
   const other = await connect('someone-else');
   const editor = await connect(owner);
-  assert.equal(await editor.supportsPhotos(), true);
+  assert.equal(await editor.supports('profilePhotos'), true);
+  assert.equal(await editor.supports('articleDomains'), true);
   const {photo: picture, ...withoutPhoto} = profile;
   const draft = await author.prepare({kind:'profile'},withoutPhoto,false);
   await assert.rejects(author.prepare(draft,withoutPhoto,true), /profile picture/);
@@ -162,6 +164,29 @@ async function seed(desk, path, fields) {
     { method: 'PATCH', headers: { authorization: 'Bearer owner', 'Content-Type':'application/json' }, body: JSON.stringify({ fields }) });
   assert.equal(response.status, 200, await response.text());
 }
+
+test('article rules allow unfinished drafts and protect the submitted domain and tags', async t => {
+  const connect = await emulator(t);
+  const editor = await connect(owner);
+  const author = await connect('contributor');
+  await seed(editor,'deskProfiles/contributor',{handle:{stringValue:'writer'}});
+  const draft = await author.prepare({kind:'post'}, {title:'Draft'}, false);
+  const ref = desk => store.doc(desk.db,'deskSubmissions',draft.id);
+  assert.equal(draft.data.domain,undefined);
+  assert.equal(draft.data.topics,'');
+  await assert.rejects(store.getDoc(ref(editor)),denied);
+  const pending = data => ({status:'pending',data,updated:store.serverTimestamp(),version:2});
+  for (const invalid of [{domain:''},{domain:[]},{domain:' '},{domain:'x'.repeat(61)},{topics:''},
+    {topics:'a,b,c,d,e,f'},{topics:'a,,b'},{topics:'a, '},{topics:'<script>'},{tags:['Extra']}]) {
+    await assert.rejects(store.updateDoc(ref(author),pending({...post,...invalid})),denied);
+  }
+  const next = await author.prepare(draft,post,true);
+  for (const actor of [editor,author]) {
+    await assert.rejects(store.updateDoc(ref(actor),{'data.topics':'Override'}),denied);
+  }
+  await editor.review(next,'changes','Please revise',{domain:domains.at(-1),topics:'Ignore'});
+  assert.deepEqual((await author.items())[0].data,post);
+});
 
 test('shared sign-in protects the owner, roles, private drafts and frozen approvals', async t => {
   const connect = await emulator(t);
@@ -390,7 +415,10 @@ async function branch(t) {
   git('init','-b','preflight');
   git('config','user.name','Desk Test');
   git('config','user.email','desk@example.org');
-  git('commit','--allow-empty','-m','Start');
+  await mkdir(join(cwd,'_data'));
+  await writeFile(join(cwd,'_data/domains.json'),JSON.stringify(domains));
+  git('add','_data/domains.json');
+  git('commit','-m','Start');
   const head = () => git('rev-parse','HEAD');
   return {
     pages: async()=>({status:'built',commit:head()}),
@@ -419,6 +447,46 @@ async function branch(t) {
   };
 }
 
+test('domain changes use the current list, preserve articles and reject stale or invalid work',async t=>{
+  const connect = await emulator(t);
+  const git = await branch(t);
+  const chief = await connect(owner);
+  const author = await connect('contributor');
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+chief.testPort);
+  const publish = () => run(db,git,config.reviewerHash);
+  await publish();
+  chief.publisherStatus = {ready:true};
+  await seed(chief,'deskProfiles/contributor',{handle:{stringValue:'writer'}});
+  const next = ['Public Health','Education'];
+  const payload = {previous:domains,domains:next};
+  await assert.rejects(store.setDoc(store.doc(author.db,'deskJobs',crypto.randomUUID()), {
+    actor:author.user.id, kind:'domains', payload,state:'queued',created:store.serverTimestamp()
+  }),denied);
+  const job = await enqueue(chief,'domains',payload);
+  await publish();
+  assert.equal((await read(chief,'deskJobs',job)).state,'committed');
+  const stale = await enqueue(chief,'domains',{...payload,domains:['Stale']});
+  const invalid = await enqueue(chief,'domains',{previous:next,domains:['Art','ART']});
+  const submission = await author.prepare({kind:'post'},post,true);
+  await chief.review(submission,'approved','');
+  await publish();
+  assert.match((await read(chief,'deskJobs',stale)).message,/list changed/);
+  assert.equal((await read(chief,'deskJobs',invalid)).state,'failed');
+  const pending = await read(chief,'deskSubmissions',submission.id);
+  assert.equal(pending.status,'pending');
+  assert.deepEqual(pending.data,post);
+  assert.deepEqual(JSON.parse(await (await git.snapshot()).text('_data/domains.json')),next);
+  await chief.review({...pending,id:submission.id},'approved','',{domain:next[0],topics:'Health'});
+  await publish();
+  const approved = await read(chief,'deskSubmissions',submission.id);
+  assert.equal(approved.data.domain,next[0]);
+  assert.equal(approved.status,'approved');
+  const previousText = await (await git.snapshot()).text(approved.publicationPath);
+  await enqueue(chief,'domains',{previous:next,domains});
+  await publish();
+  assert.equal(await (await git.snapshot()).text(approved.publicationPath),previousText);
+});
+
 test('Spark publisher verifies authority, authors, images, retries and deployment on an isolated branch',async t=>{
   const connect = await emulator(t);
   const git = await branch(t);
@@ -444,7 +512,12 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   const publicProfile = '_authors/'+p.handle+'.html';
   assert.equal((await git.snapshot()).files.get(publicProfile),p.sha);
   const article = await writer.prepare({kind:'post'},post,true);
-  await chief.review(article,'approved','Accepted');
+  const correction = { domain:domains.at(-1), topics:'Pakistan,Water Security,pakistan' };
+  await chief.review(article,'approved','Accepted',{...correction, title:'Override', body:'Override'});
+  const queued = await read(chief,'deskSubmissions',article.id);
+  assert.deepEqual(queued.data,post); // Remains frozen until the publisher commits.
+  assert.deepEqual((await read(chief,'deskJobs',queued.event)).payload.taxonomy,
+    {domain:correction.domain,topics:'Pakistan,Water Security'});
   git.release = (await git.snapshot()).head;
   await publish();
   await publish();
@@ -453,7 +526,11 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   const approvals = ['deskMail/approved-'+profileJob,'deskMail/approved-'+approved.event].sort();
   assert.deepEqual(await notices(),approvals);
   const file = approved.publicationPath;
-  assert.ok((await (await git.snapshot()).text(file)).includes(p.handle));
+  const textPublished = await (await git.snapshot()).text(file);
+  assert.ok(textPublished.includes(p.handle));
+  assert.ok(textPublished.includes('domain: '+JSON.stringify(correction.domain)));
+  assert.ok(textPublished.includes('tags: ["Pakistan","Water Security"]'));
+  assert.deepEqual(approved.data,{...post,domain:correction.domain,topics:'Pakistan,Water Security'});
   git.release = (await git.snapshot()).head;
   const revision = await enqueue(chief,'guest',{id:article.id,version:approved.version,
     sha:(await git.snapshot()).files.get(file),data:{...post,title:'Updated fieldwork'}});
