@@ -239,6 +239,12 @@ description: A sample for the test
         assert "GoogleAuthProvider" in auth and "signInProvider !== 'google.com'" in auth
         assert "GithubAuthProvider" not in auth and "contributor-github" not in auth
     assert "github" not in page(publication, "profile").lower()
+    for ext in ["js", "css"]:
+        assert (publication / f"assets/{ext}/writing-steps.{ext}").is_file()
+    for route in ("write", "contribute"):
+        desk = page(publication, route)
+        assert "writing-steps.css" in desk and 'id="room-image"' in desk
+        assert 'id="article-upload"' not in desk
     assert "api.github.com" not in page(publication, "contribute")
     for route in ("admin", "write"):
         assert "https://api.github.com" in page(publication, route)

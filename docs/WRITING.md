@@ -4,15 +4,24 @@
 
 Open **Perspectives** from the portfolio, choose **Sign in** and select **Continue with Google**. As owner, use **My Portfolio → Writing desk** for personal articles on the portfolio. Other administrators write through **My contributions → New submission** and need another editor to approve their work. See [Google administration](ADMIN.md) for setup, permissions, private drafts and security checks. Use **Sign out** when finished, especially on shared devices. The writing desk does not accept personal GitHub tokens.
 
+## Use the writing desk
+
+Choose **New draft** or open a draft from **Library**. Use **Next** and **Back** or select a numbered step to switch pages. Your draft stays open as you move.
+
+1. **Write** your title and article. Open **Full-screen editor** for visual formatting and image uploads.
+2. **Details** holds the short introduction, tags, date, cover image and search settings.
+3. **Preview** shows the formatted article. Return to **Write** or **Details** to make changes.
+4. **Publish** shows where the article will appear and runs the checks. Choose **Publish article** or **Update article** to queue it. If a field needs attention, the desk opens its page and focuses it.
+
 ## Write in full screen
 
-After signing in, choose **Full-screen editor** to work on the current draft. For a separate article, select **New draft** first. The editor fills the window on phones and computers. Type the title, then press Enter to begin your article.
+Choose **Full-screen editor** on **Write** to work on the current draft. The editor fills the window on phones and computers. Type the title, then press Enter to begin your article.
 
 - Select text and tap **Bold**, **Italic** or **Link**. Use the paragraph menu for headings and subheadings. On phones, **More tools** (•••) also holds lists and quotations.
 - Choose **Insert image** beside **Link**. Pick a file or enter an HTTPS image address or site path. Describe the image for readers who use a screen reader. **Upload & insert** queues the image for public release. Tap the image in the visual editor to edit the description, replace the image or remove it from your draft.
-- Use **Details** for the introduction, topics and publication date. **Preview** shows the article. Select the pen icon to return to writing.
+- Use **Article details** for the introduction, tags and publication date. **Preview** shows the article. Select the pen icon to return to writing.
 - The writing desk saves a local copy as you write and syncs it to your private account. **Save draft** or Ctrl/Command+S saves immediately. The footer shows the save status, word count and reading time.
-- **Done** returns to the desk. To check your settings before publishing, choose **Details** and **Continue to publishing**. Only **Publish article** or **Update article** sends the article to GitHub.
+- **Done** returns to **Write**. **Article details → Continue to details** opens the second page on the desk.
 
 **More tools** includes **Edit Markdown** and, where supported, **Browser full screen** to hide the browser controls. Advanced drafts with footnotes, responsive image attributes, tables or custom markup open in Markdown view so the source stays intact. Select **Done** to use the citation, media and search tools on the main desk.
 
@@ -43,11 +52,11 @@ If a response is interrupted or cannot be confirmed, check the `_posts` folder o
 
 ## Write and format
 
-Start with the article title and text. Under **Article settings**, open **Summary, topics & date** to add an introduction and topics or change the publication date. Choose today or an earlier date in Pakistan time. The introduction appears to readers and in article listings. Topics are comma-separated and help select related reading.
+On **Details**, choose today or an earlier date in Pakistan time. The introduction appears to readers and in article listings. Separate tags with commas to help readers find related articles.
 
-On the main desk, use the Markdown toolbar and its **More tools** (•••) menu for headings, emphasis, links, lists, quotations, code, dividers, pictures, tables, citations, and references. Ctrl/Command+B, I, and K format selected text. The internal-link picker offers public pages and published articles. The writing view can show both editor and preview, focus on writing, or show just the preview.
+On the main desk, use the Markdown toolbar and its **More tools** (•••) menu for headings, emphasis, links, lists, quotations, code, dividers, pictures, tables, citations, and references. Ctrl/Command+B, I, and K format selected text. The internal-link picker offers public pages and published articles.
 
-Select **Markdown help** next to the word count for examples. The preview shows supported formatting without running pasted HTML or Liquid. In **Before publishing**, choose **Check article** to review the current draft. Run it again after edits. Choose **Download Markdown** to keep a copy.
+Select **Markdown help** beside the word count for examples. **Preview** shows supported formatting without running pasted HTML or Liquid. On **Publish**, choose **Check again** to repeat the checks or **Download Markdown** to keep a copy.
 
 ### Sources and academic writing
 
@@ -71,13 +80,13 @@ The published page builds an optional contents list from at least two section he
 
 ### Pictures, captions, and covers
 
-The full-screen toolbar inserts a single image in the body. The file can take a moment to appear on the site while GitHub Pages deploys it. For responsive image sizes, captions, credits or a cover, select **Done** and open **Article settings** on the main desk. Choose **Upload an image** for a file from your device. Choose **Cover image** to paste a cover URL or edit its details.
+Use **Write → Full-screen editor → Insert image** to upload a PNG, JPEG, GIF or WebP file up to 3 MB. Describe the image and choose **Upload & insert**. The file can take a moment to appear while GitHub Pages deploys it.
 
-Insert an HTTPS image URL or a site path beginning with `/`, with useful alternative text. For a device image, choose PNG, JPEG, GIF, or WebP up to 3 MB, describe it, and select body or cover. The editor verifies the file contents and image dimensions. Optimized static pictures receive smaller responsive variants without upscaling. Animated pictures are preserved.
+**Images can become public before the article.** Removing an image from the draft leaves its uploaded file in place. Never upload confidential images.
 
-**Upload & insert queues images for publication**, even while the article is a local draft. All required upload confirmations must succeed before the editor inserts the picture. A failed multi-file upload may leave an unreferenced public file; check the repository before retrying. Removing an image from a draft does not delete its uploaded files. Never upload confidential images.
+For an existing picture, use **More tools → Picture** on **Write**. Enter an HTTPS image URL or a site path beginning with `/` and add descriptive alternative text. To set a cover, open **Details → Cover image** and enter the image address and description. You can also add a cover caption and credit there.
 
-Add captions and credits with the image tools. The portable caption convention is an emphasized paragraph immediately after a standalone image:
+To caption a picture in the article, add an emphasized paragraph immediately after the image.
 
 ```markdown
 ![Describe the image](/source-assets/blog/example.jpg)
@@ -85,11 +94,11 @@ Add captions and credits with the image tools. The portable caption convention i
 *Explain the image — Credit: Photographer or source*
 ```
 
-Uploaded static images also include inline kramdown attributes with dimensions and responsive sources, directly after the closing image parenthesis. Keep these attributes on the same line as the image when editing Markdown directly. The optional cover appears above the article, supplies the social sharing image, and serves as the thumbnail on Blogs, homepage previews, and related articles. Choose **The article cover** when uploading, or set its URL under **Customize the article cover**, then publish or update. Without a cover, cards use the first picture in the article; articles with no picture show a styled placeholder. A failed image request also reveals that placeholder. Cover captions and credits are distinct from alternative text.
+Some existing images include inline kramdown attributes with dimensions and responsive sources. Keep these attributes on the same line as the image when editing Markdown. The optional cover appears above the article and supplies the social sharing image and listing thumbnail. Without a cover, cards use the first picture in the article or a placeholder.
 
 ## Search appearance and publishing
 
-Open **Search & article URL** in **Article settings** to add a search title, a unique description and a readable URL ending for a new article. The visible article title and introduction remain separate. Search and social previews are illustrative: Google and social platforms decide the actual appearance and may choose other text or cache older images. There is no guaranteed title/description character cutoff or preferred article word count.
+Open **Details → Search & article URL** to add a search title, a unique description and a readable URL ending for a new article. The visible article title and introduction remain separate. Search and social previews are illustrative: Google and social platforms decide the actual appearance and may choose other text or cache older images. There is no guaranteed title/description character cutoff or preferred article word count.
 
 Choose a clear, descriptive title and slug, write an accurate description, use a logical heading hierarchy, link to relevant pages, and describe informative images. Run publishing checks for metadata, headings, image descriptions, references, and internal links. External links require manual verification; a browser cannot reliably inspect every other site. Review spelling, source accuracy, and the publishing reminders before submitting. Checks help catch omissions and do not promise rankings.
 

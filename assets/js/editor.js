@@ -1,3 +1,5 @@
+import { writingSteps } from './writing-steps.js?v=1';
+
 (() => {
   'use strict';
 
@@ -68,6 +70,27 @@
   let draftGeneration = 0;
   const seenDraftVersions = new Map();
   const deletedDraftIds = new Set();
+  const pages = [
+    { label: 'Write', panel: document.querySelector('#writer-compose') },
+    { label: 'Details', panel: document.querySelector('#writer-details') },
+    { label: 'Preview', panel: document.querySelector('#writer-preview') },
+    { label: 'Publish', panel: document.querySelector('#publish-checks') }
+  ];
+  const flow = writingSteps({
+    container: form,
+    steps: pages,
+    onStep(index) {
+      if (index === 2) renderPreview();
+      if (index === 3) {
+        document.querySelector('#publish-title').textContent = fields.title.value.trim() || 'Untitled article';
+        document.querySelector('#publish-meta').textContent = [
+          document.querySelector('#preview-date').textContent, document.querySelector('#writing-stats').textContent
+        ].filter(Boolean).join(' · ');
+        runPublishChecks();
+      }
+    }
+  });
+
   const validPostPath = path => typeof path === 'string' && /^_posts\/\d{4}-\d{2}-\d{2}-[^/\\\u0000-\u001f]+\.(?:md|markdown)$/i.test(path) && !path.includes('..');
   const validSha = value => typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(value);
 
@@ -292,7 +315,8 @@
     return [...new Set(value.split(',').map(tag => tag.trim()).filter(Boolean))];
   }
 
-  function renderPreview() {
+  window.addEventListener('beforeprint', () => renderPreview(true));
+  function renderPreview(printing = false) {
     document.querySelector('#preview-title').textContent = fields.title.value.trim() || 'Your article title';
     const date = fields.date.value;
     const dateLabel = document.querySelector('#preview-date');
@@ -331,6 +355,7 @@
     document.querySelector('#search-url').textContent = origin + (currentSource?.url || articleUrl(null, [], draftValues()));
     const words = fields.body.value.trim() ? fields.body.value.trim().split(/\s+/).length : 0;
     document.querySelector('#writing-stats').textContent = `${words.toLocaleString()} words · ${words ? Math.max(1, Math.ceil(words / 200)) : 0} min read`;
+    if (flow.index !== 2 && !printing) return;
     if (fields.body.value.trim()) {
       renderMarkdown(fields.body.value, previewBody);
       for (const image of previewBody.querySelectorAll('img')) {
@@ -363,9 +388,15 @@
     fields.cover_image.setCustomValidity(!fields.cover_image.value.trim() || safeImageUrl(fields.cover_image.value) ? '' : 'Use an HTTPS image URL or a site path beginning with /.');
     fields.cover_alt.setCustomValidity(!fields.cover_image.value.trim() || fields.cover_alt.value.trim() ? '' : 'Please describe the cover picture.');
     fields.slug.setCustomValidity(currentSource || !fields.slug.value.trim() || /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(fields.slug.value.trim()) ? '' : 'Use letters, numbers, and single hyphens for the URL ending.');
-    if (!fields.slug.checkValidity()) fields.slug.closest('details').open = true;
-    if (!fields.cover_image.checkValidity() || !fields.cover_alt.checkValidity()) fields.cover_image.closest('details').open = true;
-    return form.reportValidity();
+    // Reveal the relevant page and any collapsed settings before browser validation.
+    const first = [...form.elements].find(field => field.willValidate && !field.validity.valid);
+    if (!first) return true;
+    flow.go(pages.findIndex(({ panel }) => panel.contains(first)), false);
+    const drawer = first.closest('details');
+    if (drawer) drawer.open = true;
+    first.scrollIntoView({ block: 'center', behavior: 'instant' });
+    first.reportValidity();
+    return false;
   }
 
   function yamlString(value) {
@@ -463,16 +494,12 @@
     form.setAttribute('aria-busy', String(busy));
     for (const control of form.querySelectorAll('input, textarea, select, button')) control.disabled = busy || !authenticated;
     document.querySelector('#new-draft').disabled = busy || !authenticated;
-    document.querySelector('#writer-view').disabled = busy || !authenticated;
-    document.querySelector('#open-writing-room').disabled = busy || !authenticated;
-    document.querySelector('#download-post').disabled = busy || !authenticated;
     const allowed = authenticated && canEdit(currentSource?.path);
     publishButton.hidden = !allowed;
     publishButton.disabled = busy || !allowed || publishedCurrentDraft;
     copySubmission.hidden = !authenticated || allowed || !!currentSource;
     copySubmission.disabled = busy || copySubmission.hidden;
     publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Queued' : 'Publish article';
-    document.querySelector('#upload-image').textContent = uploadBusy ? 'Uploading picture…' : 'Upload & insert';
     document.querySelectorAll('.writer-dashboard button, .writer-dashboard select, .writer-dashboard input').forEach(control => { control.disabled = busy || !authenticated; });
     const selectedPath = document.querySelector('#published-articles').value;
     const hasSelectedArticle = validPostPath(selectedPath) && articleEntries.some(item => item.path === selectedPath);
@@ -716,11 +743,14 @@
     editorSelection = { start: 0, end: 0 };
     showInsertPanel();
     document.querySelector('#insert-status').textContent = '';
-    document.querySelector('#upload-status').textContent = '';
     checkList.replaceChildren(checkHint);
     showExtraTools(false);
-    document.querySelector('#writer-view').value = 'split';
-    document.querySelector('#writer-grid').dataset.view = 'split';
+    fields.slug.setCustomValidity('');
+    for (const drawer of form.querySelectorAll('details')) drawer.open = false;
+    flow.go(0, false);
+    previewBody.replaceChildren();
+    document.querySelector('#publish-title').textContent = '';
+    document.querySelector('#publish-meta').textContent = '';
     unsavedChanges = false;
     publishedCurrentDraft = false;
     pendingDeletion = null;
@@ -990,14 +1020,12 @@
     if (event.key === 'Escape') { event.preventDefault(); document.querySelector('#insert-cancel').click(); }
   });
   const roomButton = document.querySelector('#open-writing-room');
-  const viewPicker = document.querySelector('#writer-view');
-  const grid = document.querySelector('#writer-grid');
   async function openRoom() {
     if (!canChangeDraft()) return;
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=5');
+      const { openWritingRoom } = await import('./writing-room.js?v=6');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
@@ -1013,12 +1041,7 @@
         onClose(next) {
           closeRoom = null;
           renderPreview();
-          if (next) {
-            if (grid.dataset.view === 'preview') grid.dataset.view = viewPicker.value = 'write';
-            document.querySelector('#writer-details').open = true;
-            runPublishChecks();
-            document.querySelector('#publish-checks').scrollIntoView({block:'center'});
-          }
+          if (next) flow.go(1);
         }
       });
     } catch {
@@ -1026,17 +1049,6 @@
     }
   }
   roomButton.addEventListener('click', openRoom);
-  viewPicker.addEventListener('change', event => {
-    if (!canChangeDraft()) return;
-    if (event.target.value === 'fullscreen') {
-      viewPicker.value = grid.dataset.view;
-      openRoom();
-    } else grid.dataset.view = event.target.value;
-  });
-  form.addEventListener('invalid', event => {
-    const drawer = event.target.closest('details');
-    if (drawer) drawer.open = true;
-  }, true);
 
   function escapeMarkdownText(value) {
     return String(value).trim().replace(/[\r\n]+/g, ' ').replace(/[\\`*_\[\]<>]/g, '\\$&');
@@ -1080,8 +1092,7 @@
   });
   document.querySelector('#cancel-internal-link').addEventListener('click', () => { document.querySelector('#internal-link-panel').hidden = true; fields.body.focus(); });
 
-  // Verify the entire plan before the first public write. Both editing
-  // views insert the result only after every file is confirmed by GitHub.
+  // Check the full-screen editor's insertion point before queuing the picture.
   async function uploadPicture({ file, optimize = true, responsive = true, plan, progress }) {
     if (!canChangeDraft() || !desk) throw new GitHubError('Sign in again to upload an image.');
     const originalBody = fields.body.value;
@@ -1140,59 +1151,6 @@
     }
   }
 
-  document.querySelector('#upload-image').addEventListener('click', async () => {
-    if (!canChangeDraft() || !desk) return;
-    const notice = document.querySelector('#upload-status');
-    const fileInput = document.querySelector('#article-image-file');
-    const file = fileInput.files[0];
-    const description = document.querySelector('#upload-alt').value.trim();
-    const caption = document.querySelector('#upload-caption').value.trim();
-    const credit = document.querySelector('#upload-credit').value.trim();
-    const optimize = document.querySelector('#optimize-image').checked;
-    const placement = document.querySelector('#image-placement').value;
-    const selection = { ...editorSelection };
-    const originalBody = fields.body.value;
-    const fail = message => { notice.className = 'media-status is-error'; notice.textContent = message; };
-    if (!file || !description) { fail('Choose a picture and add its description first.'); return; }
-    if (!file.size || file.size > 3 * 1024 * 1024) { fail('Choose a picture up to 3 MB.'); return; }
-    notice.className = 'media-status';
-    let imageMarkdown;
-    try {
-      const result = await uploadPicture({
-        file, optimize,
-        progress: text => { notice.textContent = text; },
-        plan(attributes, uploads) {
-          const imageAttributes = [`width="${attributes.width}"`, `height="${attributes.height}"`];
-          if (uploads.length > 1) imageAttributes.push(`srcset="${attributes.srcset}"`, `sizes="${attributes.sizes}"`);
-          const captionText = [caption, credit ? `Credit: ${credit}` : ''].filter(Boolean).join(' — ');
-          const captionMarkdown = captionText ? `\n\n*${captionText.replace(/\r?\n/g, ' ').replace(/[\\*_`\[\]<>]/g, '\\$&')}*` : '';
-          // kramdown requires inline IAL here; a new line would attach attrs to <p>.
-          imageMarkdown = `\n\n![${markdownLabel(description)}](${attributes.src}){: ${imageAttributes.join(' ')} }${captionMarkdown}\n\n`;
-          if (placement !== 'cover' && originalBody.length - (selection.end - selection.start) + imageMarkdown.length > fields.body.maxLength) throw new GitHubError('The article has reached the editor’s length limit. Shorten it before uploading a picture.');
-        }
-      });
-      if (!result) return;
-      const { attributes, uploads, prepared } = result;
-      if (placement === 'cover') {
-        fields.cover_image.value = attributes.src;
-        fields.cover_alt.value = description;
-        fields.cover_caption.value = caption;
-        fields.cover_credit.value = credit;
-        fields.cover_width.value = String(attributes.width);
-        fields.cover_height.value = String(attributes.height);
-        fields.cover_srcset.value = uploads.length > 1 ? attributes.srcset : '';
-        fields.cover_sizes.value = uploads.length > 1 ? '(max-width: 920px) calc(100vw - 40px), 880px' : '';
-        fields.cover_image.closest('details').open = true;
-        fields.cover_image.dispatchEvent(new Event('input', { bubbles: true }));
-      } else if (!editBody(imageMarkdown, selection.start, selection.end)) throw new GitHubError('The pictures were queued. Insert them again from the dashboard after publication.');
-      fileInput.value = '';
-      notice.className = 'media-status is-success';
-      const savings = prepared.compressed && prepared.originalBytes > prepared.outputBytes ? Math.round((1 - prepared.outputBytes / prepared.originalBytes) * 100) : 0;
-      const detail = prepared.animated ? ' Animation was preserved.' : uploads.length > 1 ? ` ${uploads.length} responsive sizes were created.` : '';
-      notice.textContent = `Picture queued for publication.${detail}${savings ? ` The main picture is ${savings}% smaller.` : ''} GitHub Pages will make it available after deployment finishes.`;
-    } catch (error) { fail(error.message); }
-  });
-
   // Keep the original library and its snapshots. The contributor desk checks
   // field lengths and will only submit the private copy on explicit request.
   copySubmission.addEventListener('click', async () => {
@@ -1217,6 +1175,7 @@
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (flow.index !== pages.length - 1 || event.submitter !== publishButton) return;
     if (!authenticated || !desk) { setSignInStatus('Sign in as the administrator before publishing.', true); return; }
     if (!canEdit(currentSource?.path)) {
       setPublishMessage('Your work needs another editor. Use your contributor drafts to submit for review.',true);
@@ -1341,7 +1300,6 @@
     document.querySelector('#cloud-sync').onclick = () => { if (unsavedChanges) saveDraft(); cloud.flush(); };
     document.querySelector('.library-note').firstChild.textContent = 'Your drafts and snapshots sync to your private account. ';
     document.querySelector('[for="saved-drafts"]').textContent = 'My drafts';
-    document.querySelector('#article-upload .field-hint').textContent = 'PNG, JPEG, GIF or WebP up to 3 MB. Images are queued for public release even if the article is still a draft.';
     document.querySelector('.publishing-hint').textContent = 'GitHub schedules a check every 10 minutes. Follow publication in the dashboard queue.';
     setPublishingBusy(false);
     restoreDraft();

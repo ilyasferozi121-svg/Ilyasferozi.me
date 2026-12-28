@@ -14,11 +14,11 @@ PORTFOLIO = "https://ilyasferozi.me"
 # after authentication and is never embedded in these files or the sitemap.
 DESKS = ("profile", "contribute", "write", "admin")
 CSS = ("article", "account", "account-profile", "administration", "contributors",
-       "editor", "interactions", "site", "writing-room")
+       "editor", "interactions", "site", "writing-room", "writing-steps")
 JS = ("article", "article-topics", "account-model", "account-profile", "account-session", "administration",
       "contributor-data", "contributor-firebase", "contributor-photo", "contributors",
       "desk-access", "desk-routes", "draft-cloud", "editor", "editor-content", "editor-media",
-      "interactions", "navigation", "public-account", "writing-room")
+      "interactions", "navigation", "public-account", "writing-room", "writing-steps")
 
 
 class Page(HTMLParser):

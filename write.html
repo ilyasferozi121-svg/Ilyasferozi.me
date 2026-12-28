@@ -17,11 +17,8 @@ noindex: true
   <div id="administrator-workspace" hidden>
     <p class="field-hint" id="submission-hint" hidden>Use this library for earlier drafts and edits to other authors’ articles. <a href="/contribute/#new">Write your own article for review</a></p>
     <div class="writer-launch">
-      <div><h1>Writing desk</h1><span id="article-destination" class="field-hint" data-journal="{{ site.perspectives_url | default: site.url }}"></span></div>
-      <div class="actions">
-        <button class="btn secondary" id="new-draft" type="button"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New draft</button>
-        <button class="btn open-room" id="open-writing-room" type="button" disabled>Full-screen editor</button>
-      </div>
+      <h1>Writing desk</h1>
+      <button class="btn secondary" id="new-draft" type="button"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New draft</button>
     </div>
     <div class="desk-controls">
       <details id="writer-library">
@@ -72,14 +69,12 @@ noindex: true
         <p class="field-hint">Before moving to Perspectives, choose <strong>Sync now</strong> or <strong>Download all drafts</strong> under Snapshots and backups. Browser-only copies stay on this site.</p>
         {% endif %}
       </details>
-      <div class="writer-layout-controls">
-        <label for="writer-view">Writing view</label>
-        <select id="writer-view">
-          <option value="split">Write &amp; preview</option>
-          <option value="fullscreen">Full-screen editor</option>
-          <option value="write">Write only</option>
-          <option value="preview">Preview only</option>
-        </select>
+      <div class="cloud-tools">
+        <span id="cloud-status" role="status">Cloud autosave</span>
+        <button class="writer-text-button" id="cloud-sync" type="button" title="Sync now" aria-label="Sync now">
+          <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4L3 10m0-6v6h6m-5 3a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>
+          Sync
+        </button>
       </div>
     </div>
     <section class="delete-article-panel" id="delete-article-panel" aria-labelledby="delete-article-heading" hidden>
@@ -95,23 +90,21 @@ noindex: true
     </section>
     <div class="draft-information">
       <p class="editor-mode" id="editor-mode" role="status">Unpublished draft</p>
-      <div class="cloud-tools">
-        <span id="cloud-status" role="status">Cloud autosave</span>
-        <button class="writer-text-button" id="cloud-sync" type="button" title="Sync now" aria-label="Sync now">
-          <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4L3 10m0-6v6h6m-5 3a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>
-          Sync
-        </button>
-      </div>
       <p class="draft-status" id="draft-status" role="status"></p>
     </div>
-    <div class="writer-grid" id="writer-grid" data-view="split">
-      <form class="writer-form" id="blog-writer" method="post" inert>
+    <form class="writer-form" id="blog-writer" method="post" novalidate inert>
+      <section id="writer-compose">
         <div class="writer-field">
           <label for="post-title">Article title</label>
           <input id="post-title" name="title" type="text" maxlength="180" placeholder="Give your idea a clear title" required autocomplete="off">
         </div>
         <div class="writer-field manuscript">
-          <label for="post-body">Article text</label>
+          <div class="manuscript-heading">
+            <label for="post-body">Article text</label>
+            <button class="writer-text-button open-room" id="open-writing-room" title="Format text and upload images" type="button" disabled>
+              Full-screen editor
+            </button>
+          </div>
           <div class="writing-surface">
             <div class="editor-toolbar" role="group" aria-label="Article formatting">
               <button type="button" data-editor-command="bold" title="Bold (Ctrl or Command+B)"><strong>B</strong><span class="sr-only">Bold</span></button>
@@ -179,93 +172,80 @@ noindex: true
                   <li><code>- A list item</code> or <code>1. A numbered item</code></li>
                   <li><code>&gt; A quotation</code></li>
                 </ul>
-                <p>Leave a blank line between paragraphs. The preview shows common Markdown formatting. Download a copy at any time to keep a backup.</p>
+                <p>Leave a blank line between paragraphs. The preview shows common Markdown formatting. Download a Markdown copy on the Publish page.</p>
               </details>
             </div>
           </div>
         </div>
-        <section class="article-settings" aria-labelledby="article-settings-heading">
-          <h2 id="article-settings-heading">Article settings</h2>
-          <div class="settings-list">
-            <details class="writer-media-tools" id="writer-details">
-              <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm7 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-1 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg>Summary, topics &amp; date</summary>
-              <div class="writer-field">
-                <label for="post-date">Publication date</label>
-                <input id="post-date" name="date" type="date" required aria-describedby="date-hint">
-                <p class="field-hint" id="date-hint">Choose today or an earlier date. Dates follow Pakistan time.</p>
-              </div>
-              <div class="writer-field">
-                <label for="post-summary">Short introduction <span class="field-optional">Optional</span></label>
-                <textarea id="post-summary" name="summary" rows="3" maxlength="360" placeholder="A sentence or two to introduce your article." aria-describedby="summary-hint"></textarea>
-                <p class="field-hint" id="summary-hint">Appears in the blog listing. Leave this blank to use an excerpt from your article.</p>
-              </div>
-              <div class="writer-field">
-                <label for="post-tags">Topics <span class="field-optional">Optional</span></label>
-                <input id="post-tags" name="tags" type="text" maxlength="300" placeholder="Diplomacy, Climate policy" aria-describedby="tags-hint" autocomplete="off">
-                <p class="field-hint" id="tags-hint">Separate topics with commas.</p>
-              </div>
-            </details>
-            <details class="writer-media-tools" id="article-upload">
-              <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7M3 16l4-4 4 4 3-3 6 6M16 5h6m-3-3v6M10 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"/></svg>Upload an image</summary>
-              <p class="field-hint">PNG, JPEG, GIF or WebP up to 3 MB. Uploaded images are queued for publication, even if the article is still a draft.</p>
-              <div class="writer-field"><label for="article-image-file">Choose an image</label><input id="article-image-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div>
-              <div class="writer-field"><label for="upload-alt">Picture description</label><input id="upload-alt" type="text" maxlength="240" placeholder="Describe what the picture shows"></div>
-              <div class="writer-field"><label for="upload-caption">Caption <span class="field-optional">Optional</span></label><input id="upload-caption" type="text" maxlength="500"></div><div class="writer-field"><label for="upload-credit">Picture credit <span class="field-optional">Optional</span></label><input id="upload-credit" type="text" maxlength="300"></div><label class="writer-checkbox"><input id="optimize-image" type="checkbox" checked> Optimize pictures and create responsive sizes</label>
-              <div class="writer-field"><label for="image-placement">Add it to</label><select id="image-placement"><option value="body">The article, at the cursor</option><option value="cover">The article cover</option></select></div>
-              <button class="btn secondary" id="upload-image" type="button">Upload &amp; insert</button>
-              <p class="media-status" id="upload-status" role="status" aria-live="polite"></p>
-            </details>
-            <details class="writer-media-tools">
-              <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18v14H3zM3 10h18M7 14h6"/></svg>Cover image</summary>
-              <p class="field-hint">Paste an image URL or choose the cover option under Upload an image.</p>
-              <div class="writer-field"><label for="post-cover">Cover image URL <span class="field-optional">Optional</span></label><input id="post-cover" name="cover_image" type="text" inputmode="url" maxlength="2000" placeholder="https://example.com/picture.jpg or /source-assets/…"></div>
-              <div class="writer-field"><label for="post-cover-alt">Cover description</label><input id="post-cover-alt" name="cover_alt" type="text" maxlength="240" placeholder="Describe the cover picture"></div>
-              <div class="writer-field"><label for="post-cover-caption">Cover caption</label><input id="post-cover-caption" name="cover_caption" type="text" maxlength="500"></div><div class="writer-field"><label for="post-cover-credit">Cover credit</label><input id="post-cover-credit" name="cover_credit" type="text" maxlength="300"></div>
-              <input name="cover_width" type="hidden"><input name="cover_height" type="hidden"><input name="cover_srcset" type="hidden"><input name="cover_sizes" type="hidden">
-            </details>
-            <details class="writer-seo-panel writer-media-tools" id="seo-settings">
-              <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg>Search &amp; article URL</summary>
-              <p class="field-hint">Search previews are illustrative. Search engines may choose different titles or snippets.</p>
-              <div class="writer-field"><label for="post-seo-title">Search title <span class="field-optional">Optional</span></label><input id="post-seo-title" name="seo_title" type="text" maxlength="180" placeholder="Uses your article title when blank"></div>
-              <div class="writer-field"><label for="post-seo-description">Search description <span class="field-optional">Optional</span></label><textarea id="post-seo-description" name="seo_description" rows="3" maxlength="500" placeholder="Describe what readers will learn"></textarea></div>
-              <div class="writer-field"><label for="post-slug">Article URL ending</label><input id="post-slug" name="slug" type="text" maxlength="100" placeholder="generated-from-your-title" aria-describedby="slug-help"><p class="field-hint" id="slug-help">Choose a short descriptive URL for a new article. Published article addresses stay fixed.</p></div>
-              <label class="writer-checkbox"><input id="post-toc" name="toc" type="checkbox" checked> Show a table of contents</label>
-              <input name="last_modified_at" type="hidden">
-              <div class="search-preview"><span id="search-url">https://ilyasferozi.me/blogs/your-article/</span><h3 id="search-title">Your article title</h3><p id="search-description">Your description will appear here.</p></div>
-            </details>
-          </div>
-        </section>
-        <section class="publish-checks" id="publish-checks" aria-labelledby="publish-checks-heading">
-          <div class="check-heading">
-            <h2 id="publish-checks-heading">Before publishing</h2>
-            <button id="run-checks" type="button" aria-controls="publish-check-list">Check article</button>
-          </div>
-          <ul id="publish-check-list" aria-live="polite">
-            <li>Check headings, images and links.</li>
-          </ul>
-          <div class="writer-actions">
-            <button class="btn" id="publish-post" type="submit" disabled><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg><span>Publish article</span></button>
-            <button type="button" class="btn" id="copy-submission" hidden>Copy to my contributor drafts</button>
-            <button class="btn secondary" id="download-post" type="button"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download Markdown</button>
-          </div>
-          <p class="field-hint publishing-hint">Changes go live after GitHub Pages rebuilds the site.</p>
-          <div class="writer-notice" id="publish-notice" role="status" aria-live="polite" hidden></div>
-        </section>
-        <button class="writer-delete-button" id="delete-published" type="button" aria-controls="delete-article-panel" aria-expanded="false" disabled hidden>Delete published article</button>
-      </form>
-      <aside class="writer-preview" aria-labelledby="preview-heading">
-        <div class="preview-label"><h2 id="preview-heading">Reading preview</h2><span>Live</span></div>
+      </section>
+      <section class="article-settings" id="writer-details" hidden>
+        <div class="writer-field">
+          <label for="post-summary">Short introduction <span class="field-optional">Optional</span></label>
+          <textarea id="post-summary" name="summary" rows="3" maxlength="360" placeholder="A sentence or two to introduce your article." aria-describedby="summary-hint"></textarea>
+          <p class="field-hint" id="summary-hint">Leave this blank to use an excerpt from your article.</p>
+        </div>
+        <div class="writer-field">
+          <label for="post-tags">Tags <span class="field-optional">Optional</span></label>
+          <input id="post-tags" name="tags" type="text" maxlength="300" placeholder="Diplomacy, Climate policy" aria-describedby="tags-hint" autocomplete="off">
+          <p class="field-hint" id="tags-hint">Separate tags with commas.</p>
+        </div>
+        <div class="writer-field">
+          <label for="post-date">Publication date</label>
+          <input id="post-date" name="date" type="date" required aria-describedby="date-hint">
+          <p class="field-hint" id="date-hint">Choose today or an earlier date. Dates follow Pakistan time.</p>
+        </div>
+        <div class="settings-list">
+          <details class="writer-media-tools">
+            <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18v14H3zM3 10h18M7 14h6"/></svg>Cover image</summary>
+            <p class="field-hint">Use an HTTPS image URL or a path to an existing picture.</p>
+            <div class="writer-field"><label for="post-cover">Cover image URL <span class="field-optional">Optional</span></label><input id="post-cover" name="cover_image" type="text" inputmode="url" maxlength="2000" placeholder="https://example.com/picture.jpg or /source-assets/…"></div>
+            <div class="writer-field"><label for="post-cover-alt">Cover description</label><input id="post-cover-alt" name="cover_alt" type="text" maxlength="240" placeholder="Describe the cover picture"></div>
+            <div class="writer-field"><label for="post-cover-caption">Cover caption</label><input id="post-cover-caption" name="cover_caption" type="text" maxlength="500"></div><div class="writer-field"><label for="post-cover-credit">Cover credit</label><input id="post-cover-credit" name="cover_credit" type="text" maxlength="300"></div>
+            <input name="cover_width" type="hidden"><input name="cover_height" type="hidden"><input name="cover_srcset" type="hidden"><input name="cover_sizes" type="hidden">
+          </details>
+          <details class="writer-seo-panel writer-media-tools" id="seo-settings">
+            <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg>Search &amp; article URL</summary>
+            <p class="field-hint">Search previews are illustrative. Search engines may choose different titles or snippets.</p>
+            <div class="writer-field"><label for="post-seo-title">Search title <span class="field-optional">Optional</span></label><input id="post-seo-title" name="seo_title" type="text" maxlength="180" placeholder="Uses your article title when blank"></div>
+            <div class="writer-field"><label for="post-seo-description">Search description <span class="field-optional">Optional</span></label><textarea id="post-seo-description" name="seo_description" rows="3" maxlength="500" placeholder="Describe what readers will learn"></textarea></div>
+            <div class="writer-field"><label for="post-slug">Article URL ending</label><input id="post-slug" name="slug" type="text" maxlength="100" placeholder="generated-from-your-title" aria-describedby="slug-help"><p class="field-hint" id="slug-help">Choose a short descriptive URL for a new article. Published article addresses stay fixed.</p></div>
+            <label class="writer-checkbox"><input id="post-toc" name="toc" type="checkbox" checked> Show a table of contents</label>
+            <input name="last_modified_at" type="hidden">
+            <div class="search-preview"><span id="search-url">https://ilyasferozi.me/blogs/your-article/</span><h3 id="search-title">Your article title</h3><p id="search-description">Your description will appear here.</p></div>
+          </details>
+        </div>
+      </section>
+      <section class="writer-preview" id="writer-preview" hidden>
         <article class="preview-article">
           <p class="eyebrow" id="preview-publication"></p>
-          <h3 class="preview-title" id="preview-title">Your article title</h3>
+          <h2 class="preview-title" id="preview-title">Your article title</h2>
           <p class="preview-date" id="preview-date"></p>
           <p class="preview-description" id="preview-summary" hidden></p>
           <div class="preview-tags" id="preview-tags" hidden></div>
           <figure class="preview-cover" id="preview-cover" hidden><img id="preview-cover-image" alt="" referrerpolicy="no-referrer"></figure>
           <div class="preview-prose" id="preview-body"><p class="preview-placeholder">Your article will take shape here as you write.</p></div>
         </article>
-      </aside>
-    </div>
-    <a class="desk-top-link" href="#administrator-workspace"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20V4M5 11l7-7 7 7"/></svg>Back to top</a>
+      </section>
+      <section class="publish-checks" id="publish-checks" hidden>
+        <p class="eyebrow" id="article-destination" data-journal="{{ site.perspectives_url | default: site.url }}"></p>
+        <h2 id="publish-title"></h2>
+        <p class="field-hint" id="publish-meta"></p>
+        <div class="check-heading">
+          <h2 id="publish-checks-heading">Before publishing</h2>
+          <button id="run-checks" type="button" aria-controls="publish-check-list">Check again</button>
+        </div>
+        <ul id="publish-check-list" aria-live="polite">
+          <li>Check headings, images and links.</li>
+        </ul>
+        <div class="writer-actions">
+          <button class="btn" id="publish-post" type="submit" disabled><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3"/></svg><span>Publish article</span></button>
+          <button type="button" class="btn" id="copy-submission" hidden>Copy to my contributor drafts</button>
+          <button class="btn secondary" id="download-post" type="button"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download Markdown</button>
+        </div>
+        <p class="field-hint publishing-hint">Changes go live after GitHub Pages rebuilds the site.</p>
+        <button class="writer-delete-button" id="delete-published" type="button" aria-controls="delete-article-panel" aria-expanded="false" disabled hidden>Delete published article</button>
+      </section>
+    </form>
+    <div class="writer-notice" id="publish-notice" role="status" aria-live="polite" hidden></div>
   </div>
 </section>

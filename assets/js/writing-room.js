@@ -328,9 +328,8 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     });
     lifecycle.signal.addEventListener('abort', () => marker.replaceWith(group));
   }
-  action('next').textContent = admin ? 'Continue to publishing' : 'Continue to submission';
-  find('.room-next-note').textContent = admin ? 'Check your cover and settings before publishing.' :
-    'Return to the desk to send your article for review.';
+  action('next').textContent = 'Continue to details';
+  find('.room-next-note').textContent = 'Review your article details on the writing desk.';
   for (const button of buttons) {
     button.onmousedown = event => event.preventDefault();
     button.onclick = () => command(button.dataset.command);
