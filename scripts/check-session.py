@@ -1,4 +1,5 @@
 """Run with Python Playwright and Chromium against a Jekyll build. All requests stay local."""
+import base64
 import hashlib
 import re
 import shutil
@@ -134,20 +135,61 @@ def check_owner(browser):
             assert link.bounding_box()["height"] >= 44
     page.set_viewport_size({"width": 360, "height": 710})
     page.evaluate("window.sameEditor = true")
+    library = page.locator("#writer-library")
+    editor = page.locator("#writer-editor")
+    open_library = page.locator("#open-library")
+    search = library.locator("#library-search")
+    drafts = library.locator("#library-drafts")
+    published = library.locator("#library-published")
+    rows = library.locator("#library-list .row:visible")
+
+    def check_library():
+        expect(page).to_have_url(site + "/write/#drafts")
+        expect(library).to_be_visible()
+        expect(editor).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    # A published article's source is read-only. Resuming its private draft
+    # must keep local changes even when the repository still has the old text.
+    post = {"path": "_posts/2024-01-14-coastal-routes.md", "sha": "a" * 40}
+    markdown = b"---\nlayout: post\ntitle: Coastal routes\n---\n\nThe published text."
+
+    def repository(route):
+        path = urlsplit(route.request.url).path
+        assert route.request.method == "GET"
+        if path.endswith("/git/trees/main"):
+            data = {"truncated": False, "tree": [dict(post, type="blob")]}
+        elif path.endswith("/contents/" + post["path"]):
+            data = dict(post, encoding="base64", content=base64.b64encode(markdown).decode())
+        else:
+            return route.abort()
+        route.fulfill(json=data, headers={"Access-Control-Allow-Origin": "*"})
+
+    page.route("https://api.github.com/repos/ilyasferozi121-svg/Ilyasferozi.me/**", repository)
     title.fill("My unfinished article")
     page.locator("#cloud-sync").click()
     expect(page.locator("#cloud-status")).to_have_text("Synced to Google account")
     open_account_link(page, "My drafts")
     expect(page.locator("#account-panel")).to_be_hidden()
-    expect(page.locator("#saved-drafts")).to_be_in_viewport()
-    expect(page.locator("#saved-drafts option:checked")).to_have_text("My unfinished article")
+    check_library()
+    expect(drafts).to_have_attribute("aria-pressed", "true")
+    expect(published).to_have_attribute("aria-pressed", "false")
+    expect(rows.locator(".record")).to_contain_text("My unfinished article")
+    expect(rows.locator(".meta")).to_be_visible()
+    expect(rows.locator(".current")).to_be_visible()
     page.go_back()
-    expect(page.locator("#saved-drafts")).to_be_hidden()
+    expect(library).to_be_hidden()
+    expect(editor).to_be_visible()
     expect(title).to_have_value("My unfinished article")
     page.go_forward()
-    expect(page.locator("#saved-drafts")).to_be_visible()
-    page.locator("#open-draft").click()
-    expect(page.locator("#saved-drafts")).to_be_hidden()
+    check_library()
+    search.fill("unrelated")
+    expect(rows).to_have_count(0)
+    search.fill("UNFINISHED")
+    expect(rows.locator(".next")).to_have_text("Continue")
+    rows.locator(".next").press("Enter")
+    expect(library).to_be_hidden()
+    expect(title).to_be_visible()
     expect(title).to_have_value("My unfinished article")
 
     # The owner can move through an unfinished draft. Publishing takes them
@@ -256,7 +298,29 @@ def check_owner(browser):
     cover.clear()
     advance("Preview")
     advance("Publish")
-    page.locator("#new-draft").click()
+    open_library.click()
+    check_library()
+    expect(rows.locator(".record")).to_contain_text("Coastal perspectives")
+    rows.locator(".more").click()
+    dialog = page.locator("#library-dialog")
+    for label in ["Version history", "Make a copy", "Delete draft"]:
+        expect(dialog.get_by_role("button", name=label)).to_be_visible()
+    dialog.get_by_role("button", name="Version history").click()
+    dialog.get_by_role("button", name="Save current version").click()
+    expect(dialog).to_contain_text("Version saved")
+    expect(dialog.get_by_role("button", name=re.compile("Coastal perspectives"))).to_be_visible()
+    page.locator("#library-close").click()
+    expect(dialog).to_be_hidden()
+    page.locator("#library-backups").click()
+    expect(dialog.locator("#export-drafts")).to_be_visible()
+    expect(dialog.locator("#import-post")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    page.locator("#library-back").click()
+    step("Publish")
+    expect(page.locator("#publish-title")).to_have_text("Coastal perspectives")
+    open_library.click()
+    page.locator("#library-new").click()
     step("Write")
     expect(title).to_have_value("")
     expect(body).to_have_value("")
@@ -264,6 +328,64 @@ def check_owner(browser):
     expect(tags).to_have_value("")
     expect(summary).to_have_value("")
     print("Passed owner writing steps, full-screen edits, preview, validation and new draft reset.")
+
+    open_library.click()
+    published.click()
+    expect(published).to_have_attribute("aria-pressed", "true")
+    expect(drafts).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#refresh-articles")).to_be_visible()
+    expect(rows.locator(".next")).to_have_text("Edit")
+    rows.locator(".next").click()
+    expect(title).to_have_value("Coastal routes")
+    expect(body).to_have_value(re.compile(r"^\s*The published text\.\s*$"))
+    body.fill("A private revision.")
+    open_library.click()
+    drafts.click()
+    rows.filter(has_text="Coastal perspectives").locator(".next").click()
+    expect(title).to_have_value("Coastal perspectives")
+    expect(body).to_have_value("A **field note** from the coast.")
+    expect(domain).to_have_value(chosen)
+    open_library.click()
+    published.click()
+    expect(rows.locator(".next")).to_have_text("Resume edits")
+    rows.locator(".next").click()
+    expect(title).to_have_value("Coastal routes")
+    expect(body).to_have_value("A private revision.")
+    print("Passed Library navigation, search, draft switching and private edits to published articles.")
+
+    # A restored version and an imported backup must not overwrite the active
+    # draft, even if the original is linked to a published article.
+    open_library.click()
+    expect(rows).to_have_count(2)
+    rows.filter(has_text="Coastal perspectives").locator(".more").click()
+    dialog.get_by_role("button", name="Version history").click()
+    dialog.get_by_role("button", name=re.compile("Coastal perspectives")).first.click()
+    expect(dialog.locator(".version-preview")).to_contain_text("A **field note** from the coast.")
+    dialog.get_by_role("button", name="Restore as a new draft").click()
+    expect(title).to_have_value("Coastal perspectives (restored)")
+    expect(domain).to_have_value(chosen)
+    open_library.click()
+    expect(rows).to_have_count(3)
+    restored = rows.filter(has_text="(restored)")
+    for choice in ["Keep draft", "Delete draft"]:
+        restored.locator(".more").click()
+        dialog.get_by_role("button", name="Delete draft").click()
+        dialog.get_by_role("button", name=choice).click()
+        expect(rows).to_have_count(3 if choice == "Keep draft" else 2)
+    page.locator("#library-backups").click()
+    with page.expect_download() as download:
+        dialog.locator("#export-drafts").click()
+    backup = download.value.path().read_bytes()
+    dialog.locator("#import-post").set_input_files(
+        dict(name="backup.json", mimeType="application/json", buffer=backup))
+    expect(dialog).to_contain_text("Coastal routes")
+    expect(rows).to_have_count(2)
+    dialog.get_by_role("button", name="Import 2 drafts").click()
+    expect(editor).to_be_visible()
+    open_library.click()
+    expect(rows).to_have_count(4)
+    page.locator("#library-back").click()
+    print("Passed Library version restore, confirmed deletion and reviewed JSON import.")
 
     assert page.evaluate("window.sameEditor && localStorage.popups === '1'")
     sign_out(page)

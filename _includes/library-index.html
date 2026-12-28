@@ -1,0 +1,24 @@
+{%- comment -%}Public display metadata only. The editor checks permissions and fetches the current file separately.{%- endcomment -%}
+{%- assign journal_origin = site.perspectives_url | default: site.url -%}
+{%- assign restricted = 'private,hidden,unlisted,draft,unpublished' | split: ',' -%}
+{%- capture library_rows -%}
+  {%- assign separator = '' -%}
+  {%- for article in site.posts -%}
+    {%- assign folder = article.path | slice: 0, 7 -%}
+    {%- if folder != '_posts/' or article.published == false or article.published == 'false' or article.date > site.time -%}{%- continue -%}{%- endif -%}
+    {%- if article.noindex or article.private or article.hidden or article.unlisted or article.draft or article.listed == false or article.public == false -%}{%- continue -%}{%- endif -%}
+    {%- assign visibility = article.visibility | strip | downcase -%}
+    {%- assign status = article.status | strip | downcase -%}
+    {%- if restricted contains visibility or restricted contains status -%}{%- continue -%}{%- endif -%}
+    {%- if article.author_handle or article.author_credit -%}
+      {%- assign publication = 'Perspectives' -%}
+      {%- assign article_origin = journal_origin -%}
+    {%- else -%}
+      {%- assign publication = 'My Writing' -%}
+      {%- assign article_origin = site.url -%}
+    {%- endif -%}
+    {{ separator }}{"path":{{ article.path | jsonify }},"title":{{ article.title | jsonify }},"date":{{ article.date | date: '%Y-%m-%d' | jsonify }},"url":{{ article.url | relative_url | prepend: article_origin | jsonify }},"publication":{{ publication | jsonify }}}
+    {%- assign separator = ',' -%}
+  {%- endfor -%}
+{%- endcapture -%}
+<script type="application/json" id="library-index" data-portfolio="{{ site.url | escape }}" data-journal="{{ journal_origin | escape }}">[{{ library_rows | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }}]</script>

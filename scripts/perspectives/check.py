@@ -59,6 +59,14 @@ domain: Private Work
 tags: [Unpublished]
 ---
 """)
+    # The writing desk is a public shell. Only public labels may appear in its index.
+    for day, field in enumerate(("private: true", "noindex: true", "hidden: true", "unlisted: true",
+                                 "visibility: private", "status: draft", "listed: false"), 1):
+        (source / f"_posts/2023-01-{day:02}-restricted-{day}.md").write_text(
+            f"---\nlayout: post\ntitle: Excluded {day}\n{field}\n---\n")
+    special_title = 'Trade & "policy" </script><script>unsafe()</script>'
+    (source / "_posts/2023-02-10-special.markdown").write_text(
+        f"---\nlayout: post\ntitle: {json.dumps(special_title)}\npermalink: /blogs/custom/\n---\n")
     media = source / "source-assets/blog/2024/01"
     media.mkdir(parents=True)
     for image in ("cover", "body", "body-480w", "unused"):
@@ -154,6 +162,19 @@ description: A sample for the test
         for build_dir, prefix in [(fallback, "/perspectives"), (publication, "")]:
             desk = page(build_dir, route)
             if route == "write":
+                journal = ORIGIN if build_dir == publication else PORTFOLIO
+                index = re.search(r'<script [^>]*id="library-index"([^>]*)>(.*?)</script>', desk, re.S)
+                assert index and f'data-portfolio="{PORTFOLIO}"' in index[1] and f'data-journal="{journal}"' in index[1]
+                assert "<" not in index[2]
+                expected = [dict(path="_posts/2023-02-10-special.markdown", title=special_title,
+                                 date="2023-02-10", url=PORTFOLIO + "/blogs/custom/", publication="My Writing")]
+                for day, (slug, author, _) in enumerate(samples, 1):
+                    ext = "html" if slug in ("retained", "guest-essay") else "md"
+                    date = f"2024-01-{day:02}"
+                    expected.append(dict(path=f"_posts/{date}-{slug}.{ext}", title=f"Title {slug}", date=date,
+                                         url=(journal if author else PORTFOLIO) + f"/blogs/{slug}/",
+                                         publication="Perspectives" if author else "My Writing"))
+                assert json.loads(index[2]) == expected[::-1]
                 select = re.search(r'<select\b[^>]*id="post-domain"[^>]*>(.*?)</select>', desk, re.S)
                 assert select and 'name="domain"' in select[0] and select.end() < desk.index('id="post-tags"')
                 options = re.findall(r'<option[^>]*value="([^"]*)"[^>]*>\s*([^<]*?)\s*</option>', select[1])
@@ -176,6 +197,8 @@ description: A sample for the test
             assert 'href="/authors/"' in desk
     assert (publication / 'assets/js/desk-routes.js').is_file()
     assert (publication / 'assets/js/article-topics.js').is_file()
+    for module in ("library-index", "writing-library"):
+        assert (publication / f"assets/js/{module}.js").is_file()
     for route in ["recover", "assets/js/recovery.js", "blogs/owner-last", "assets/js/contributor-github.js"]:
         assert not (publication / route).exists()
     writing = page(publication, "write")
