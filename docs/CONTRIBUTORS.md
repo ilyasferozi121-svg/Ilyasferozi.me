@@ -8,14 +8,22 @@ Open **Perspectives** from the portfolio. Choose **Sign in** in the Perspectives
 
 Choose **Complete your profile** to fill out the application. Select **Save draft** to resume on another device or **Submit for review** to send the current version to the editor. Use **Refresh** to check for feedback. After your profile is approved, choose **New article**. Authors using Google never need a GitHub account, repository or access token.
 
-### Write an article in full screen
+### Write an article
 
-Once your profile is approved, select **New article** or reopen an editable draft, then tap **Full-screen editor**.
+Choose **New article** or open an editable draft under **Drafts & profile**. Use **Next**, **Back** or the numbered steps to move between pages. Select **Save draft** on any page to save privately before leaving.
+
+1. **Write** your title and article. Choose **Full-screen editor** to add images and format text.
+2. **Details** asks for a summary, one primary domain and one to five tags.
+3. **Review** shows your formatted article, author name, domain and tags. Select **Submit for review** when ready. If a required field is missing, the desk takes you to that field.
+
+### Write in full screen
+
+On **Write**, tap **Full-screen editor**.
 
 1. Enter the article title and start writing. Highlight words to make them bold or italic, or add a link. Choose **Heading** or **Subheading** from the paragraph menu. On a phone, open **More tools** (•••) for lists and quotations.
-2. Open **Details** to add a required summary and optional topics. Choose **Preview** to read the formatted article. The pen icon returns to editing.
+2. Open **Article details** to add your summary, domain and tags. Choose **Preview** to read the formatted article. The pen icon returns to editing.
 3. Choose **Save draft** or press Ctrl/Command+S. Check the status at the bottom. Google saves to your account.
-4. **Done** returns your text to the form. Save or submit before leaving the desk. When ready, use **Details** and **Continue to submission**, then **Submit for review**. The editor reviews your submission before it appears on the site.
+4. **Done** returns to **Write**. Choose **Article details → Continue to details** to check your summary and topics on the desk, then **Next** to review the article.
 
 You can also edit Markdown directly in the article field. Pasting into the visual editor inserts plain text. The review and published page use the same formatting rules. External images, raw HTML and Liquid directives cannot run in guest articles.
 

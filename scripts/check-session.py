@@ -48,6 +48,12 @@ fixtures = {
         export const getCount=async()=>({data:()=>({count:0})});
         export const getDocs=async()=>({docs:[]}), collection=()=>{}, query=()=>{}, where=()=>{}, limit=()=>{}, orderBy=()=>{};
         export const serverTimestamp=()=>0, Bytes={fromUint8Array:bytes=>bytes};
+        export const Timestamp={now:()=>0};
+        export async function setDoc(ref,value) {
+          if (ref !== 'deskSubmissions') throw new Error('Unexpected test write');
+          window.testSubmissions ??= [];
+          window.testSubmissions.push(value);
+        }
         export const runTransaction=async(db,fn)=>fn({
           get:ref=>getDoc(ref), set:(ref,value)=>library.set(ref,value), delete:ref=>library.delete(ref)
         });
@@ -58,7 +64,7 @@ fixtures = {
           if (localStorage.offline) throw new Error('Offline');
           const docs={deskAccounts:{role:localStorage.role||'member',email:'author@example.org'},
                       deskProfiles:localStorage.applicant ? null : {handle:'writer',data:{name:'A. Writer'}}};
-          return {data:()=>docs[collection]};
+          return {data:()=>docs[collection], exists:()=>docs[collection]!=null};
         }
     """,
 }
@@ -143,6 +149,94 @@ def check_owner(browser):
     page.locator("#open-draft").click()
     expect(page.locator("#saved-drafts")).to_be_hidden()
     expect(title).to_have_value("My unfinished article")
+
+    # The owner can move through an unfinished draft. Publishing takes them
+    # back to the first invalid field, even if its step was hidden.
+    page.set_viewport_size({"width": 320, "height": 710})
+    panels = {
+        "Write": ("post-title", "post-body", "open-writing-room"),
+        "Details": ("post-summary", "post-tags", "post-date"),
+        "Preview": ("preview-title", "preview-body"),
+        "Publish": ("publish-checks", "publish-post"),
+    }
+
+    def step(name):
+        expect(page.locator(".writing-step[aria-current=step]")).to_contain_text(name)
+        for panel, controls in panels.items():
+            for control in controls:
+                expect(page.locator("#" + control)).to_be_visible(visible=panel == name)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), name
+
+    def advance(name):
+        page.locator(".writing-next:visible").press("Enter")
+        step(name)
+        expect(page.locator(".writing-step[aria-current=step]")).to_be_focused()
+
+    step("Write")
+    expect(page.locator("#article-upload, #article-image-file, #upload-image")).to_have_count(0)
+    body = page.locator("#post-body")
+    summary = page.locator("#post-summary")
+    tags = page.locator("#post-tags")
+    date = page.locator("#post-date")
+    publish = page.locator("#publish-post")
+    title.clear()
+    body.fill("A **field note** from the coast.")
+    advance("Details")
+    summary.fill("Observations from a coastal village.")
+    tags.fill("Coasts, Water")
+    advance("Preview")
+    expect(page.locator("#preview-body strong")).to_have_text("field note")
+    advance("Publish")
+    publish.click()
+    step("Write")
+    expect(title).to_be_focused()
+    page.locator("#open-writing-room").click()
+    room = page.get_by_role("dialog", name="Full-screen article editor")
+    room.locator(".room-title").fill("Coastal perspectives")
+    room.get_by_role("button", name="Done").click()
+    expect(room).to_be_hidden()
+    step("Write")
+    expect(title).to_have_value("Coastal perspectives")
+    expect(body).to_have_value("A **field note** from the coast.")
+    advance("Details")
+    expect(tags).to_have_value("Coasts, Water")
+    date.clear()
+    advance("Preview")
+    expect(page.locator("#preview-title")).to_have_text("Coastal perspectives")
+    expect(page.locator("#preview-summary")).to_have_text("Observations from a coastal village.")
+    advance("Publish")
+    publish.click()
+    step("Details")
+    expect(date).to_be_focused()
+    date.fill("2024-05-18")
+    advance("Preview")
+    page.locator(".writing-back:visible").click()
+    step("Details")
+    expect(date).to_have_value("2024-05-18")
+    expect(summary).to_have_value("Observations from a coastal village.")
+    # A collapsed optional setting must be revealed before reporting an error.
+    cover = page.locator("#post-cover")
+    toggle = page.locator("details:has(#post-cover) summary")
+    toggle.click()
+    cover.fill("invalid-image-url")
+    toggle.click()
+    expect(cover).to_be_hidden()
+    page.locator(".writing-step", has_text="Publish").press("Space")
+    step("Publish")
+    publish.click()
+    step("Details")
+    expect(cover).to_be_focused()
+    cover.clear()
+    advance("Preview")
+    advance("Publish")
+    page.locator("#new-draft").click()
+    step("Write")
+    expect(title).to_have_value("")
+    expect(body).to_have_value("")
+    expect(tags).to_have_value("")
+    expect(summary).to_have_value("")
+    print("Passed owner writing steps, full-screen edits, preview, validation and new draft reset.")
+
     assert page.evaluate("window.sameEditor && localStorage.popups === '1'")
     sign_out(page)
     expect(page.locator("#profile-google")).to_be_visible()
@@ -207,6 +301,35 @@ with sync_playwright() as playwright:
     page.locator(".pub-write").click()
     expect(page.locator("#desk-work input[name=title]")).to_be_visible()
     expect(page.locator(".workspace-nav")).to_have_count(0)
+    article = page.locator("#article-form")
+    step = article.locator(".writing-step[aria-current=step]")
+    advance = article.locator(".writing-next")
+    back = article.locator(".writing-back")
+    send = article.get_by_role("button", name="Submit for review", include_hidden=True)
+    expect(step).to_contain_text("Write")
+    expect(send).to_be_hidden()
+    expect(back).to_be_hidden()
+    title = article.locator("input[name=title]")
+    body = article.locator("textarea[name=body]")
+    expect(article.locator("select[name=domain]")).to_be_hidden()
+    title.fill("The coast")
+    body.fill("A **field note** from the coast.")
+    advance.click()
+    expect(step).to_contain_text("Details")
+    expect(title).to_be_hidden()
+    expect(send).to_be_hidden()
+    article.locator("textarea[name=summary]").fill("A village by the sea.")
+    advance.click()
+    expect(step).to_contain_text("Review")
+    expect(advance).to_be_hidden()
+    send.click()
+    expect(step).to_contain_text("Details")
+    expect(article.locator("select[name=domain]")).to_be_focused()
+    assert page.evaluate("!window.testSubmissions")
+    article.get_by_role("button", name="Save draft").click()
+    expect(article.get_by_role("button", name="Draft saved")).to_be_visible()
+    expect(step).to_contain_text("Details")
+    assert page.evaluate("testSubmissions[0].status") == "draft"
     # The full-screen editor and the desk must submit the same controls,
     # including a last tag entered without pressing Add.
     domain = page.locator('select[name=domain]')
@@ -216,6 +339,9 @@ with sync_playwright() as playwright:
     page.locator(".topic-options button").first.click()
     tag.fill("Coastal livelihoods, coastal   LIVELIHOODS,")
     expect(page.locator(".topic-picked button")).to_have_count(2)
+    back.click()
+    expect(step).to_contain_text("Write")
+    expect(title).to_have_value("The coast")
     page.get_by_role("button", name="Full-screen editor").click()
     page.get_by_role("button", name="Article details").click()
     expect(page.locator(".room-details select[name=domain]")).to_have_value(chosen)
@@ -223,10 +349,27 @@ with sync_playwright() as playwright:
     tag.fill("River deltas")
     expected = "Coastal livelihoods,River deltas"
     assert page.locator("#article-form").evaluate("form => new FormData(form).get('topics')") == expected
-    page.get_by_role("button", name="Continue to submission").click()
+    page.get_by_role("button", name="Continue to details").click()
     expect(page.locator("#desk-work input[name=topics]")).to_have_value(expected)
     expect(domain).to_have_value(chosen)
-    print("Passed author domain selection and tag editing across both writing views.")
+    expect(step).to_contain_text("Details")
+    advance.click()
+    expect(step).to_contain_text("Review")
+    expect(send).to_be_visible()
+    expect(article.locator(".desk-domain")).to_have_text(chosen)
+    expect(article.locator(".desk-preview-tags span")).to_have_text(expected.split(","))
+    expect(article.locator(".guest-reading strong")).to_have_text("field note")
+    expect(article.locator(".desk-abstract")).to_have_text("A village by the sea.")
+    article.locator(".writing-step", has_text="Write").click()
+    expect(body).to_have_value("A **field note** from the coast.")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    article.locator(".writing-step", has_text="Review").click()
+    send.click()
+    expect(page.locator("#desk-status")).to_contain_text("Sent to the editor")
+    submissions = page.evaluate("testSubmissions")
+    assert [(row["status"], row["version"]) for row in submissions] == [("draft", 1), ("pending", 2)]
+    assert submissions[1]["data"]["domain"] == chosen and submissions[1]["data"]["topics"] == expected
+    print("Passed author writing steps, private draft, validation, preview, full-screen tag editing and submission.")
     page.evaluate("localStorage.role='admin'")
     page.goto(site + "/admin/")
     expect(page.locator("#dashboard")).to_be_visible()

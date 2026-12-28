@@ -1,0 +1,66 @@
+/* Shared navigation for the owner and contributor writing desks. */
+.writing-progress, .writing-footer, .writing-actions,
+.writing-progress .writing-step, .writing-footer > button {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.writing-progress { gap:clamp(8px, 2vw, 22px); padding-block:4px; }
+.writing-progress > span { flex:1; height:1px; background:var(--line); }
+.writing-progress .writing-step, .writing-footer > button {
+  min-height:44px;
+  justify-content:center;
+  border:0;
+  padding:0;
+  background:transparent;
+  color:var(--muted);
+  font:600 .9rem/1.3 var(--sans);
+  cursor:pointer;
+}
+.writing-step span {
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  border:1px solid var(--line);
+  border-radius:50%;
+  font-size:.82rem;
+  font-variant-numeric:tabular-nums;
+}
+.writing-progress .writing-step[aria-current], .writing-progress .writing-step:hover,
+.writing-footer .writing-back { color:var(--teal); }
+.writing-step:hover span { border-color:var(--teal); }
+.writing-step[aria-current] span { background:var(--teal); border-color:var(--teal); color:white; }
+.writing-footer { border-top:1px solid var(--line); padding-top:16px; flex-wrap:wrap; }
+.writing-actions { flex-wrap:wrap; }
+.writing-footer .writing-next {
+  margin-left:auto;
+  padding:0 24px;
+  gap:16px;
+  border-radius:5px;
+  background:var(--teal);
+  color:white;
+}
+.writing-footer .writing-next:hover { background:#104b47; }
+.writing-footer .writing-back:hover { text-decoration:underline; text-underline-offset:4px; }
+.writing-next::after, .writing-back::before {
+  content:'';
+  width:7px;
+  height:7px;
+  border:solid currentColor;
+  border-width:2px 2px 0 0;
+  transform:rotate(45deg);
+}
+.writing-back::before { transform:rotate(-135deg); margin-left:3px; }
+.writing-footer > [hidden], .writing-actions:empty { display:none; }
+@media (max-width:600px) {
+  .writing-progress { gap:4px; }
+  .writing-progress > span { margin-bottom:22px; }
+  .writing-progress .writing-step {
+    flex-direction:column;
+    gap:6px;
+    font-size:.78rem;
+    min-width:48px;
+  }
+  .writing-step span { width:27px; height:27px; font-size:.76rem; }
+}

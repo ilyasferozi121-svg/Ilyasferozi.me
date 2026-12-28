@@ -2,6 +2,7 @@ import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?
 import { friendlyGoogleError } from './contributor-firebase.js?v=14';
 import { read } from './desk-access.js?v=6';
 import { mountAccount } from './account-session.js?v=9';
+import { writingSteps } from './writing-steps.js?v=1';
 import { articleTopics } from './article-topics.js?v=1';
 import { labels } from './account-model.js?v=3';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
@@ -28,6 +29,24 @@ const postFields = [
 const management = byId('desk-manage');
 const tools = byId('desk-tools');
 const list = byId('desk-items');
+const library = tools.closest('aside');
+library.id = 'desk-library';
+const libraryToggle = button('Drafts & profile', () => {
+  library.hidden = !library.hidden;
+  libraryToggle.setAttribute('aria-expanded', String(!library.hidden));
+}, 'desk-action');
+libraryToggle.setAttribute('aria-controls', library.id);
+libraryToggle.hidden = true;
+byId('desk-refresh').before(libraryToggle);
+
+function composing(active) {
+  session.classList.toggle('desk-composing', active);
+  session.querySelector('.desk-copy')?.remove();
+  library.hidden = active;
+  libraryToggle.hidden = !active;
+  libraryToggle.setAttribute('aria-expanded', 'false');
+}
+
 let desk, signedInDesk, personalDesk, previousHash;
 let state;
 let busy = false;
@@ -62,6 +81,7 @@ function discard() {
 function clearDesk() {
   closeRoom?.();
   closeRoom = null;
+  composing(false);
   management.hidden = true;
   signedInDesk = personalDesk = desk = state = null;
   dirty = false;
@@ -112,6 +132,110 @@ function download(filename, data) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+function articlePreview(body) {
+  const preview = node('div', '', 'room-prose guest-reading');
+  preview.innerHTML = articleBody(body);
+  for (const a of preview.querySelectorAll('a')) { a.rel = 'noopener noreferrer'; a.target = '_blank'; }
+  return preview;
+}
+
+function articleGuide(form, formData, launcher, save, submit, downloadCopy) {
+  // Move the original controls, including embedded picture references. All
+  // three views and the full-screen editor share one draft and one FormData.
+  const write = node('section', '', 'desk-write');
+  const details = node('section', '', 'desk-details');
+  const review = node('section', '', 'desk-review');
+  const {title, body, summary} = form.elements;
+  form.noValidate = true;
+  title.placeholder = 'Give your article a title';
+  body.placeholder = 'Start writing here…';
+  summary.placeholder = 'Introduce your main idea in two or three sentences.';
+  const head = node('div', '', 'desk-article-head');
+  const count = node('span', '', 'desk-word-count');
+  function updateCount() {
+    const words = body.value.trim().match(/\S+/g)?.length || 0;
+    count.textContent = words.toLocaleString() + (words === 1 ? ' word' : ' words');
+  }
+  body.addEventListener('input', updateCount);
+  updateCount();
+  head.append(count, launcher);
+  write.append(head, title.closest('label'), body.closest('label'));
+  details.append(summary.closest('label'), form.querySelector('.article-topics'));
+
+  const preview = node('article', '', 'desk-preview');
+  const submission = node('div', '', 'desk-submission');
+  submission.append(node('p', 'You retain the rights to your writing. An editor will review your article before publication.', 'desk-note'));
+  if (desk.mailEnabled) submission.append(node('p', 'We’ll email decisions and feedback to your Google account. Reply to reach the editorial team.', 'desk-note'));
+  if (submit.disabled) submission.append(node('p', 'Submissions are paused. You can still save your draft.', 'desk-feedback'));
+  submission.append(submit);
+  review.append(preview, submission);
+
+  function showPreview() {
+    preview.replaceChildren();
+    if (form.elements.domain.value) preview.append(node('span', form.elements.domain.value, 'desk-domain'));
+    preview.append(node('h2', title.value.trim() || 'Untitled article'));
+    if (summary.value.trim()) preview.append(node('p', summary.value.trim(), 'desk-abstract'));
+    if (state.profile?.data?.name) preview.append(node('p', 'By ' + state.profile.data.name, 'desk-byline'));
+    try {
+      const text = formData().body.trim();
+      preview.append(text ? articlePreview(text) : node('p', 'Your article will appear here as you write.', 'desk-note'));
+    } catch (error) {
+      preview.append(node('p', error.message, 'desk-feedback'));
+    }
+    const tags = node('div', '', 'desk-preview-tags');
+    for (const tag of parseTags(form.elements.topics.value)) tags.append(node('span', tag));
+    if (tags.childElementCount) preview.append(tags);
+  }
+
+  form.append(write, details, review);
+  const steps = writingSteps({
+    container:form,
+    steps:[{label:'Write', panel:write}, {label:'Details', panel:details}, {label:'Review', panel:review}],
+    onStep(index) {
+      if (index === 2) showPreview();
+      else preview.replaceChildren();
+    }
+  });
+  steps.actions.append(save);
+  downloadCopy.textContent = 'Download';
+  downloadCopy.setAttribute('aria-label', 'Download readable copy');
+  downloadCopy.classList.add('desk-copy');
+  libraryToggle.after(downloadCopy);
+
+  // Browser validation cannot focus an input on a hidden step. Show the
+  // relevant view first, and allow incomplete drafts on every step.
+  function reveal(field, message) {
+    steps.go(write.contains(field) ? 0 : 1, false);
+    if (message) {
+      field.setCustomValidity(message);
+      field.addEventListener('input', () => field.setCustomValidity(''), {once:true, capture:true});
+    }
+    field.scrollIntoView({block:'center', behavior:'instant'});
+    field.focus();
+    field.reportValidity();
+    return false;
+  }
+  function collect(submitting) {
+    if (submitting) {
+      for (const field of form.elements) {
+        if (!field.willValidate) continue;
+        if (!field.validity.valid) return reveal(field);
+        if (field.required && !field.value.trim()) return reveal(field, 'Complete this field before submitting.');
+      }
+    }
+    let data;
+    try { data = formData(); }
+    catch (error) { return reveal(body, error.message); }
+    try { return validate('post', data, submitting); }
+    catch (error) {
+      const input = [title, body, summary].find(field => field.value.length > field.maxLength ||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(field.value));
+      return reveal(input || form.querySelector('#article-tag'), error.message);
+    }
+  }
+  return { steps, collect };
+}
+
 function fieldForm(fields, data, editable, reviewTopics) {
   const form = node('form', '', 'desk-form');
   form.method = 'post';
@@ -133,10 +257,7 @@ function fieldForm(fields, data, editable, reviewTopics) {
     if ((editable || reviewTopics) && name === 'topics') continue;
     if (!editable) {
       if (name === 'body' && data.body) {
-        const preview = node('article', '', 'room-prose guest-reading');
-        preview.innerHTML = articleBody(data.body);
-        for (const a of preview.querySelectorAll('a')) { a.rel = 'noopener noreferrer'; a.target = '_blank'; }
-        work.append(node('h3', label), preview);
+        work.append(node('h3', label), articlePreview(data.body));
       } else if (data[name]) {
         const value = name === 'topics' ? parseTags(data[name]).join(', ') : data[name];
         work.append(node('h3', label), node('p', value, 'desk-reading'));
@@ -155,8 +276,8 @@ function fieldForm(fields, data, editable, reviewTopics) {
       input.type = 'url';
       input.placeholder = 'https://';
     }
-    if (name === 'body') field.append(node('span', 'Use the full-screen editor for visual formatting, or write Markdown here.', 'desk-note'));
     field.append(input);
+    if (name === 'body') field.append(node('span', 'Use Markdown here or open the editor for formatting and images.', 'desk-note'));
     form.append(field);
   }
   return form;
@@ -170,8 +291,10 @@ function show(item) {
   const fields = profile ? profileFields : postFields;
   const heading = profile ? 'Author profile' : 'Article';
   const editable = !admin && (!item.id || ['draft', 'changes'].includes(item.status));
-  work.replaceChildren(node('h2', heading));
-  if (item.id) work.append(node('p', labels[item.status], 'desk-note'));
+  composing(editable && !profile);
+  work.replaceChildren();
+  if (!editable || profile) work.append(node('h2', heading));
+  if (item.id && (!editable || profile)) work.append(node('p', labels[item.status], 'desk-note'));
   if (item.author) work.append(node('p', 'By ' + item.author, 'desk-note'));
   if (item.feedback) work.append(node('p', 'Editor feedback — ' + item.feedback, 'desk-feedback'));
   if (profile) work.append(node('p', admin ? 'Check the picture and profile details before publishing.' :
@@ -191,10 +314,14 @@ function show(item) {
     return data;
   }
   const actions = node('div', '', 'actions');
+  const downloadCopy = button('Download readable copy', () => {
+    try { download('my-' + item.kind + '.json', editable ? formData() : item.data); }
+    catch (error) { notify(error.message, true); }
+  }, article ? 'desk-action' : 'btn secondary');
   if (editable) {
-    const saveItem = async submit => {
+    let guide, launcher;
+    const saveItem = async (submit, data = validate(item.kind, formData(), submit)) => {
       const current = desk;
-      const data = validate(item.kind, formData(), submit);
       const saved = await current.prepare(item, data, submit);
       if (desk !== current) return;
       dirty = false;
@@ -204,11 +331,11 @@ function show(item) {
       state.items = [saved, ...state.items.filter(row => row.id !== saved.id)];
     };
     if (!profile) {
-      const launcher = button('Full-screen editor', async () => {
+      launcher = button('Full-screen editor', async () => {
         if (busy || !desk) return;
         const current = desk;
         try {
-          const { openWritingRoom } = await import('./writing-room.js?v=5');
+          const { openWritingRoom } = await import('./writing-room.js?v=6');
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = 'Saved to your account';
           let saved = false;
@@ -227,19 +354,11 @@ function show(item) {
               closeRoom = null;
               if (dirty) notify('Changes are in this form. Save a draft or send it for review before leaving.');
               else if (saved) notify(savedLabel + '.');
-              if (next) {
-                const missing = form.querySelector(':invalid');
-                (missing || actions).scrollIntoView({ block: 'center' });
-                missing?.focus({ preventScroll:true });
-              }
+              if (next) guide.steps.go(1);
             }
           });
         } catch { notify('Could not open the full-screen editor. You can still write in the form below.', true); }
       }, 'btn open-room');
-      const heading = work.querySelector('h2');
-      const row = node('div', '', 'desk-article-head');
-      heading.replaceWith(row);
-      row.append(heading, launcher);
     }
     const send = submit => {
       if (form.hasAttribute('aria-busy')) return notify('Wait for your picture to finish processing.', true);
@@ -247,22 +366,36 @@ function show(item) {
         form.querySelector('.desk-picture button').focus();
         return notify('Choose your own profile picture before submitting.', true);
       }
-      if (submit && !form.reportValidity()) return;
+      const data = guide?.collect(submit);
+      if (guide ? !data : submit && !form.reportValidity()) return;
       run(async () => {
-        await saveItem(submit);
+        await saveItem(submit, data);
         if (!state) return '';
+        if (guide && !submit) {
+          renderItems();
+          save.textContent = 'Draft saved';
+          return 'Private draft saved to your account.';
+        }
         render();
         work.scrollIntoView({ block: 'start' });
         return submit ? 'Sent to the editor. Refresh the desk to see feedback.' : 'Private draft saved to your account.';
       });
     };
-    actions.append(button('Save draft', () => send(false)));
+    const save = button('Save draft', () => send(false));
     const submit = button('Submit for review', () => send(true), 'btn');
     submit.disabled = desk.settings && (profile ? !state.profile && !desk.settings.applications : !desk.settings.articles);
-    actions.append(submit);
+    if (article) {
+      work.append(form);
+      guide = articleGuide(form, formData, launcher, save, submit, downloadCopy);
+      form.addEventListener('input', () => {
+        save.textContent = 'Save draft';
+        status.textContent = '';
+      });
+      return true;
+    }
+    actions.append(save, submit);
     work.append(node('p', 'Fields marked * are required for review.', 'desk-note'), form);
     if (desk.mailEnabled) work.append(node('p', 'We’ll email submission updates and feedback to your Google account. Reply to reach the editorial team.', 'desk-note'));
-    if (!profile) work.append(node('p', 'You retain all rights to your original writing. Approved articles appear under your name.', 'desk-note'));
   } else if (admin) {
     const note = node('label', 'Private feedback');
     const feedback = node('textarea');
@@ -310,15 +443,13 @@ function show(item) {
     publish.disabled = own || !!item.restricted || missingPhoto || !desk.canPublish;
     actions.append(publish);
   }
-  if (!admin && (item.id || !profile)) actions.append(button('Download readable copy', () => {
-    try { download('my-' + item.kind + '.json', editable ? formData() : item.data); }
-    catch (error) { notify(error.message, true); }
-  }));
+  if (!admin && (item.id || !profile)) actions.append(downloadCopy);
   work.append(actions);
   return true;
 }
 
 function render(target = '') {
+  composing(false);
   const { user, profile } = state;
   const reviewKind = user.admin && ({'#applications':'profile','#submissions':'post'})[location.hash];
   const items = reviewKind ? state.items.filter(item => item.kind === reviewKind) : state.items;
@@ -396,7 +527,7 @@ function render(target = '') {
   renderItems(items);
   if (openRequested) {
     openRequested();
-    work.scrollIntoView({block:'start'});
+    (session.classList.contains('desk-composing') ? session : work).scrollIntoView({block:'start'});
   } else if (items.length) show(items[0]);
   else if (user.admin) work.replaceChildren(node('h2', 'All caught up.'), node('p', 'New submissions will appear here for review.'));
   else editProfile();
