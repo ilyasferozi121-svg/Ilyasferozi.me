@@ -155,7 +155,7 @@ def check_owner(browser):
     page.set_viewport_size({"width": 320, "height": 710})
     panels = {
         "Write": ("post-title", "post-body", "open-writing-room"),
-        "Details": ("post-summary", "post-tags", "post-date"),
+        "Details": ("post-summary", "post-domain", "post-tags", "post-date"),
         "Preview": ("preview-title", "preview-body"),
         "Publish": ("publish-checks", "publish-post"),
     }
@@ -176,35 +176,61 @@ def check_owner(browser):
     expect(page.locator("#article-upload, #article-image-file, #upload-image")).to_have_count(0)
     body = page.locator("#post-body")
     summary = page.locator("#post-summary")
+    domain = page.locator("select#post-domain[name=domain]")
     tags = page.locator("#post-tags")
     date = page.locator("#post-date")
     publish = page.locator("#publish-post")
-    title.clear()
     body.fill("A **field note** from the coast.")
+    # The draft saved above without a domain, but publication requires one.
+    page.locator(".writing-step", has_text="Publish").press("Space")
+    step("Publish")
+    publish.click()
+    step("Details")
+    expect(domain).to_be_focused()
+    page.locator(".writing-back:visible").click()
+    step("Write")
+    title.clear()
     advance("Details")
     summary.fill("Observations from a coastal village.")
+    expect(domain).to_have_accessible_name(re.compile("Primary domain"))
+    expect(domain.locator("option:checked")).to_have_text("Choose a domain")
+    assert domain.bounding_box()["y"] < tags.bounding_box()["y"]
+    chosen = domain.select_option(index=1)[0]
+    domain.press("Tab")
+    expect(tags).to_be_focused()
     tags.fill("Coasts, Water")
     advance("Preview")
+    expect(page.locator("#preview-publication")).to_contain_text(chosen)
     expect(page.locator("#preview-body strong")).to_have_text("field note")
     advance("Publish")
+    expect(page.locator("#publish-meta")).to_contain_text(chosen)
     publish.click()
     step("Write")
     expect(title).to_be_focused()
     page.locator("#open-writing-room").click()
     room = page.get_by_role("dialog", name="Full-screen article editor")
     room.locator(".room-title").fill("Coastal perspectives")
+    room.get_by_role("button", name="Article details").click()
+    room_domain = room.locator(".room-details select[data-field=domain]")
+    expect(room_domain).to_have_value(chosen)
+    # Use the last available domain so this works with a custom editorial list.
+    chosen = room_domain.select_option(index=domain.locator("option").count() - 1)[0]
+    room.get_by_role("button", name="Close details").click()
     room.get_by_role("button", name="Done").click()
     expect(room).to_be_hidden()
     step("Write")
     expect(title).to_have_value("Coastal perspectives")
     expect(body).to_have_value("A **field note** from the coast.")
     advance("Details")
+    expect(domain).to_have_value(chosen)
     expect(tags).to_have_value("Coasts, Water")
     date.clear()
     advance("Preview")
     expect(page.locator("#preview-title")).to_have_text("Coastal perspectives")
     expect(page.locator("#preview-summary")).to_have_text("Observations from a coastal village.")
+    expect(page.locator("#preview-publication")).to_contain_text(chosen)
     advance("Publish")
+    expect(page.locator("#publish-meta")).to_contain_text(chosen)
     publish.click()
     step("Details")
     expect(date).to_be_focused()
@@ -213,6 +239,7 @@ def check_owner(browser):
     page.locator(".writing-back:visible").click()
     step("Details")
     expect(date).to_have_value("2024-05-18")
+    expect(domain).to_have_value(chosen)
     expect(summary).to_have_value("Observations from a coastal village.")
     # A collapsed optional setting must be revealed before reporting an error.
     cover = page.locator("#post-cover")
@@ -233,6 +260,7 @@ def check_owner(browser):
     step("Write")
     expect(title).to_have_value("")
     expect(body).to_have_value("")
+    expect(domain).to_have_value("")
     expect(tags).to_have_value("")
     expect(summary).to_have_value("")
     print("Passed owner writing steps, full-screen edits, preview, validation and new draft reset.")

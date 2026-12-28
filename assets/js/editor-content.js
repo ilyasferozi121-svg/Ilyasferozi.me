@@ -1,7 +1,7 @@
 /* Safe authoring helpers: no HTML evaluation and no network or storage access. */
 (() => {
   'use strict';
-  const textFields = ['title', 'seo_title', 'seo_description', 'slug', 'cover_image', 'cover_alt', 'cover_caption', 'cover_credit', 'cover_srcset', 'cover_sizes', 'last_modified_at'];
+  const textFields = ['title', 'domain', 'seo_title', 'seo_description', 'slug', 'cover_image', 'cover_alt', 'cover_caption', 'cover_credit', 'cover_srcset', 'cover_sizes', 'last_modified_at'];
   const numberFields = ['cover_width', 'cover_height'];
   const knownKeys = new Set(['layout', 'description', 'date', 'tags', 'toc', ...textFields, ...numberFields]);
   const origin = () => typeof window === 'undefined' ? 'https://ilyasferozi.me' : window.location.origin;
@@ -137,17 +137,19 @@
     const tags = [...new Set(tagNames.map(tag => String(tag).trim()).filter(Boolean))];
     const replacements = new Map([
       ['layout', 'layout: post'], ['title', `title: ${yamlString(strings.title)}`], ['date', `date: ${date} 00:00:00 +0500`],
-      ['description', `description: ${yamlString(String(values.summary ?? '').trim() || excerpt)}`], ['tags', `tags: ${JSON.stringify(tags)}`],
+      ['description', `description: ${yamlString(String(values.summary ?? '').trim() || excerpt)}`],
+      ['domain', strings.domain ? `domain: ${yamlString(strings.domain)}` : null], ['tags', `tags: ${JSON.stringify(tags)}`],
       ['toc', `toc: ${values.toc === true || values.toc === 'true'}`]
     ]);
     if (context.lastModifiedAt) strings.last_modified_at = String(context.lastModifiedAt);
-    for (const key of textFields) if (!['title'].includes(key)) replacements.set(key, strings[key] ? `${key}: ${yamlString(strings[key])}` : null);
+    for (const key of textFields) if (!replacements.has(key)) replacements.set(key, strings[key] ? `${key}: ${yamlString(strings[key])}` : null);
     for (const key of numberFields) {
       const number = Number(values[key]);
       replacements.set(key, Number.isInteger(number) && number > 0 && number <= 40000 ? `${key}: ${number}` : null);
     }
     const original = Array.isArray(context.originalFrontmatter) ? context.originalFrontmatter : [];
     const blocks = blocksFrom(original);
+    const originalDomain = blocks.find(block => block.key === 'domain');
     const originalDate = blocks.find(block => block.key === 'date');
     const preserveOriginalDate = originalDate && String(scalarBlock(originalDate)).slice(0, 10) === date;
     const lines = [];
@@ -157,6 +159,15 @@
       if (handled.has(block.key)) throw new Error(`Duplicate ${block.key} metadata cannot be saved safely.`);
       handled.add(block.key);
       if (block.key === 'date' && preserveOriginalDate) { lines.push(...block.lines); continue; }
+      // Older drafts do not carry a domain. Only an explicit empty value clears it.
+      if (block.key === 'domain' && (values.domain === undefined || (strings.domain && scalarBlock(block) === strings.domain))) {
+        lines.push(...block.lines);
+        continue;
+      }
+      if (block.key === 'tags' && !originalDomain && strings.domain) {
+        lines.push(replacements.get('domain'));
+        handled.add('domain');
+      }
       if (replacements.get(block.key)) lines.push(replacements.get(block.key));
       for (const line of block.lines.slice(1)) if (/^\s*#/.test(line)) lines.push(line);
     }

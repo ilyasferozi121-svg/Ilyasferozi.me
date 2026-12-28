@@ -487,6 +487,48 @@ test('domain changes use the current list, preserve articles and reject stale or
   assert.equal(await (await git.snapshot()).text(approved.publicationPath),previousText);
 });
 
+test('owner article jobs check new domain choices and preserve existing and legacy metadata',async t=>{
+  const connect = await emulator(t);
+  const git = await branch(t);
+  const chief = await connect(owner);
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+chief.testPort);
+  const publish = () => run(db,git,config.reviewerHash);
+  await publish();
+  chief.publisherStatus = {ready:true};
+  const path = '_posts/2025-05-10-notes.md';
+  const values = {title:'Notes',slug:'notes',body:'Field notes.',date:'2025-05-10'};
+  async function article(fields, expected) {
+    const sha = (await git.snapshot()).files.get(path) ?? null;
+    const id = await enqueue(chief,'article',{path,sha,values:{...values,...fields}});
+    await publish();
+    const job = await read(chief,'deskJobs',id);
+    const snapshot = await git.snapshot();
+    if (expected === null) {
+      assert.equal(job.state,'failed');
+      assert.match(job.message,/Choose a current domain/);
+      assert.equal(snapshot.files.get(path) ?? null,sha);
+    } else {
+      assert.equal(job.state,'committed');
+      assert.equal(job.target,'portfolio');
+      const result = globalThis.IlyasEditorContent.parsePost(await snapshot.text(path));
+      assert.equal(result.values.domain,expected);
+    }
+  }
+  await article({domain:''},null);
+  await article({domain:42},null);
+  await article({},''); // Created by an older client.
+  await article({domain:''},'');
+  await article({domain:domains[0]},domains[0]);
+  const replacement = domains[0] === 'History' ? 'Education' : 'History';
+  await enqueue(chief,'domains',{previous:domains,domains:[replacement]});
+  await publish();
+  await article({title:'Revised by older client'},domains[0]);
+  await article({domain:domains[0]},domains[0]);
+  await article({domain:''},null);
+  await article({domain:replacement},replacement);
+  await article({domain:domains[0]},null);
+});
+
 test('Spark publisher verifies authority, authors, images, retries and deployment on an isolated branch',async t=>{
   const connect = await emulator(t);
   const git = await branch(t);
@@ -589,7 +631,7 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   const snapshot = await git.snapshot();
   assert.ok((await snapshot.text(path)).includes(p.handle));
   assert.ok(snapshot.files.has(imagePath));
-  const edit = {path,sha:snapshot.files.get(path),values:{...values,title:'Guest revision'}};
+  const edit = {path,sha:snapshot.files.get(path),values:{...values,title:'Guest revision',domain:domains[0]}};
   const selfEdit = await enqueue(editor,'article',edit);
   const selfDelete = await enqueue(editor,'delete',{path,sha:edit.sha,confirm:path.slice(7)});
   await publish();
@@ -597,18 +639,24 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
     assert.match((await read(editor,'deskJobs',key)).message,/Another editor/);
   }
   assert.equal((await git.snapshot()).files.get(path),edit.sha);
+  const badDomain = await enqueue(peer,'article',{...edit,values:{...edit.values,domain:'<invalid>'}});
+  await publish();
+  assert.match((await read(peer,'deskJobs',badDomain)).message,/Choose a current domain/);
   const guestEdit = await enqueue(peer,'article',edit);
   await publish();
   assert.equal((await read(peer,'deskJobs',guestEdit)).state,'committed');
+  assert.equal(globalThis.IlyasEditorContent.parsePost(await (await git.snapshot()).text(path)).values.domain,domains[0]);
   const guestSha = (await git.snapshot()).files.get(path);
   assert.notEqual(guestSha,snapshot.files.get(path));
   const personal = '_posts/2025-05-10-owner.md';
-  const ownerValues = {...values,slug:'owner',body:'Personal notes.\n\nauthor_handle: "writer"'};
+  const ownerValues = {...values,slug:'owner',domain:domains[0],body:'Personal notes.\n\nauthor_handle: "writer"'};
   const personalId = await enqueue(chief,'article',{path:personal,sha:null,values:ownerValues});
   await assert.rejects(read(editor,'deskJobs',personalId),denied);
   await publish();
-  const original = (await git.snapshot()).files.get(personal);
+  const published = await git.snapshot();
+  const original = published.files.get(personal);
   assert.ok(original);
+  assert.equal(globalThis.IlyasEditorContent.parsePost(await published.text(personal)).values.domain,domains[0]);
   const forbiddenUpdate = await enqueue(editor,'article',{path:personal,sha:original,
     values:{...ownerValues,title:'Attempted overwrite',author_handle:p.handle}});
   const forbiddenDelete = await enqueue(editor,'delete',{path:personal,sha:original,confirm:personal.slice(7)});

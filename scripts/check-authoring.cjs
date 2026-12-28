@@ -30,8 +30,42 @@ assert.match(updated, /last_modified_at: "2026-11-18T12:00:00\+05:00"/);
 assert.equal(content.parsePost(updated).values.title, 'An updated title');
 const notUpdated = content.serializePost(parsed.values, { originalFrontmatter: parsed.frontmatterLines });
 assert.doesNotMatch(notUpdated, /last_modified_at:/, 'exporting or rebuilding never invents a revision date');
+assert.equal(parsed.values.domain, '');
+assert.doesNotMatch(notUpdated, /^domain:/m, 'legacy articles do not gain empty metadata');
+const owner = { ...parsed.values, domain: '  Environment & Climate  ' };
+for (const originalFrontmatter of [[], parsed.frontmatterLines]) {
+  const text = content.serializePost(owner, { originalFrontmatter });
+  assert.match(text, /^domain: "Environment & Climate"\ntags: \["Diplomacy","Research"\]$/m);
+  const reopened = content.parsePost(text);
+  assert.equal(reopened.values.domain, 'Environment & Climate');
+  assert.equal(reopened.values.tags, 'Diplomacy, Research');
+  assert.equal(content.serializePost(reopened.values, { originalFrontmatter: reopened.frontmatterLines }), text);
+}
+for (const byline of ['author_handle: "guest-writer"', 'author_credit: "Former Writer"']) {
+  const domainLine = "domain: 'Regional Studies' # retired";
+  const guest = content.parsePost(original.replace('tags:', byline + '\n' + domainLine + '\ntags:'));
+  assert.equal(guest.values.domain, 'Regional Studies');
+  const context = { originalFrontmatter: guest.frontmatterLines };
+  const legacy = { ...guest.values };
+  delete legacy.domain;
+  const preserved = content.serializePost(legacy, context);
+  assert.ok(preserved.includes(byline + '\n' + domainLine + '\n'));
+  assert.equal(content.serializePost(guest.values, context), preserved, 'resolving a legacy payload preserves the original domain line');
+  const changed = content.serializePost({ ...guest.values, domain: 'Policy: "Peace" & Security' }, context);
+  assert.equal(changed.match(/^domain:/gm).length, 1);
+  assert.equal(content.parsePost(changed).values.domain, 'Policy: "Peace" & Security');
+  assert.ok(changed.split('\n').includes(byline));
+  const cleared = content.serializePost({ ...guest.values, domain: '' }, context);
+  assert.doesNotMatch(cleared, /^domain:/m);
+  assert.ok(cleared.split('\n').includes(byline));
+  assert.throws(() => content.serializePost(legacy, {
+    originalFrontmatter: [...guest.frontmatterLines, 'domain: Duplicate']
+  }), /Duplicate domain/);
+}
 for (const bad of [
   '---\ntitle: First\ntitle: Second\n---\nBody',
+  '---\ndomain: First\ndomain: Second\n---\nBody',
+  '---\ndomain: [First, Second]\n---\nBody',
   '---\ntitle: &anchor Value\n---\nBody',
   '---\ntitle: "Unfinished\n---\nBody'
 ]) assert.throws(() => content.parsePost(bad), 'unsupported known metadata must not be silently rewritten');

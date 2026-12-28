@@ -7,7 +7,7 @@ layout: default
 {% else %}
 <header class="post-header wrap">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/' | relative_url }}">Home</a><span aria-hidden="true">/</span><a href="{{ '/blogs/' | relative_url }}">My Writing</a></nav>
-  <div class="eyebrow">My Writing</div>
+  <div class="eyebrow">My Writing{% if page.domain and page.domain != empty %} · {{ page.domain | escape }}{% endif %}</div>
   <h1>{{ page.title | escape }}</h1>
   {% if page.description %}<p class="post-description">{{ page.description | escape }}</p>{% endif %}
   {% include post-author.html post=page %}

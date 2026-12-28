@@ -306,6 +306,10 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
   for (const input of details.querySelectorAll('[data-field]')) {
     const field = fields[input.dataset.field];
     if (!field) { input.parentNode.hidden = true; continue; }
+    if (input.dataset.field === 'domain') {
+      input.replaceChildren(...Array.from(field.options, option => option.cloneNode(true)));
+      input.required = field.required;
+    }
     input.value = field.value;
     if (field.maxLength > 0) input.maxLength = field.maxLength;
     input.readOnly = field.readOnly;
@@ -314,7 +318,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
   }
   // Reuse the desk controls so the dialog preserves unfinished tag entries.
   // Keep the named fields linked to their original form for in-room saves.
-  if (fields.domain) {
+  if (!admin && fields.domain) {
     const group = fields.domain.closest('.article-topics');
     const form = fields.domain.form;
     const marker = document.createComment('Article topics');

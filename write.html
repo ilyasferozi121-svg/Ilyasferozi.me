@@ -185,6 +185,15 @@ noindex: true
           <p class="field-hint" id="summary-hint">Leave this blank to use an excerpt from your article.</p>
         </div>
         <div class="writer-field">
+          <label for="post-domain">Primary domain <span class="field-optional" id="domain-optional" hidden>Optional</span></label>
+          <select id="post-domain" name="domain" required>
+            <option value="">Choose a domain</option>
+            {% for domain in site.data.domains %}
+            <option value="{{ domain | escape }}">{{ domain | escape }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="writer-field">
           <label for="post-tags">Tags <span class="field-optional">Optional</span></label>
           <input id="post-tags" name="tags" type="text" maxlength="300" placeholder="Diplomacy, Climate policy" aria-describedby="tags-hint" autocomplete="off">
           <p class="field-hint" id="tags-hint">Separate tags with commas.</p>
