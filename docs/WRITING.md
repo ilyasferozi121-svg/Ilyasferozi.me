@@ -27,26 +27,27 @@ Choose **Full-screen editor** on **Write** to work on the current draft. The edi
 
 ## Article library and drafts
 
-Open **Library** to find published articles, local drafts, snapshots and backups. The link to review guest submissions is here too.
+Open **Library** in the writing desk or choose **My drafts** from the account menu. **Back to writing** returns to the same draft and writing step.
 
-Start a new draft for each article. The desk syncs drafts and saved versions to your account. Before changing browsers or moving to the subdomain, choose **Sync now** and wait for **Synced to Google account**. Use **Library → Snapshots and backups → Download all drafts** for an independent backup. If a conflict is reported, download the recovery copy before reloading.
+- **Drafts** lists your work by last save. Search by title and choose **Continue**. The current draft is marked. **New draft** starts a blank article.
+- **••• → Version history** lets you save a version or preview earlier text. Each draft holds up to 20 versions. **Restore as a new draft** opens a separate, unpublished copy. **Make a copy** duplicates the current text and details. **Delete draft** asks for confirmation and removes that private draft and its versions from synced devices.
+- **Published** loads your articles automatically. Search by title, then choose **Edit** or **Resume edits** to work on a private draft. The **•••** menu opens the live article or its GitHub history. Older HTML articles open for viewing and can be managed from the dashboard.
+- **Backups & recovery** contains **Download all drafts**, the file importer and any available recovery copy. Choose a Markdown file or JSON backup, check the titles and confirm the import. New copies appear alongside existing drafts. A link to review guest submissions is also available here.
 
-Unsynced changes stay in the original browser. Use [Recover browser drafts](https://ilyasferozi.me/recover/library/) while your original session is valid. Import the saved file through **Library → Snapshots and backups**. Keep downloaded files private and save original pictures separately.
+Before changing devices, choose **Sync now** and wait for **Synced to Google account**. If there is a conflict, download the recovery copy before reloading. Unsynced changes stay in the original browser. Use [Recover browser drafts](https://ilyasferozi.me/recover/library/) while your original session is valid. Keep downloaded files private and save original pictures separately.
 
-Refresh the published-article library and open an article to revise it. Its repository path, publication date, and URL stay fixed even when its title changes. **Update article** sends the loaded file’s exact GitHub blob SHA. If someone has edited the file since it was opened, the editor stops with a conflict and preserves your draft. Download your work, reopen the current repository version, and reconcile the changes. The GitHub history link contains published revisions; browser saved versions contain local revisions.
+When you update an article, its repository path, publication date and URL stay fixed even if its title changes. **Update article** sends the loaded file’s exact GitHub blob SHA. If the file changes on GitHub, the publisher stops and preserves your draft. Download your work, then choose **Published → Refresh articles**, open the latest article and reconcile the changes.
 
 Existing frontmatter is preserved when supported. The editor refuses an update when it cannot safely read the original metadata instead of silently discarding it. Such files can still be edited directly in GitHub.
 
 ### Delete a published article
 
-1. Sign in at the writing desk, open **Library** and choose **Refresh articles**.
-2. In **Published articles**, select the article and choose **Delete selected article** beside **Open article**.
-3. The writing desk loads that selected article and shows its title and filename in the nearby confirmation panel. Check both, then type the exact filename shown.
-4. Choose **Delete published article** in that confirmation panel. The publisher rechecks the loaded file’s SHA and stops if the article changed in GitHub. **Cancel** closes the panel without removing anything.
+1. Open **Library → Published**, find the article and choose **Edit** or **Resume edits**.
+2. Go to the **Publish** step and choose **Delete published article**.
+3. Check the title and filename in the confirmation panel. Type the exact filename shown.
+4. Choose **Delete published article** to queue removal. The publisher checks the loaded file’s SHA and stops if the article changed on GitHub. **Cancel** closes the panel and leaves the article online.
 
-Choosing an article or opening the confirmation does not delete it. Existing draft writing is saved before switching articles. You can also open an article normally and use the delete button below its publishing actions. Both controls use the same confirmation and protection checks.
-
-A confirmed deletion removes the article file from `main`. GitHub Pages then rebuilds the Blogs page, homepage previews, related reading, and sitemap without that article. The site can continue to show the old version until deployment finishes. The local writing is retained as a separate recovery draft, and published versions remain recoverable through GitHub history. Deleting an article does not erase repository history or delete image files, which may be used by other articles. **Delete draft** only removes a browser draft; it does not delete a published article.
+A confirmed deletion removes the article file from `main`. GitHub Pages then rebuilds the Blogs page, homepage previews, related reading, and sitemap without that article. The site can continue to show the old version until deployment finishes. The local writing is retained as a separate recovery draft, and published versions remain recoverable through GitHub history. Deleting an article does not erase repository history or delete image files, which may be used by other articles. **Delete draft** leaves published articles online.
 
 If a response is interrupted or cannot be confirmed, check the `_posts` folder on GitHub before retrying. If a file changed since you opened it, reopen the current article before deciding whether to delete that version.
 

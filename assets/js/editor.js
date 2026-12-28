@@ -1,3 +1,5 @@
+import { publishedIndex } from './library-index.js?v=1';
+import { writingLibrary } from './writing-library.js?v=1';
 import { writingSteps } from './writing-steps.js?v=1';
 
 (() => {
@@ -57,20 +59,29 @@ import { writingSteps } from './writing-steps.js?v=1';
   let deleteBusy = false;
   let pendingDeletion = null;
   let deleteReturnTarget = null;
-  let articleSelectionGeneration = 0;
   let publishedCurrentDraft = false;
   let pendingDraft = null;
   let pendingDraftUnsaved = false;
   let draftLibrary = { version: 2, activeId: '', drafts: [] };
   let libraryLoaded = false;
   let currentSource = null;
-  let articleEntries = [];
+  const publicPosts = publishedIndex();
+  let articleEntries = null;
   let libraryBusy = false;
   let libraryController = null;
   let libraryGeneration = 0;
   let draftGeneration = 0;
   const seenDraftVersions = new Map();
-  const deletedDraftIds = new Set();
+  const libraryView = writingLibrary({
+    state: () => ({
+      activeId: draftLibrary.activeId,
+      drafts: draftLibrary.drafts.filter(item => item.id !== draftLibrary.activeId || !blankDraft(item)),
+      articles: articleEntries,
+      publishedCount: [...publicPosts.keys()].filter(canEdit).length
+    }),
+    refresh: refreshArticles, cancelRead, editsFor, openArticle: openPublishedArticle,
+    resume: resumeDraft, snapshot: saveVersion, copy: copyDraft, remove: removeDraft
+  });
   const pages = [
     { label: 'Write', panel: document.querySelector('#writer-compose') },
     { label: 'Details', panel: document.querySelector('#writer-details') },
@@ -116,6 +127,7 @@ import { writingSteps } from './writing-steps.js?v=1';
   function setStatus(message, warning = false) {
     status.textContent = message;
     status.classList.toggle('is-warning', warning);
+    if (warning && !libraryPanel.hidden) libraryView.message(message, true);
   }
 
   function cleanValues(input = {}) {
@@ -152,7 +164,7 @@ import { writingSteps } from './writing-steps.js?v=1';
   }
 
   function newDraftRecord(values = {}) {
-    return { id: crypto.randomUUID(), values: cleanValues(values), updatedAt: new Date().toISOString(), revisions: [], source: null, frontmatterLines: [] };
+    return { id: crypto.randomUUID(), placeholder: !Object.keys(values).length, values: cleanValues(values), updatedAt: new Date().toISOString(), revisions: [], source: null, frontmatterLines: [] };
   }
 
   function parseDraftBackup(raw) {
@@ -172,7 +184,7 @@ import { writingSteps } from './writing-steps.js?v=1';
           .filter(revision => revision && revision.values && Number.isFinite(Date.parse(revision.savedAt)))
           .map(revision => ({ savedAt: revision.savedAt, values: restore(revision.values) })) : [];
         return {
-          id: item.id, values: restore(item.values), source, frontmatterLines, revisions,
+          id: item.id, placeholder: item.placeholder === true, values: restore(item.values), source, frontmatterLines, revisions,
           updatedAt: typeof item.updatedAt === 'string' && Number.isFinite(Date.parse(item.updatedAt)) ? item.updatedAt : new Date().toISOString()
         };
       })
@@ -182,7 +194,10 @@ import { writingSteps } from './writing-steps.js?v=1';
   function loadDraftLibrary() {
     if (!authenticated || libraryLoaded) return;
     const raw = localStorage.getItem(storageKey);
-    if (raw) draftLibrary = parseDraftBackup(raw);
+    if (raw) {
+      draftLibrary = parseDraftBackup(raw);
+      draftLibrary.drafts.forEach(item => seenDraftVersions.set(item.id, item.updatedAt));
+    }
     else {
       const legacy = desk?.user.owner ? localStorage.getItem(legacyStorageKey) : null;
       if (legacy) {
@@ -196,48 +211,44 @@ import { writingSteps } from './writing-steps.js?v=1';
       draftLibrary.activeId = item.id;
     }
     if (!activeDraft()) draftLibrary.activeId = draftLibrary.drafts[0].id;
-    draftLibrary.drafts.forEach(item => seenDraftVersions.set(item.id, item.updatedAt));
     libraryLoaded = true;
   }
 
-  function persistDraftLibrary() {
+  // Merge only the records this action changes. Other tabs can add, update or
+  // remove unrelated drafts without this tab undoing those changes.
+  function persistDraftLibrary({ items = [activeDraft()], activeId = draftLibrary.activeId, removeId } = {}) {
     const diskRaw = localStorage.getItem(storageKey);
     const disk = diskRaw ? parseDraftBackup(diskRaw) : { drafts: [] };
-    const active = activeDraft();
-    const remote = disk.drafts.find(item => item.id === draftLibrary.activeId);
-    if (remote && seenDraftVersions.has(remote.id) && remote.updatedAt !== seenDraftVersions.get(remote.id)) throw new Error('Another tab changed this draft. Download your writing before reopening the saved version.');
-    const merged = new Map(disk.drafts.filter(item => !deletedDraftIds.has(item.id)).map(item => [item.id, item]));
-    for (const item of draftLibrary.drafts) {
-      if (deletedDraftIds.has(item.id)) continue;
-      const previous = merged.get(item.id);
-      if (item === active || !previous || item.updatedAt >= previous.updatedAt) merged.set(item.id, item);
+    const merged = new Map(disk.drafts.map(item => [item.id, item]));
+    for (const id of [draftLibrary.activeId, activeId, removeId, ...items.map(item => item.id)]) {
+      if (id && seenDraftVersions.has(id) && merged.get(id)?.updatedAt !== seenDraftVersions.get(id)) {
+        throw new Error('Another tab changed this draft. Download your writing before reopening the saved version.');
+      }
     }
+    if (removeId) merged.delete(removeId);
+    for (const item of items) merged.set(item.id, item);
+    // A blank placeholder left by New draft should never fill a library slot.
+    if (draftLibrary.activeId !== activeId && blankDraft(activeDraft())) merged.delete(draftLibrary.activeId);
+    if (!merged.has(activeId)) throw new Error('This draft is no longer available. Reload to see your current library.');
     if (merged.size > 100) throw new Error('The draft library is full. Download a backup and remove drafts you no longer need.');
-    const next = { version: 2, activeId: draftLibrary.activeId, drafts: [...merged.values()] };
+    const next = { version: 2, activeId, drafts: [...merged.values()] };
     const raw = JSON.stringify(next);
     localStorage.setItem(storageKey, raw);
-    cloud?.schedule(raw);
     draftLibrary = next;
-    deletedDraftIds.clear();
+    seenDraftVersions.clear();
     draftLibrary.drafts.forEach(item => seenDraftVersions.set(item.id, item.updatedAt));
+    // A failed sync marker must not leave the old form editing a new draft ID.
+    try { cloud?.schedule(raw); }
+    catch {
+      syncStatus.textContent = 'Saved on this device. Sync failed. Download a backup before leaving.';
+      syncStatus.classList.add('sync-error');
+    }
   }
 
-  function renderDraftLibrary(selectActive = false) {
-    const list = document.querySelector('#saved-drafts');
-    const selected = selectActive ? draftLibrary.activeId : list.value || draftLibrary.activeId;
-    list.replaceChildren(...draftLibrary.drafts.map(item => {
-      const option = document.createElement('option');
-      option.value = item.id;
-      option.textContent = `${item.values.title.trim() || 'Untitled draft'}${item.source ? ' · published article' : ''}`;
-      return option;
-    }));
-    list.value = draftLibrary.drafts.some(item => item.id === selected) ? selected : draftLibrary.activeId;
-    const revisions = document.querySelector('#draft-revisions');
-    const old = revisions.value;
-    revisions.replaceChildren(new Option('Choose a snapshot', ''), ...(activeDraft()?.revisions || []).map((revision, index) => new Option(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(revision.savedAt)), String(index))));
-    if ([...revisions.options].some(option => option.value === old)) revisions.value = old;
+  function renderDraftLibrary() {
+    libraryView.render();
     const mode = document.querySelector('#editor-mode');
-    mode.replaceChildren(document.createTextNode(currentSource ? `Editing ${currentSource.path}. The address stays fixed. ` : 'Unpublished draft'));
+    mode.replaceChildren(document.createTextNode(currentSource ? 'Editing a private copy. The published address stays fixed. ' : 'Unpublished draft'));
     if (currentSource) {
       const history = document.createElement('a');
       history.id = 'published-history';
@@ -268,7 +279,7 @@ import { writingSteps } from './writing-steps.js?v=1';
       else field.value = values[key];
     }
     unsavedChanges = false;
-    renderDraftLibrary(true);
+    renderDraftLibrary();
     renderPreview();
     updateEditorControls();
   }
@@ -282,8 +293,9 @@ import { writingSteps } from './writing-steps.js?v=1';
       if (!item) { item = newDraftRecord(); draftLibrary.drafts.push(item); draftLibrary.activeId = item.id; }
       const values = cleanValues(draftValues());
       const previous = JSON.stringify(item.values);
-      if (previous !== JSON.stringify(values) && (snapshot || !item.revisions.length || Date.now() - Date.parse(item.revisions.at(-1).savedAt) > 60000)) item.revisions.push({ savedAt: item.updatedAt, values: { ...item.values } });
+      if (!blankDraft(item) && previous !== JSON.stringify(values) && (snapshot || !item.revisions.length || Date.now() - Date.parse(item.revisions.at(-1).savedAt) > 60000)) item.revisions.push({ savedAt: item.updatedAt, values: { ...item.values } });
       item.revisions = item.revisions.slice(-20);
+      item.placeholder = false;
       item.values = values;
       item.source = cleanSource(currentSource);
       item.updatedAt = new Date(Math.max(Date.now(), Date.parse(item.updatedAt || 0) + 1 || 0)).toISOString();
@@ -540,11 +552,11 @@ import { writingSteps } from './writing-steps.js?v=1';
     copySubmission.hidden = !authenticated || allowed || !!currentSource;
     copySubmission.disabled = busy || copySubmission.hidden;
     publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Queued' : 'Publish article';
-    document.querySelectorAll('.writer-dashboard button, .writer-dashboard select, .writer-dashboard input').forEach(control => { control.disabled = busy || !authenticated; });
-    const selectedPath = document.querySelector('#published-articles').value;
-    const hasSelectedArticle = validPostPath(selectedPath) && articleEntries.some(item => item.path === selectedPath);
-    document.querySelector('#open-article').disabled = busy || !authenticated || !hasSelectedArticle;
-    document.querySelector('#delete-selected-article').disabled = busy || !authenticated || !hasSelectedArticle;
+    document.querySelector('#open-library').disabled = busy || !authenticated;
+    document.querySelector('#library-new').disabled = busy || !authenticated;
+    document.querySelector('#library-list').inert = busy || !authenticated;
+    document.querySelector('#library-backups').disabled = busy || !authenticated;
+    document.querySelector('#cloud-sync').disabled = busy || !authenticated;
     fields.slug.readOnly = Boolean(currentSource);
     fields.date.readOnly = Boolean(currentSource);
     if (!busy && authenticated && !publishedCurrentDraft) publishLabel.textContent = currentSource ? 'Update article' : 'Publish article';
@@ -579,72 +591,113 @@ import { writingSteps } from './writing-steps.js?v=1';
   }
 
   function safeToLeaveDraft() {
-    return !hasWriting() || saveDraft();
+    return !unsavedChanges || saveDraft();
+  }
+
+  function articleDetails({ path, sha }) {
+    const slug = path.slice(18).replace(/\.(?:md|markdown)$/i, '').replace(/[-_]/g, ' ');
+    return {
+      path, sha, html: /\.html$/i.test(path),
+      history: githubBase + '/commits/main/' + path.split('/').map(encodeURIComponent).join('/'),
+      ...(publicPosts.get(path) || {
+        title: slug.charAt(0).toUpperCase() + slug.slice(1),
+        date: path.slice(7, 17), url: publicArticle(path),
+        publication: guestPaths.has(path) ? 'Perspectives' : 'My Writing'
+      })
+    };
   }
 
   function fillArticleChoices() {
-    const select = document.querySelector('#published-articles');
-    select.replaceChildren(new Option(articleEntries.length ? 'Choose an article' : 'No article files found', ''), ...articleEntries.map(item => new Option(item.path.split('/').at(-1).replace(/\.(?:md|markdown)$/i, ''), item.path)));
     const internal = document.querySelector('#internal-link-select');
+    internal.querySelectorAll('[data-remote]').forEach(option => option.remove());
     const existing = new Set([...internal.options].map(option => option.value));
     for (const item of articleEntries) {
-      const url = publicArticle(item.path);
-      if (existing.has(url)) continue;
-      const option = new Option(item.path.split('/').at(-1).replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '').replace(/-/g, ' '), url);
-      option.dataset.remote = 'true'; internal.append(option); existing.add(url);
+      if (existing.has(item.url)) continue;
+      const option = new Option(item.title, item.url);
+      option.dataset.remote = 'true';
+      internal.append(option);
+      existing.add(item.url);
     }
   }
 
-  async function refreshArticles() {
+  function cancelRead() {
+    libraryGeneration++;
+    libraryController?.abort();
+    libraryController = null;
+    document.querySelector('#refresh-articles').disabled = false;
+    if (libraryBusy) {
+      libraryBusy = false;
+      updateEditorControls();
+    }
+  }
+
+  async function refreshArticles(requested) {
     if (!canChangeDraft()) return;
-    articleSelectionGeneration++;
-    closeDeletePanel({ restoreFocus: false });
-    const generation = sessionGeneration;
-    const requestGeneration = ++libraryGeneration;
+    cancelRead();
+    const requestGeneration = libraryGeneration;
     const controller = new AbortController();
-    libraryController = controller; libraryBusy = true; updateEditorControls();
+    libraryController = controller;
+    document.querySelector('#refresh-articles').disabled = true;
     const notice = document.querySelector('#article-library-status');
-    notice.textContent = 'Loading article files from GitHub…'; notice.className = 'media-status';
+    notice.textContent = 'Loading published articles…';
+    notice.className = 'media-status';
     const timeout = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await readArticleFile(`/repos/${repository}/git/trees/main?recursive=1`, controller.signal);
-      if (!response.ok) throw new GitHubError('The article library could not be loaded. Check your repository access and try again.', response.status);
+      if (!response.ok) throw new GitHubError('Published articles could not be loaded. Choose Refresh articles to try again.', response.status);
       const tree = await responseJson(response);
-      if (generation !== sessionGeneration || requestGeneration !== libraryGeneration || controller.signal.aborted) return;
-      if (!Array.isArray(tree.tree) || tree.truncated) throw new GitHubError('GitHub returned an incomplete article index. Open the repository to find articles; this editor will not show a partial list.');
-      articleEntries = tree.tree.filter(item => item.type === 'blob' && validPostPath(item.path) && canEdit(item.path) && validSha(item.sha)).sort((a, b) => b.path.localeCompare(a.path));
+      if (requestGeneration !== libraryGeneration) return;
+      if (!Array.isArray(tree.tree) || tree.truncated) throw new GitHubError('GitHub returned an incomplete list. Choose Refresh articles to try again.');
+      articleEntries = tree.tree.filter(item => item.type === 'blob' && validSha(item.sha) &&
+        (validPostPath(item.path) || (publicPosts.has(item.path) && /\.html$/i.test(item.path))) && canEdit(item.path))
+        .map(articleDetails).sort((a, b) => b.date.localeCompare(a.date));
       fillArticleChoices();
-      notice.textContent = `${articleEntries.length} article ${articleEntries.length === 1 ? 'file' : 'files'} available. Dates and filenames identify each article.`;
+      notice.textContent = '';
+      libraryView.render();
+      if (requested) openPublishedArticle(requested);
     } catch (error) {
-      if (generation !== sessionGeneration || requestGeneration !== libraryGeneration) return;
+      if (requestGeneration !== libraryGeneration) return;
       notice.className = 'media-status is-error';
-      notice.textContent = error instanceof GitHubError ? error.message : 'The article library could not be reached. Try again; your draft is unchanged.';
+      notice.textContent = error instanceof GitHubError ? error.message : 'Could not reach GitHub. Choose Refresh articles to try again. Your drafts are still available.';
     } finally {
       clearTimeout(timeout);
-      if (libraryController === controller) { libraryController = null; libraryBusy = false; updateEditorControls(); }
+      if (libraryController === controller) cancelRead();
     }
   }
 
-  async function openPublishedArticle(options = {}) {
-    if (!canChangeDraft()) return null;
-    const path = document.querySelector('#published-articles').value;
-    if (!validPostPath(path) || !articleEntries.some(item => item.path === path) || (options.expectedPath && options.expectedPath !== path)) { document.querySelector('#article-library-status').textContent = 'Choose an article first.'; return null; }
-    if (!safeToLeaveDraft()) return null;
-    closeDeletePanel({ restoreFocus: false });
+  function editsFor(article) {
+    return draftLibrary.drafts.find(item => item.source?.path === article.path && item.source.sha === article.sha);
+  }
+
+  async function openPublishedArticle(path) {
+    if (!canChangeDraft() || !safeToLeaveDraft()) return;
+    const article = articleEntries?.find(item => item.path === path);
+    const notice = document.querySelector('#article-library-status');
+    if (!article || !validPostPath(path) || !canEdit(path)) {
+      notice.textContent = 'This article is no longer available here. Refresh articles and try again.';
+      return;
+    }
+    const edits = editsFor(article);
+    if (edits) return resumeDraft(edits);
+    cancelRead();
+    const requestGeneration = libraryGeneration;
     const generation = sessionGeneration;
     const draftVersion = draftGeneration;
-    const selectionVersion = articleSelectionGeneration;
     const controller = new AbortController();
-    libraryController = controller; libraryBusy = true; updateEditorControls();
+    libraryController = controller;
+    libraryBusy = true;
+    updateEditorControls();
+    document.querySelector('#refresh-articles').disabled = true;
     const timeout = setTimeout(() => controller.abort(), 30000);
-    const notice = document.querySelector('#article-library-status'); notice.textContent = 'Opening your article…';
+    notice.className = 'media-status';
+    notice.textContent = 'Opening your article…';
     try {
       const response = await readArticleFile(`/repos/${repository}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=main`, controller.signal);
-      if (!response.ok) throw new GitHubError('GitHub could not open this article. Refresh the article library and try again.', response.status);
+      if (!response.ok) throw new GitHubError('GitHub could not open this article. Refresh articles and try again.', response.status);
       const file = await responseJson(response);
-      if (generation !== sessionGeneration || draftVersion !== draftGeneration || controller.signal.aborted) return;
-      if (selectionVersion !== articleSelectionGeneration || document.querySelector('#published-articles').value !== path) { notice.textContent = 'The article selection changed. Choose the article again before opening it.'; return null; }
+      if (generation !== sessionGeneration || draftVersion !== draftGeneration || requestGeneration !== libraryGeneration) return;
       if (file.path !== path || !validSha(file.sha) || file.encoding !== 'base64' || typeof file.content !== 'string' || file.content.length > 1600000) throw new GitHubError('GitHub returned an unsupported article file. Edit it directly in GitHub instead.');
+      if (file.sha !== article.sha) throw new GitHubError('This article changed since the list loaded. Refresh articles to open the latest version.');
       const binary = atob(file.content.replace(/\s/g, ''));
       const markdown = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, character => character.charCodeAt(0)));
       let parsed;
@@ -655,27 +708,28 @@ import { writingSteps } from './writing-steps.js?v=1';
       }
       const values = cleanValues({ ...parsed.values, date: parsed.values.date || path.slice(7, 17) });
       values.slug ||= path.split('/').at(-1).replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '');
-      const existing = draftLibrary.drafts.find(item => item.source?.path === path);
+      const existing = draftLibrary.drafts.find(item => item.source?.path === path &&
+        JSON.stringify(item.values) === JSON.stringify(item.source.originalValues));
       const item = newDraftRecord(values);
       item.source = { path, sha: file.sha, frontmatterLines: parsed.frontmatterLines, originalValues: { ...values }, url: articleUrl(path, parsed.frontmatterLines, values) };
-      if (existing && JSON.stringify(existing.values) === JSON.stringify(existing.source?.originalValues)) {
-        item.id = existing.id; item.revisions = existing.revisions; draftLibrary.drafts = draftLibrary.drafts.filter(draft => draft.id !== existing.id);
+      if (existing) {
+        item.id = existing.id;
+        item.revisions = existing.revisions;
       }
-      if (draftLibrary.drafts.length >= 100) throw new GitHubError('Your draft library is full. Export a backup and remove an unused draft before opening another article.');
-      draftLibrary.drafts.push(item); draftLibrary.activeId = item.id;
-      applyDraft(item);
-      const recoverySaved = saveDraft();
-      notice.textContent = recoverySaved ? 'Article opened. Draft changes sync privately until you choose Update article.' : 'Article opened, but its browser draft could not be saved. Download your writing before deleting it.';
+      notice.textContent = '';
+      if (!commitLibrary({ items: [item], activeId: item.id })) return;
       const internal = document.querySelector('#internal-link-select');
       const publishedUrl = publicArticle(path, item.source.url);
       if (![...internal.options].some(option => option.value === publishedUrl)) internal.append(new Option(values.title || path, publishedUrl));
-      return recoverySaved ? cleanSource(currentSource) : null;
+      leaveLibrary(true);
+      setStatus('Editing a private copy. Readers will see your changes after you update the article and it is published.');
     } catch (error) {
-      if (generation !== sessionGeneration || draftVersion !== draftGeneration) return;
-      notice.className = 'media-status is-error'; notice.textContent = error instanceof GitHubError ? error.message : 'The article could not be read. Your current draft is unchanged.';
+      if (generation !== sessionGeneration || requestGeneration !== libraryGeneration) return;
+      notice.className = 'media-status is-error';
+      notice.textContent = error instanceof GitHubError ? error.message : 'The article could not be read. Your current draft is unchanged.';
     } finally {
       clearTimeout(timeout);
-      if (libraryController === controller) { libraryController = null; libraryBusy = false; updateEditorControls(); }
+      if (libraryController === controller) cancelRead();
     }
   }
 
@@ -685,90 +739,117 @@ import { writingSteps } from './writing-steps.js?v=1';
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  document.querySelector('#refresh-articles').addEventListener('click', refreshArticles);
-  document.querySelector('#open-article').addEventListener('click', openPublishedArticle);
-  document.querySelector('#published-articles').addEventListener('change', () => {
-    articleSelectionGeneration++;
-    if (!deleteBusy) closeDeletePanel({ restoreFocus: false });
-    updateEditorControls();
-  });
-  document.querySelector('#delete-selected-article').addEventListener('click', async () => {
-    if (!canChangeDraft() || !desk) return;
-    const path = document.querySelector('#published-articles').value;
-    if (!validPostPath(path) || !articleEntries.some(item => item.path === path)) return;
-    const generation = sessionGeneration;
-    const selectionVersion = articleSelectionGeneration;
-    const source = await openPublishedArticle({ expectedPath: path });
-    if (!source || !canChangeDraft() || generation !== sessionGeneration || selectionVersion !== articleSelectionGeneration || document.querySelector('#published-articles').value !== path || currentSource?.path !== path || currentSource?.sha !== source.sha) return;
-    openDeletePanel(document.querySelector('#delete-selected-article'));
-  });
+  // A fresh writing desk starts with a blank form, not a saved article.
+  function blankDraft(item) {
+    return item.placeholder && !item.source && !item.revisions.length && !item.frontmatterLines.length &&
+      !Object.entries(item.values).some(([key, value]) => !['date', 'toc'].includes(key) && value.trim());
+  }
+
+  function libraryError(error) {
+    libraryView.dialog.close();
+    setStatus(error.message || 'The change could not be saved. Download a backup and try again.', true);
+  }
+
+  function commitLibrary(change) {
+    try {
+      const switched = change.activeId && (change.activeId !== draftLibrary.activeId ||
+        change.items.some(item => item.id === change.activeId));
+      persistDraftLibrary(change);
+      if (switched) applyDraft(activeDraft());
+      else libraryView.render();
+      return true;
+    } catch (error) {
+      libraryError(error);
+      return false;
+    }
+  }
+
+  function openCopies(items) {
+    if (!canChangeDraft() || !safeToLeaveDraft()) return;
+    if (!commitLibrary({ items, activeId: items[0].id })) return;
+    leaveLibrary(true);
+    return true;
+  }
+
+  function newDraft() {
+    if (!desk?.user.owner) return;
+    openCopies([newDraftRecord()]);
+  }
+
+  function resumeDraft(item) {
+    if (!canChangeDraft() || !safeToLeaveDraft()) return;
+    const switched = item.id !== draftLibrary.activeId;
+    if (switched && !commitLibrary({ items: [], activeId: item.id })) return;
+    leaveLibrary(switched);
+  }
+
+  function copyDraft(values, label) {
+    const suffix = ' (' + label + ')';
+    const title = (values.title.trim() || 'Untitled').slice(0, fields.title.maxLength - suffix.length) + suffix;
+    openCopies([newDraftRecord({ ...values, title, date: todayInPakistan(), slug: '', last_modified_at: '' })]);
+  }
+
+  function removeDraft(item) {
+    if (!canChangeDraft() || !safeToLeaveDraft()) return;
+    const remaining = draftLibrary.drafts.filter(draft => draft.id !== item.id);
+    const next = remaining.find(draft => draft.id === draftLibrary.activeId) || remaining[0] || newDraftRecord();
+    const items = remaining.length ? [] : [next];
+    if (!commitLibrary({ removeId: item.id, items, activeId: next.id })) return;
+    libraryView.dialog.close();
+    libraryView.message('Draft deleted. Published articles are unchanged.');
+    document.querySelector('#library-search').focus();
+  }
+
+  function saveVersion(item) {
+    if (!canChangeDraft() || !safeToLeaveDraft()) return;
+    const savedAt = new Date(Math.max(Date.now(), Date.parse(item.updatedAt) + 1)).toISOString();
+    const version = { savedAt, values: { ...item.values } };
+    const updated = { ...item, updatedAt: savedAt, revisions: [...item.revisions, version].slice(-20) };
+    if (commitLibrary({ items: [updated] })) return updated;
+  }
+
   document.querySelector('#run-checks').addEventListener('click', () => { if (canChangeDraft()) runPublishChecks(); });
-  document.querySelector('#open-draft').addEventListener('click', () => {
-    if (!canChangeDraft() || !safeToLeaveDraft()) return;
-    const item = draftLibrary.drafts.find(draft => draft.id === document.querySelector('#saved-drafts').value);
-    if (!item) return;
-    draftLibrary.activeId = item.id; applyDraft(item); saveDraft();
-    libraryPanel.open = false;
-    fields.title.focus({preventScroll:true});
-  });
-  document.querySelector('#duplicate-draft').addEventListener('click', () => {
-    if (!canChangeDraft() || !safeToLeaveDraft()) return;
-    const selected = draftLibrary.drafts.find(draft => draft.id === document.querySelector('#saved-drafts').value);
-    if (!selected || draftLibrary.drafts.length >= 100) { setStatus('Choose a draft to duplicate, or remove a draft if the library is full.', true); return; }
-    const item = newDraftRecord({ ...selected.values, title: `${selected.values.title || 'Untitled'} (copy)`.slice(0, 180), date: todayInPakistan(), slug: '', last_modified_at: '' });
-    draftLibrary.drafts.push(item); draftLibrary.activeId = item.id; applyDraft(item); saveDraft();
-  });
-  document.querySelector('#delete-draft').addEventListener('click', () => {
-    if (!canChangeDraft()) return;
-    const id = document.querySelector('#saved-drafts').value;
-    const item = draftLibrary.drafts.find(draft => draft.id === id);
-    if (!item || !window.confirm('Delete this browser draft and its snapshots? Published articles are kept on GitHub.')) return;
-    if (!safeToLeaveDraft()) return;
-    deletedDraftIds.add(id); draftLibrary.drafts = draftLibrary.drafts.filter(draft => draft.id !== id);
-    if (!draftLibrary.drafts.length) draftLibrary.drafts.push(newDraftRecord());
-    if (draftLibrary.activeId === id) draftLibrary.activeId = draftLibrary.drafts[0].id;
-    try { persistDraftLibrary(); applyDraft(activeDraft()); setStatus('Browser draft deleted. Published articles were not changed.'); } catch { setStatus('The draft could not be deleted from browser storage. Download a backup before continuing.', true); }
-  });
-  document.querySelector('#snapshot-draft').addEventListener('click', () => {
-    if (!canChangeDraft() || !saveDraft()) return;
-    const item = activeDraft();
-    item.revisions.push({ savedAt: new Date().toISOString(), values: cleanValues(draftValues()) }); item.revisions = item.revisions.slice(-20);
-    try { persistDraftLibrary(); renderDraftLibrary(); setStatus('Snapshot saved. You can restore it from the revision list.'); } catch { setStatus('The snapshot could not be saved. Download a copy of your writing.', true); }
-  });
-  document.querySelector('#restore-revision').addEventListener('click', () => {
-    if (!canChangeDraft()) return;
-    const index = document.querySelector('#draft-revisions').value;
-    const revision = index !== '' ? activeDraft()?.revisions[Number(index)] : null;
-    if (!revision || !saveDraft(true)) return;
-    const item = activeDraft(); item.values = cleanValues(revision.values); applyDraft(item); unsavedChanges = true; saveDraft();
-  });
   document.querySelector('#export-drafts').addEventListener('click', () => {
     if (!canChangeDraft()) return;
-    saveDraft(); downloadFile(`ilyas-drafts-${todayInPakistan()}.json`, JSON.stringify(draftLibrary, null, 2), 'application/json');
+    if (unsavedChanges) saveDraft();
+    downloadFile(`ilyas-drafts-${todayInPakistan()}.json`, JSON.stringify(draftLibrary, null, 2), 'application/json');
   });
+  let importGeneration = 0;
+  libraryView.dialog.addEventListener('close', () => { importGeneration++; });
   document.querySelector('#import-post').addEventListener('change', async event => {
     if (!canChangeDraft() || !safeToLeaveDraft()) return;
     const file = event.target.files[0];
     if (!file) return;
+    event.target.value = '';
     const backupFile = /\.json$/i.test(file.name);
-    if (file.size > (backupFile ? 20 : 1) * 1024 * 1024) { setStatus(backupFile ? 'Choose a draft backup up to 20 MB.' : 'Choose a Markdown file up to 1 MB.', true); event.target.value = ''; return; }
-    const generation = sessionGeneration; const draftVersion = draftGeneration;
-    libraryBusy = true; updateEditorControls();
+    const generation = sessionGeneration;
+    const draftVersion = draftGeneration;
+    const sequence = ++importGeneration;
+    const current = () => sequence === importGeneration && generation === sessionGeneration &&
+      draftVersion === draftGeneration && libraryView.dialog.open;
     try {
+      if (file.size > (backupFile ? 20 : 1) * 1024 * 1024) throw new Error('Choose a Markdown file up to 1 MB or a JSON backup up to 20 MB.');
       const raw = await file.text();
-      if (generation !== sessionGeneration || draftVersion !== draftGeneration) return;
+      if (!current()) return;
       let items;
       if (backupFile) {
         const backup = parseDraftBackup(raw);
-        items = backup.drafts.map(item => ({ ...item, id: crypto.randomUUID(), updatedAt: new Date().toISOString() }));
+        items = backup.drafts.filter(item => !blankDraft(item)).map(item => ({ ...item, id: crypto.randomUUID(), updatedAt: new Date().toISOString() }));
       } else {
-        const parsed = content.parsePost(raw); const item = newDraftRecord(parsed.values); item.frontmatterLines = parsed.frontmatterLines; items = [item];
+        const parsed = content.parsePost(raw);
+        const item = newDraftRecord(parsed.values);
+        item.frontmatterLines = parsed.frontmatterLines;
+        items = [item];
       }
-      if (!items.length || draftLibrary.drafts.length + items.length > 100) throw new Error('This import would exceed the 100-draft library limit.');
-      draftLibrary.drafts.push(...items); draftLibrary.activeId = items[0].id; applyDraft(items[0]); saveDraft();
-      setStatus(`${items.length} ${items.length === 1 ? 'draft imported' : 'drafts imported'} as separate copies. Existing drafts were kept.`);
-    } catch { if (generation === sessionGeneration) setStatus('This file could not be imported safely. Existing drafts were kept; use a Markdown file or an exported draft backup.', true); }
-    finally { if (generation === sessionGeneration) { libraryBusy = false; updateEditorControls(); event.target.value = ''; } }
+      if (!items.length) throw new Error('There are no drafts in this backup.');
+      libraryView.reviewImport(file.name, items, () => {
+        if (!current()) return;
+        if (openCopies(items)) setStatus(`${items.length} ${items.length === 1 ? 'draft imported' : 'drafts imported'} as separate copies. Existing drafts were kept.`);
+      });
+    } catch (error) {
+      if (!current()) return;
+      libraryError(error instanceof SyntaxError ? new Error('Choose a valid Markdown article or JSON draft backup. Your existing drafts were kept.') : error);
+    }
   });
 
   function resetEditorView() {
@@ -799,7 +880,6 @@ import { writingSteps } from './writing-steps.js?v=1';
     document.querySelector('#delete-article-panel').hidden = true;
     document.querySelector('#delete-article-panel').removeAttribute('aria-busy');
     document.querySelector('#delete-published').setAttribute('aria-expanded', 'false');
-    document.querySelector('#delete-selected-article').setAttribute('aria-expanded', 'false');
     document.querySelector('#delete-article-confirmation').value = '';
     document.querySelector('#delete-article-title').textContent = '';
     document.querySelector('#delete-article-path').textContent = '';
@@ -818,12 +898,16 @@ import { writingSteps } from './writing-steps.js?v=1';
     closeRoom = null;
     if (authenticated && unsavedChanges) saveDraft();
     cloud?.close();
+    cancelRead();
+    libraryView.hide({ reset: true });
+    articleEntries = null;
+    document.querySelector('#recovery-copy').hidden = true;
+    document.querySelector('#recovery-copy').onclick = null;
     workspace.hidden = true;
     signInView.hidden = false;
     form.inert = true;
     authenticated = false;
     sessionGeneration++;
-    libraryController?.abort();
     uploadController?.abort();
     for (const url of queuedPictures.values()) URL.revokeObjectURL(url);
     queuedPictures.clear();
@@ -857,7 +941,6 @@ import { writingSteps } from './writing-steps.js?v=1';
     document.querySelector('#delete-article-panel').hidden = true;
     document.querySelector('#delete-article-confirmation').value = '';
     document.querySelector('#delete-published').setAttribute('aria-expanded', 'false');
-    document.querySelector('#delete-selected-article').setAttribute('aria-expanded', 'false');
     document.querySelector('#delete-article-title').textContent = '';
     document.querySelector('#delete-article-path').textContent = '';
     document.querySelector('#delete-article-filename-hint').textContent = '';
@@ -866,7 +949,6 @@ import { writingSteps } from './writing-steps.js?v=1';
     updateEditorControls();
     if (!restoreFocus) return;
     if (returnTarget?.isConnected && !returnTarget.hidden && !returnTarget.disabled) returnTarget.focus();
-    else if (returnTarget?.id === 'delete-selected-article' && authenticated) document.querySelector('#published-articles').focus();
     else if (currentSource) document.querySelector('#delete-published').focus();
     else fields.title.focus();
   }
@@ -877,8 +959,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     if (!source) return;
     if (!saveDraft(true)) {
       const message = 'Your browser could not save the recovery draft. Download your writing before deleting the published article.';
-      if (origin?.id === 'delete-selected-article') { document.querySelector('#article-library-status').className = 'media-status is-error'; document.querySelector('#article-library-status').textContent = message; }
-      else setPublishMessage(message, true);
+      setPublishMessage(message, true);
       return;
     }
     deleteReturnTarget = origin;
@@ -893,7 +974,6 @@ import { writingSteps } from './writing-steps.js?v=1';
     document.querySelector('#delete-article-status').removeAttribute('data-state');
     document.querySelector('#delete-article-panel').hidden = false;
     document.querySelector('#delete-published').setAttribute('aria-expanded', 'true');
-    document.querySelector('#delete-selected-article').setAttribute('aria-expanded', 'true');
     updateEditorControls();
     document.querySelector('#delete-article-panel').scrollIntoView({ block: 'start', behavior: 'auto' });
     document.querySelector('#delete-article-confirmation').focus({ preventScroll: true });
@@ -1262,14 +1342,12 @@ import { writingSteps } from './writing-steps.js?v=1';
   });
 
   document.querySelector('#download-post').addEventListener('click', downloadPost);
-  document.querySelector('#new-draft').addEventListener('click', () => {
-    if (!canChangeDraft() || !safeToLeaveDraft()) return;
-    if (draftLibrary.drafts.length >= 100) { setStatus('Your draft library is full. Download a backup and remove an unused draft first.', true); return; }
-    const item = newDraftRecord(); draftLibrary.drafts.push(item); draftLibrary.activeId = item.id;
-    pendingDraft = null; pendingDraftUnsaved = false; applyDraft(item); saveDraft();
-    libraryPanel.open = false;
-    fields.title.focus();
+  document.querySelector('#new-draft').addEventListener('click', newDraft);
+  document.querySelector('#library-new').addEventListener('click', newDraft);
+  document.querySelector('#open-library').addEventListener('click', () => {
+    if (canChangeDraft() && safeToLeaveDraft()) location.hash = 'drafts';
   });
+  document.querySelector('#library-back').addEventListener('click', () => leaveLibrary());
   window.addEventListener('storage', event => {
     if (!authenticated || event.key !== storageKey) return;
     setStatus('The draft library changed in another tab. Keep this tab open and download your writing before switching drafts if both tabs edited the same article.', true);
@@ -1328,56 +1406,59 @@ import { writingSteps } from './writing-steps.js?v=1';
     desk = candidate;
     document.querySelector('#submission-hint').hidden = candidate.user.owner;
     document.querySelector('#new-draft').hidden = !candidate.user.owner;
+    document.querySelector('#library-new').hidden = !candidate.user.owner;
     cloud = library;
     authenticated = true;
     libraryLoaded = pendingDraftUnsaved = false;
     draftLibrary = {version:2,activeId:'',drafts:[]};
     pendingDraft = null;
     seenDraftVersions.clear();
-    deletedDraftIds.clear();
     signInView.hidden = true;
     workspace.hidden = false;
     form.inert = false;
     document.querySelector('#cloud-sync').onclick = () => { if (unsavedChanges) saveDraft(); cloud.flush(); };
-    document.querySelector('.library-note').firstChild.textContent = 'Your drafts and snapshots sync to your private account. ';
-    document.querySelector('[for="saved-drafts"]').textContent = 'My drafts';
     document.querySelector('.publishing-hint').textContent = 'GitHub schedules a check every 10 minutes. Follow publication in the dashboard queue.';
     setPublishingBusy(false);
     restoreDraft();
-    if (!library.revision && hasWriting()) saveDraft();
-    if (location.hash === '#new') startNewArticle();
-    libraryPanel.open = location.hash === '#drafts';
-    const path = new URLSearchParams(location.search).get('article');
-    if (path && validPostPath(path) && !canEdit(path)) {
-      setPublishMessage('You can only edit other authors’ Perspectives articles.', true);
-    } else if (path && validPostPath(path)) {
-      libraryPanel.open = true;
-      await refreshArticles();
-      document.querySelector('#published-articles').value = path;
-      await openPublishedArticle({ expectedPath:path });
+    if (!library.revision && hasWriting() && !seenDraftVersions.has(draftLibrary.activeId)) saveDraft();
+    if (location.hash === '#drafts' || location.hash === '#new') {
+      routeWriter();
+    } else if (requested && validPostPath(requested)) {
+      if (!canEdit(requested)) {
+        setPublishMessage('You can only edit other authors’ Perspectives articles.', true);
+        return;
+      }
+      history.replaceState(null, '', location.pathname + '#drafts');
+      libraryView.show();
+      libraryView.selectTab(true, requested);
     }
   }
 
-  function startNewArticle() {
-    if (!desk.user.owner) { location.replace('/contribute/#new'); return; }
-    // A new draft is an action. Back from Drafts must restore this editor, not create another draft.
-    history.replaceState(null, '', location.pathname + location.search);
-    if (hasWriting()) document.querySelector('#new-draft').click();
+  function leaveLibrary(switched = false) {
+    cancelRead();
+    if (location.hash === '#drafts') history.replaceState(null, '', location.pathname);
+    libraryView.hide({ switched });
+    if (switched) fields.title.focus({ preventScroll: true });
   }
 
-  // Keep the account menu's My drafts link and browser history in step with the library.
-  libraryPanel.addEventListener('toggle', () => {
-    if (authenticated && !libraryPanel.open && location.hash === '#drafts') location.replace('#editor');
-  });
-  window.addEventListener('hashchange', () => {
+  // Account links and browser history use the same in-page view as Library.
+  function routeWriter() {
     if (!authenticated) return;
-    if (location.hash === '#new') startNewArticle();
-    libraryPanel.open = location.hash === '#drafts';
-    if (['#drafts','#editor',''].includes(location.hash)) {
-      const target = libraryPanel.open ? libraryPanel : workspace;
-      target.scrollIntoView({block:'start'});
+    if (location.hash === '#drafts') {
+      if (!canChangeDraft() || !safeToLeaveDraft()) {
+        history.replaceState(null, '', location.pathname);
+        return;
+      }
+      libraryView.show();
+    } else {
+      leaveLibrary();
+      if (location.hash !== '#new') return;
+      if (!desk.user.owner) { location.replace('/contribute/#new'); return; }
+      history.replaceState(null, '', location.pathname);
+      if (hasWriting()) newDraft();
     }
-  });
+  }
+  window.addEventListener('hashchange', routeWriter);
   document.addEventListener('visibilitychange',()=>{ if (document.hidden && cloud) cloud.flush(); });
   workspace.hidden = true;
   form.inert = true;
