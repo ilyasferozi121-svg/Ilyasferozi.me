@@ -61,6 +61,7 @@ jobs:
         env:
           GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
           GH_APP_TOKEN: ${{ steps.github-app.outputs.token }}
+          DESK_MAIL_ENABLED: ${{ vars.DESK_MAIL_ENABLED }}
       - name: Compare published Firestore rules (optional read-only check)
         if: github.event_name == 'workflow_dispatch' && inputs.verify_rules
         env:
@@ -69,3 +70,13 @@ jobs:
           if node scripts/publisher/check-rules.mjs; then
             echo "::notice::Published Firestore rules match the tested owner rules."
           fi
+      - name: Deliver Perspectives notifications
+        if: ${{ !cancelled() && steps.google.outcome == 'success' && (vars.DESK_MAIL_ENABLED == 'true' || vars.DESK_MAIL_ENABLED == 'false') }}
+        timeout-minutes: 3
+        run: node scripts/publisher/mail.mjs
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          DESK_MAIL_ENABLED: ${{ vars.DESK_MAIL_ENABLED }}
+          DESK_MAIL_FROM: ${{ secrets.DESK_MAIL_FROM }}
+          DESK_MAIL_INBOX: ${{ secrets.DESK_MAIL_INBOX }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

@@ -100,7 +100,7 @@ export async function planChanges(db,snapshot,job,ownerHash) {
   const {kind,payload:p,actor,created} = job.data;
   const id = job.path.split('/')[1];
   const editor = await privileges(db,actor,ownerHash);
-  let changes = [], finish = [], targetSite = 'perspectives';
+  let changes = [], finish = [], targetSite = 'perspectives', notice;
   if (kind === 'picture') return image(db,snapshot,id,p);
   if (kind === 'article' || kind === 'delete') {
     const path = clean(p.path,post);
@@ -152,6 +152,7 @@ export async function planChanges(db,snapshot,job,ownerHash) {
         'Guest article and author no longer match.');
     }
     changes.push(file);
+    if (!edit) notice = {uid:target,kind:row.kind,submission:p.id,version:row.version+1};
     if (row.kind === 'profile') finish.push({
       path:'deskProfiles/'+target, time:profile?.time || null,
       data:{handle:file.handle,sha:blobSHA(file.text),data}
@@ -187,5 +188,5 @@ export async function planChanges(db,snapshot,job,ownerHash) {
       finish.push({...record,data:{status:'removed'}});
     }
   } else throw new Conflict('Unknown job type.');
-  return {changes,finish,target:targetSite};
+  return {changes,finish,target:targetSite,notice};
 }

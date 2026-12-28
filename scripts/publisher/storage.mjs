@@ -47,8 +47,8 @@ export function firestore(project, token, host='https://firestore.googleapis.com
   }
   return {
     async read(path) { return doc(await api('Firestore','read',token,host+'/v1/'+name(path),'GET',undefined,true)); },
-    async query(collection, key, values, limit=100) {
-      const filter = key && { fieldFilter:{ field:{fieldPath:key}, op:'IN', value:encode(values) } };
+    async query(collection, key, values, limit=100, op='IN') {
+      const filter = key && { fieldFilter:{ field:{fieldPath:key}, op, value:encode(values) } };
       const result = await api('Firestore','query',token,url+':runQuery','POST',{
         structuredQuery:{ from:[{collectionId:collection}], ...(filter && {where:filter}), limit }
       });
@@ -60,7 +60,8 @@ export function firestore(project, token, host='https://firestore.googleapis.com
         ...(mask && {updateMask:{fieldPaths:Object.keys(data)}}),
         ...(time !== undefined && {currentDocument: time ? {updateTime:time} : {exists:false}})
       }));
-      await api('Firestore','commit',token,url+':commit','POST',{writes});
+      const result = await api('Firestore','commit',token,url+':commit','POST',{writes});
+      return result.writeResults;
     }
   };
 }

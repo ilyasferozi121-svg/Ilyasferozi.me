@@ -93,6 +93,33 @@ service cloud.firestore {
         && audited(request.resource.data.event,'settings','desk');
     }
     match /deskSystem/publisher { allow get: if editor(); }
+    // Only the trusted publisher configures delivery, resolves addresses and reads the queue.
+    match /deskSystem/mail { allow get: if googleUser(); }
+    match /deskMail/{id} {
+      function welcome(d) {
+        return d.uid == request.auth.uid && id == 'welcome-' + d.uid
+          && d.kind == 'account' && d.submission == '' && d.version == 1 && d.feedback == ''
+          && !exists(account(d.uid)) && getAfter(account(d.uid)).data.created == request.time;
+      }
+      function submissionMail(d) {
+        let source = /databases/$(database)/documents/deskSubmissions/$(d.submission);
+        let row = getAfter(source).data;
+        return id == d.type + '-' + d.submission + '-' + string(d.version)
+          && row.uid == d.uid && row.kind == d.kind && row.feedback == d.feedback
+          && row.version == d.version && row.updated == request.time
+          && (!exists(source) || get(source).data.version + 1 == d.version)
+          && ((d.type in ['submitted','review'] && row.status == 'pending' && d.uid == request.auth.uid)
+            || (d.type in ['changes','declined'] && row.status == d.type && d.uid != request.auth.uid && editor()));
+      }
+      function validMail(d) {
+        return d.keys().hasOnly(['type','uid','kind','submission','version','created','due','feedback'])
+          && d.created == request.time && d.due == request.time && d.version is int
+          && (d.type == 'welcome' ? welcome(d)
+            : (d.submission.matches('^[a-zA-Z0-9_-]{1,150}$') && submissionMail(d)));
+      }
+      allow create: if googleUser() && get(/databases/$(database)/documents/deskSystem/mail).data.enabled == true
+        && validMail(request.resource.data);
+    }
     match /deskEvents/{id} {
       allow read: if editor();
       allow create: if editor() && request.resource.data.actor == request.auth.uid

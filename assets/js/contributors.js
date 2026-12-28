@@ -1,7 +1,7 @@
 import { Problem, validate, validPhoto } from './contributor-data.js?v=6';
-import { friendlyGoogleError } from './contributor-firebase.js?v=12';
-import { read } from './desk-access.js?v=4';
-import { mountAccount } from './account-session.js?v=7';
+import { friendlyGoogleError } from './contributor-firebase.js?v=13';
+import { read } from './desk-access.js?v=5';
+import { mountAccount } from './account-session.js?v=8';
 import { labels } from './account-model.js?v=3';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
@@ -248,6 +248,7 @@ function show(item) {
     submit.disabled = desk.settings && (profile ? !state.profile && !desk.settings.applications : !desk.settings.articles);
     actions.append(submit);
     work.append(node('p', 'Fields marked * are required for review.', 'desk-note'), form);
+    if (desk.mailEnabled) work.append(node('p', 'We’ll email submission updates and feedback to your Google account. Reply to reach the editorial team.', 'desk-note'));
     if (!profile) work.append(node('p', 'You retain all rights to your original writing. Approved articles appear under your name.', 'desk-note'));
   } else if (admin) {
     const note = node('label', 'Private feedback');
@@ -255,6 +256,7 @@ function show(item) {
     feedback.maxLength = 800;
     feedback.rows = 3;
     note.append(feedback);
+    if (desk.mailEnabled) note.append(node('span', 'If you request changes or decline, the author will also receive this feedback by email.', 'desk-note'));
     if (item.status === 'publishing') {
       work.append(node('p', 'This version is locked in the publishing queue.'), link('Check publication status', '/admin/#queue'));
       return;

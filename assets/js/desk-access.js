@@ -10,15 +10,44 @@ export async function rows(desk, collection, ...filters) {
   return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
 }
 
+async function mailEnabled(desk) {
+  try { return (await read(desk, 'deskSystem', 'mail'))?.enabled === true; }
+  catch (error) {
+    if (error.code === 'permission-denied') return false; // Earlier rules do not expose the flag.
+    throw error;
+  }
+}
+
+// Never drop an event to work around a failed write. Retry without mail only
+// if the owner disabled it while this tab was open. Failed batches are atomic.
+export async function withMail(desk, write) {
+  if (!desk.mailEnabled) return write(false);
+  try { return await write(true); }
+  catch (error) {
+    if (error.code !== 'permission-denied' || await mailEnabled(desk)) throw error;
+    desk.mailEnabled = false;
+    return write(false);
+  }
+}
+
+export function queueMail(desk, batch, type, submission, {uid, kind, version, feedback}) {
+  const id = type === 'welcome' ? 'welcome-' + uid : [type, submission, version].join('-');
+  batch.set(documentRef(desk, 'deskMail', id), {
+    type, uid, kind, submission, version, feedback,
+    created: desk.store.serverTimestamp(), due: desk.store.serverTimestamp()
+  });
+}
+
 export async function register(desk, identity, readOnly = false) {
   const s = desk.store;
   const uid = identity.uid;
   const ref = documentRef(desk, 'deskAccounts', uid);
   // Reserve the registration transaction for new or incomplete accounts.
-  let [account, profile] = await Promise.all([
-    read(desk, 'deskAccounts', uid), read(desk, 'deskProfiles', uid)
+  let [account, profile, enabled] = await Promise.all([
+    read(desk, 'deskAccounts', uid), read(desk, 'deskProfiles', uid), !readOnly && mailEnabled(desk)
   ]);
-  if (!readOnly && !account?.email) account = await s.runTransaction(desk.db, async tx => {
+  desk.mailEnabled = enabled;
+  if (!readOnly && !account?.email) account = await withMail(desk, mail => s.runTransaction(desk.db, async tx => {
     const previous = (await tx.get(ref)).data();
     if (previous) {
       if (!previous.email) tx.update(ref, { email: identity.email });
@@ -29,8 +58,9 @@ export async function register(desk, identity, readOnly = false) {
       role: 'member', blocked: false, created: s.serverTimestamp()
     };
     tx.set(ref, record);
+    if (mail) queueMail(desk, tx, 'welcome', '', {uid, kind:'account', version:1, feedback:''});
     return record;
-  });
+  }));
   if (!account || account.blocked || profile?.status) throw roleError();
   desk.approvedProfile = profile;
   const owner = await digest('reviewer/' + uid) === desk.config.reviewerHash;
@@ -132,7 +162,7 @@ export async function stagePicture(desk, path, content) {
 export async function decide(desk, item, action, feedback) {
   if (item.uid === desk.user.id) throw new Problem(403, 'Another administrator must review this submission.');
   const ref = documentRef(desk, 'deskSubmissions', item.id);
-  return desk.store.runTransaction(desk.db, async tx => {
+  return withMail(desk, mail => desk.store.runTransaction(desk.db, async tx => {
     const row = (await tx.get(ref)).data();
     if (row?.status !== 'pending' || row.version !== item.version || row.uid !== item.uid)
       throw new Problem(409, 'This version has already been reviewed. Refresh the inbox.');
@@ -141,5 +171,6 @@ export async function decide(desk, item, action, feedback) {
     const event = publish ? addJob(desk, tx, 'review', { id: item.id, version }) : audit(desk, tx, action, item.id);
     tx.update(ref, { version, status: publish ? 'publishing' : action, feedback: feedback.trim(),
       updated: desk.store.serverTimestamp(), event });
-  });
+    if (mail && !publish) queueMail(desk, tx, action, item.id, { ...row, version, feedback: feedback.trim() });
+  }));
 }

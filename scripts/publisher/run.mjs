@@ -45,7 +45,15 @@ async function failed(db,job,message) {
   await db.write(...changes);
 }
 
-export async function processJob(db,git,job,ownerHash) {
+// Only a validated, independent review can produce these events. Commit the
+// notice with its state change so a retried Git push cannot send a second copy.
+function mailEvent(job, type) {
+  const now = new Date();
+  return {path:'deskMail/'+type+'-'+job.path.split('/')[1],time:null,
+    data:{...job.data.notice,type,created:now,due:now,feedback:''}};
+}
+
+export async function processJob(db,git,job,ownerHash,mailEnabled=false) {
   const id = job.path.split('/')[1];
   if (job.data.state === 'queued') {
     await db.write(patch(job,{state:'processing'}));
@@ -68,7 +76,9 @@ export async function processJob(db,git,job,ownerHash) {
     if (!commit || job.data.parent !== snapshot.head) {
       commit = await git.prepare(snapshot,result.changes,id);
       finish = result.finish;
-      await db.write(patch(job,{commit,finish,parent:snapshot.head,target:result.target}));
+      const notice = mailEnabled && result.notice;
+      await db.write(patch(job,{commit,finish,parent:snapshot.head,target:result.target,
+        ...(notice && {notice})}));
       job = await db.read(job.path);
     }
     try {
@@ -86,12 +96,14 @@ export async function processJob(db,git,job,ownerHash) {
     }
     await git.advance(commit);
   }
-  await db.write(...finish,patch(job,{state:'committed',commit,finish:[]}));
+  const approved = mailEnabled && job.data.kind === 'review' && job.data.notice;
+  await db.write(...finish,...(approved ? [mailEvent(job,'approved')] : []),
+    patch(job,{state:'committed',commit,finish:[]}));
 }
 
 // A portfolio build alone does not establish that a guest profile or article
 // has reached the publication. Older jobs lack a target, so check both sites.
-async function confirmDeployments(db, git, jobs) {
+async function confirmDeployments(db, git, jobs, mailEnabled) {
   if (!jobs.length) return 0;
   const pages = await git.pages();
   let live, deployed = 0;
@@ -107,14 +119,16 @@ async function confirmDeployments(db, git, jobs) {
         note = 'Waiting for the Perspectives deployment.';
     }
     if (!note) {
-      await db.write(patch(job,{state:'deployed',message:''}));
+      const published = mailEnabled && kind === 'review' && job.data.notice?.kind === 'post';
+      await db.write(...(published ? [mailEvent(job,'published')] : []),
+        patch(job,{state:'deployed',message:''}));
       deployed++;
     } else if (note !== message) await db.write(patch(job,{message:note}));
   }
   return deployed;
 }
 
-export async function run(db,git,ownerHash) {
+export async function run(db,git,ownerHash,mailEnabled=false) {
   const status = await db.read(heartbeat);
   if (!status?.data.ready) {
     await git.snapshot();
@@ -127,8 +141,8 @@ export async function run(db,git,ownerHash) {
   jobs.sort((a,b)=>priority(a)-priority(b) || a.data.created-b.data.created);
   try {
     const pending = await db.query('deskJobs','state',['committed'],100);
-    for (const job of jobs) await processJob(db,git,job,ownerHash);
-    deployed = await confirmDeployments(db,git,pending);
+    for (const job of jobs) await processJob(db,git,job,ownerHash,mailEnabled);
+    deployed = await confirmDeployments(db,git,pending,mailEnabled);
   } catch (error) {
     // Never include request bodies, author identities or tokens in Actions logs.
     deferred = error instanceof PublisherError ? error.message : 'connection or revision conflict';
@@ -159,7 +173,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       throw new PublisherError('Publisher configuration missing or unexpected deployment target');
     const db = firestore(config.projectId,GOOGLE_ACCESS_TOKEN);
     const git = github(GH_APP_TOKEN);
-    const result = await runWithRetry(() => run(db,git,config.reviewerHash));
+    const mailEnabled = process.env.DESK_MAIL_ENABLED === 'true' &&
+      (await db.read('deskSystem/mail'))?.data.enabled === true;
+    const result = await runWithRetry(() => run(db,git,config.reviewerHash,mailEnabled));
     console.log('::notice::Queue check finished. Requests checked: ' + result.checked +
       '. Deployments confirmed: ' + result.deployed + '.');
   } catch (error) {

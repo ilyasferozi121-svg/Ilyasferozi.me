@@ -230,11 +230,113 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
 });
 
 import { firestore, github, RemoteError } from '../publisher/storage.mjs';
+import { configureMail, drainMail } from '../publisher/mail.mjs';
 import { run, runWithRetry } from '../publisher/run.mjs';
 import { DraftCloud } from '../../assets/js/draft-cloud.js';
 import { execFileSync } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
+
+test('Mail follows new accounts, submissions and editorial decisions in the same commit', async t => {
+  const connect = await emulator(t);
+  const original = await connect(owner);
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+original.testPort);
+  const queue = async () => (await db.query('deskMail')).map(doc => doc.path.slice('deskMail/'.length)).sort();
+  assert.equal(original.mailEnabled,false);
+  const since = await configureMail(db,true);
+  const chief = await connect(owner);
+  const author = await connect('writer');
+  await connect('writer');
+  const draft = await author.prepare({kind:'profile'},profile,false);
+  assert.deepEqual(await queue(),['welcome-writer']);
+  const welcome = (await db.read('deskMail/welcome-writer')).data;
+  assert.deepEqual(welcome,{type:'welcome',uid:'writer',kind:'account',submission:'',version:1,feedback:'',
+    created:(await db.read('deskAccounts/writer')).data.created,due:welcome.created});
+  const pending = await author.prepare(draft,profile,true);
+  assert.deepEqual(await queue(),['review-profile-writer-2','submitted-profile-writer-2','welcome-writer']);
+  const receipt = (await db.read('deskMail/submitted-profile-writer-2')).data;
+  assert.deepEqual(receipt,{type:'submitted',uid:'writer',kind:'profile',submission:pending.id,version:2,feedback:'',
+    created:(await db.read('deskSubmissions/'+pending.id)).data.updated,due:receipt.created});
+  assert.deepEqual((await db.read('deskMail/review-profile-writer-2')).data,{...receipt,type:'review'});
+  const sent = [];
+  const drain = () => drainMail(db,{since,inbox:'staff@example.org',pause:async()=>{},
+    send:async message => { sent.push(message); return 'mock-'+sent.length; }});
+  assert.deepEqual(await drain(),{accepted:3,skipped:0,failed:0,deferred:0});
+  assert.deepEqual(await drain(),{accepted:0,skipped:0,failed:0,deferred:0});
+  assert.deepEqual(sent.map(message => message.to).sort(),['staff@example.org','writer@example.org','writer@example.org']);
+  assert.equal(new Set(sent.map(message => message.key)).size,3);
+  await chief.review(pending,'changes','  Add detail  ');
+  const changes = (await db.read('deskMail/changes-profile-writer-3')).data;
+  assert.equal(changes.uid,'writer');
+  assert.equal(changes.feedback,'Add detail');
+  const revised = await author.prepare((await author.items())[0],profile,true);
+  await chief.review(revised,'declined','Outside scope');
+  assert.equal((await db.read('deskMail/declined-profile-writer-5')).data.feedback,'Outside scope');
+  assert.ok(await db.read('deskMail/submitted-profile-writer-4'));
+  await seed(chief,'deskProfiles/writer',{handle:{stringValue:'writer'}});
+  await changeAccess(chief,{id:'writer',...await read(chief,'deskAccounts','writer')},{role:'admin'});
+  const editor = await connect('writer');
+  const own = await editor.authorView().prepare({kind:'post'},post,true);
+  assert.equal((await db.read('deskMail/review-'+own.id+'-1')).data.kind,'post');
+  chief.publisherStatus = {ready:true};
+  const before = await queue();
+  await chief.review(own,'approved','');
+  assert.deepEqual(await queue(),before); // Approval waits for the trusted publisher.
+  // A tab signed in before the owner paused email can still submit and review.
+  await configureMail(db,false);
+  const last = await editor.authorView().prepare({kind:'post'},post,true);
+  await chief.review(last,'declined','Reviewed');
+  assert.equal((await db.read('deskSubmissions/'+last.id)).data.status,'declined');
+  assert.deepEqual(await queue(),before);
+});
+
+test('Mail is private and must match the exact source write, actor and version', async t => {
+  const connect = await emulator(t);
+  const chief = await connect(owner);
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+chief.testPort);
+  const control = store.doc(chief.db,'deskSystem/mail');
+  await assert.rejects(store.setDoc(control,{enabled:true}),denied);
+  await db.write({path:'deskSystem/mail',data:{enabled:true}});
+  const writer = await connect('writer');
+  for (const client of [chief,writer]) {
+    const ref = store.doc(client.db,'deskMail/welcome-writer');
+    await assert.rejects(store.getDoc(ref),denied);
+    await assert.rejects(store.updateDoc(ref,{uid:'someone'}),denied);
+    await assert.rejects(store.deleteDoc(ref),denied);
+  }
+  const timestamp = store.serverTimestamp();
+  const event = {type:'submitted',uid:'writer',kind:'profile',submission:'profile-writer',
+    version:1,feedback:'',created:timestamp,due:timestamp};
+  const path = 'deskMail/submitted-profile-writer-1';
+  await assert.rejects(store.setDoc(store.doc(writer.db,path),event),denied);
+  const draft = await writer.prepare({kind:'profile'},profile,false);
+  const source = store.doc(writer.db,'deskSubmissions',draft.id);
+  for (const change of [{uid:'someone'},{to:'other@example.org'},{feedback:'Fake'},{kind:'post'},
+                        {type:'approved'},{version:3},{due:new Date(0)}]) {
+    const batch = store.writeBatch(writer.db);
+    batch.update(source,{version:2,status:'pending',updated:timestamp});
+    batch.set(store.doc(writer.db,'deskMail/submitted-profile-writer-2'),{...event,version:2,...change});
+    await assert.rejects(batch.commit(),denied);
+  }
+  assert.equal((await store.getDoc(source)).data().status,'draft');
+  assert.equal(await db.read('deskMail/submitted-profile-writer-2'),null);
+});
+
+test('Previous rules can still register an author and accept work before mail activation', async t => {
+  const connect = await emulator(t);
+  const original = await connect('writer');
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+original.testPort);
+  await db.write({path:'deskAccounts/writer'});
+  const legacy = new GoogleDesk({...original.connection,store:{...store,async getDoc(ref) {
+    if (ref.path === 'deskSystem/mail') throw Object.assign(new Error(),{code:'permission-denied'});
+    return store.getDoc(ref);
+  }}},config);
+  await legacy.signIn();
+  assert.equal(legacy.mailEnabled,false);
+  const submission = await legacy.prepare({kind:'profile'},profile,true);
+  assert.equal((await db.read('deskSubmissions/'+submission.id)).data.status,'pending');
+  assert.deepEqual(await db.query('deskMail'),[]);
+});
 
 test('Publisher pins GitHub tree reads to the commit and keeps API errors private', async t=>{
   const head = 'a'.repeat(40), root = 'b'.repeat(40);
@@ -323,15 +425,19 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   const chief = await connect(owner);
   const writer = await connect('writer');
   const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+chief.testPort);
-  const publish = () => run(db,git,config.reviewerHash);
+  const publish = () => run(db,git,config.reviewerHash,true);
+  const notices = async () => (await db.query('deskMail')).map(row => row.path).sort();
   await publish();
   chief.publisherStatus = await read(chief,'deskSystem','publisher');
   const application = await writer.prepare({kind:'profile'},profile,true);
   await chief.review(application,'approved','');
   git.interrupt = true;
   await assert.rejects(publish(),/deferred/);
+  assert.deepEqual(await notices(),[]);
   await publish();
   await publish();
+  const profileJob = (await read(chief,'deskSubmissions',application.id)).event;
+  assert.deepEqual(await notices(),['deskMail/approved-'+profileJob]);
   assert.equal(git.count(),2);
   const p = await writer.profile();
   assert.ok(p.handle.startsWith('sara-khan-'));
@@ -339,15 +445,24 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   assert.equal((await git.snapshot()).files.get(publicProfile),p.sha);
   const article = await writer.prepare({kind:'post'},post,true);
   await chief.review(article,'approved','Accepted');
+  git.release = (await git.snapshot()).head;
+  await publish();
   await publish();
   const approved = await read(chief,'deskSubmissions',article.id);
   assert.equal(approved.status,'approved');
+  const approvals = ['deskMail/approved-'+profileJob,'deskMail/approved-'+approved.event].sort();
+  assert.deepEqual(await notices(),approvals);
   const file = approved.publicationPath;
   assert.ok((await (await git.snapshot()).text(file)).includes(p.handle));
   git.release = (await git.snapshot()).head;
   const revision = await enqueue(chief,'guest',{id:article.id,version:approved.version,
     sha:(await git.snapshot()).files.get(file),data:{...post,title:'Updated fieldwork'}});
   await publish();
+  const publishedPath = 'deskMail/published-'+approved.event;
+  assert.deepEqual(await notices(),[...approvals,publishedPath]);
+  const publication = (await db.read(publishedPath)).data;
+  assert.equal(publication.submission,article.id);
+  assert.equal(publication.uid,'writer');
   await publish();
   const waiting = await read(chief,'deskJobs',revision);
   assert.equal(waiting.state,'committed');
@@ -356,6 +471,7 @@ test('Spark publisher verifies authority, authors, images, retries and deploymen
   git.release = null;
   await publish();
   assert.equal((await read(chief,'deskJobs',revision)).state,'deployed');
+  assert.deepEqual(await notices(),[...approvals,publishedPath]);
   assert.ok((await (await git.snapshot()).text(file)).includes('Updated fieldwork'));
   await changeAccess(chief,{id:'writer',...await read(chief,'deskAccounts','writer')},{role:'admin'});
   const editor = await connect('writer');
@@ -477,4 +593,73 @@ test('cloud library syncs compressed revisions, isolates users and preserves com
   assert.equal(two.storage.getItem(two.key+'.conflict'),conflict);
   assert.equal(two.storage.getItem(two.key),'{"value":2}');
   one.close(); two.close(); recovery.close();
+});
+
+test('Mail retries reuse the same Resend key through outages and an interrupted receipt write', async t => {
+  const connect = await emulator(t);
+  const chief = await connect(owner);
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+chief.testPort);
+  const since = await configureMail(db,true);
+  await connect('writer');
+  const path = 'deskMail/welcome-writer';
+  let clock = Date.now() + 1000;
+  const keys = [];
+  const runMail = (storage=db) => drainMail(storage,{
+    since,inbox:'staff@example.org',now:()=>new Date(clock),pause:async()=>{},
+    send:async mail=>{
+      keys.push(mail.key);
+      if (keys.length === 1) throw Object.assign(new Error(),{status:429});
+      return 'provider-id';
+    }
+  });
+  assert.equal((await runMail()).deferred,1);
+  assert.equal((await runMail()).deferred,0);
+  assert.equal(keys.length,1);
+  clock += 11*60000;
+  const interrupted = {...db, write:async change=>{
+    if (change.data.status === 'accepted') throw new Error('connection lost');
+    return db.write(change);
+  }};
+  await assert.rejects(runMail(interrupted),/connection lost/);
+  assert.equal((await runMail()).accepted,0);
+  clock += 21*60000;
+  assert.equal((await runMail()).accepted,1);
+  assert.equal(keys.length,3);
+  assert.equal(new Set(keys).size,1);
+  assert.doesNotMatch(keys[0],/writer/);
+  const receipt = (await db.read(path)).data;
+  assert.equal(receipt.attempts,3);
+  assert.equal(receipt.providerId,'provider-id');
+  assert.deepEqual(Object.keys(receipt).sort(),['attempts','finished','providerId','status','type']);
+  assert.equal((await runMail()).accepted,0);
+});
+
+test('Mail skips old, blocked and stale tasks, limits ambiguous retries and isolates invalid messages',async t=>{
+  const connect = await emulator(t);
+  const chief = await connect(owner);
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+chief.testPort);
+  const since = await configureMail(db,true);
+  await db.write({path:'deskAccounts/blocked',data:{blocked:true,email:'blocked@example.org'}});
+  const now = new Date(Date.now()+1000);
+  const base = {created:now,due:now,uid:owner,submission:'profile-'+owner,kind:'profile',type:'approved'};
+  const events = [
+    {created:new Date(since-1)}, {uid:'blocked',submission:'profile-blocked'}, {type:'review',version:2},
+    {type:'declined',feedback:'   '}, {firstAttempt:new Date(now-24*3600000),attempts:1},
+    {type:'changes',feedback:'Please add an example.'}, {type:'published',kind:'post',submission:crypto.randomUUID()}
+  ];
+  await db.write(...events.map((data,i)=>({path:'deskMail/event-'+i,data:{...base,...data}})));
+  const messages = [];
+  const result = await drainMail(db,{since,inbox:'staff@example.org',now:()=>now,pause:async()=>{},
+    send:async mail=>{
+      messages.push(mail);
+      if (mail.subject.includes('revise')) throw Object.assign(new Error(),{status:422});
+      return 'accepted-id';
+    }
+  });
+  assert.deepEqual(result,{accepted:1,skipped:4,failed:2,deferred:0});
+  assert.equal(messages.length,2);
+  assert.ok(messages.every(mail=>mail.to===owner+'@example.org'));
+  assert.ok(messages.some(mail=>mail.text.includes('https://perspectives.ilyasferozi.me/blogs/essay-'+events[6].submission+'/')));
+  assert.equal((await db.read('deskMail/event-5')).data.feedback,undefined);
+  assert.equal((await db.read('deskMail/event-5')).data.code,422);
 });

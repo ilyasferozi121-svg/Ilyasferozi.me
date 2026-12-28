@@ -84,6 +84,8 @@ Transient errors keep a processing job retryable. A failed review returns to the
 
 To pause publication, stop the backup timer if installed, then set **DESK_ENABLED** to `false` and wait for any current run to finish. Keep the new access rules in place so blocked accounts remain blocked. Retain the database and reconcile pending jobs before switching versions. To revoke access remove the app installation, revoke the app key and remove the service account's IAM bindings.
 
+See [Perspectives email](EMAIL.md) to enable welcome messages, submission receipts, editorial feedback and publication links through Resend.
+
 ## Checks
 
 Use Node 24 and run these commands from the repository root. Emulator tests use anonymous fixtures and a disposable local Git repository.

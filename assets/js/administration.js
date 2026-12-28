@@ -1,7 +1,7 @@
-import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=12';
-import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=4';
+import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=13';
+import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=5';
 import { publisherState, mayEditArticle } from './account-model.js?v=3';
-import { mountAccount } from './account-session.js?v=7';
+import { mountAccount } from './account-session.js?v=8';
 import { digest, Problem, validate } from './contributor-data.js?v=6';
 
 const $ = id => document.getElementById(id);
@@ -140,6 +140,12 @@ function securitySettings() {
   const google = link('Google 2-Step Verification','https://myaccount.google.com/signinoptions/two-step-verification');
   box.append(row('Google account','Review two-step verification and keep recovery codes offline.',google));
   if (!desk.user.owner) return box;
+
+  box.append(row('Editorial email',desk.mailEnabled
+    ? 'Email queue enabled. Check GitHub Actions for delivery results.'
+    : 'Email queue inactive. Check your published rules and delivery settings.',
+    link('Email setup',repo+'/blob/main/docs/EMAIL.md'),
+    link('Delivery runs',repo+'/actions/workflows/publish.yml')));
 
   const compare = el('details');
   const open = link('Open Firestore rules','https://console.firebase.google.com/project/'+desk.config.projectId+'/firestore/rules');

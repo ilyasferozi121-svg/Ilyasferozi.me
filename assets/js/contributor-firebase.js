@@ -1,4 +1,4 @@
-import { register, decide, configFromPage } from './desk-access.js?v=4';
+import { register, decide, configFromPage, queueMail, withMail } from './desk-access.js?v=5';
 import { digest, Problem, submissionData, validate } from './contributor-data.js?v=6';
 
 export function publicConfig(input) {
@@ -156,6 +156,7 @@ export class GoogleDesk {
     const author = new GoogleDesk(this.connection, this.config);
     author.user = { ...this.user, admin:false, staff:true };
     author.unified = true;
+    author.mailEnabled = this.mailEnabled;
     author.approvedProfile = this.approvedProfile;
     return author;
   }
@@ -191,8 +192,16 @@ export class GoogleDesk {
     const next = { uid: this.user.id, kind: item.kind, data,
       status: submit ? 'pending' : 'draft', feedback: '', version: (item.version || 0) + 1, updated: s.serverTimestamp() };
     // Firestore rules enforce version increments and freeze submitted snapshots.
-    try { await s.setDoc(ref, next); }
-    catch (error) {
+    try {
+      await withMail(this, mail => {
+        if (!mail || !submit) return s.setDoc(ref, next);
+        const batch = s.writeBatch(this.db);
+        batch.set(ref, next);
+        queueMail(this, batch, 'submitted', id, next);
+        queueMail(this, batch, 'review', id, next);
+        return batch.commit();
+      });
+    } catch (error) {
       if (data.photo && error.code === 'permission-denied' && !await this.supportsPhotos()) {
         throw new Problem(403, 'Ask the site owner to enable profile pictures in Manage authors. Your changes are still in this form.');
       }
