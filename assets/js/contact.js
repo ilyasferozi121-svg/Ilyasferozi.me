@@ -8,7 +8,7 @@
   const label = button.querySelector('.submit-label');
   const name = form.elements.namedItem('name');
   const message = form.elements.namedItem('message');
-  const controls = [...form.querySelectorAll('input:not([type="hidden"]), #contact-message, button')];
+  const controls = [...form.querySelectorAll('input:not([type="hidden"]), #contact-message')];
   let sending = false;
 
   function showStatus(text, state) {
@@ -21,40 +21,107 @@
     sending = busy;
     form.setAttribute('aria-busy', String(busy));
     controls.forEach(control => { control.disabled = busy; });
+    button.disabled = busy || !token;
     label.textContent = busy ? 'Sending…' : 'Send message';
   }
 
   let widget, token = '', lastSubmission;
-  const unavailable = () => {
+  const verification = document.querySelector('#contact-verification');
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn';
+  retry.textContent = 'Retry verification';
+  retry.hidden = true;
+  verification.after(retry);
+
+  function verificationError(reason) {
     token = '';
-    showStatus('Verification is unavailable. Refresh this page or use the LinkedIn link above.', 'error');
-  };
+    button.disabled = true;
+    verification.hidden = !verification.childElementCount;
+    retry.hidden = false;
+    // Never surface raw exceptions, the site key, a visitor's message or a token.
+    showStatus(reason + ' Retry verification or use the LinkedIn link above.', 'error');
+  }
+
+  function loadTurnstile() {
+    if (window.turnstile?.render) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      const timer = setTimeout(fail, 15000);
+      function fail() {
+        clearTimeout(timer);
+        script.remove();
+        reject(new Error('Turnstile script unavailable'));
+      }
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.onerror = fail;
+      script.onload = () => {
+        if (!window.turnstile?.render) return fail();
+        clearTimeout(timer);
+        resolve();
+      };
+      document.head.append(script);
+    });
+  }
 
   async function loadVerification() {
-    const response = await fetch(form.action, { credentials:'omit', signal:AbortSignal.timeout(12000) });
-    if (!response.ok) throw new Error('Contact service unavailable');
-    const {sitekey} = await response.json();
-    if (!sitekey) throw new Error('Missing site key');
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    const timer = setTimeout(unavailable, 15000);
-    script.onerror = () => { clearTimeout(timer); unavailable(); };
-    script.onload = () => {
-      clearTimeout(timer);
-      try {
-        widget = window.turnstile.render('#contact-verification', {
-          sitekey, action:'contact', size:'compact', 'response-field':false,
-          callback(value) {
-            token = value;
-            if (!sending && !lastSubmission && status.classList.contains('is-error')) status.hidden = true;
-          },
-          'expired-callback': () => { token = ''; },
-          'error-callback': unavailable
-        });
-        button.disabled = false;
-      } catch { unavailable(); }
-    };
-    document.head.append(script);
+    retry.hidden = true;
+    verification.hidden = false;
+    button.disabled = true;
+    token = '';
+    if (widget !== undefined) {
+      try { window.turnstile.remove(widget); } catch { verification.replaceChildren(); }
+      widget = undefined;
+    }
+    showStatus('Loading verification…', 'pending');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    let sitekey;
+    try {
+      const response = await fetch(form.action, {credentials:'omit', signal:controller.signal});
+      if (!response.ok) return verificationError('The contact service returned HTTP ' + response.status + '.');
+      const config = await response.json().catch(() => null);
+      sitekey = typeof config?.sitekey === 'string' ? config.sitekey.trim() : '';
+      if (!/^[a-zA-Z0-9_-]+$/.test(sitekey)) {
+        return verificationError('The contact service returned invalid verification settings.');
+      }
+    } catch {
+      return verificationError('This page could not reach the contact service.');
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    try {
+      await loadTurnstile();
+    } catch {
+      return verificationError('The Cloudflare verification script could not load.');
+    }
+    status.hidden = true;
+    try {
+      widget = window.turnstile.render(verification, {
+        sitekey, action:'contact', size:'compact', 'response-field':false,
+        callback(value) {
+          token = value;
+          retry.hidden = true;
+          button.disabled = sending || !token;
+          if (!sending && !lastSubmission && status.classList.contains('is-error')) status.hidden = true;
+        },
+        'expired-callback'() {
+          token = '';
+          button.disabled = true;
+          retry.hidden = false;
+        },
+        'error-callback'(code) {
+          if (sending) return;
+          const detail = /^\d{6}$/.test(String(code)) ? ' (' + code + ')' : '';
+          verificationError('Cloudflare verification failed' + detail + '.');
+        }
+      });
+    } catch (error) {
+      verificationError(/sitekey/i.test(error?.message || '')
+        ? 'Cloudflare could not use the configured site key.'
+        : 'The Cloudflare verification widget could not start.');
+    }
   }
 
   [name, message].forEach(field => field.addEventListener('input', () => field.setCustomValidity('')));
@@ -100,9 +167,13 @@
     } finally {
       clearTimeout(timeout);
       token = '';
-      try { window.turnstile.reset(widget); } catch { if (lastSubmission) unavailable(); }
       setSending(false);
+      try { window.turnstile.reset(widget); } catch {
+        if (lastSubmission) verificationError('Your message was not confirmed. Your text is still here.');
+        else retry.hidden = false;
+      }
     }
   });
-  loadVerification().catch(unavailable);
+  retry.addEventListener('click', loadVerification);
+  loadVerification();
 })();
