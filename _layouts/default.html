@@ -56,8 +56,8 @@
   <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="{{ '/favicon.ico' | relative_url }}">
   <link rel="icon" type="image/png" sizes="180x180" href="{{ '/favicon.png' | relative_url }}">
   <link rel="apple-touch-icon" sizes="180x180" href="{{ '/favicon.png' | relative_url }}">
-  {% assign search_title = page.seo_title | default: page.title | default: site.title %}
-  {% assign search_description = page.seo_description | default: page.description | default: site.description %}
+  {% assign search_title = page.seo_title | strip | default: page.title | default: site.title %}
+  {% assign search_description = page.seo_description | strip | default: page.description | default: site.description %}
   <meta name="description" content="{{ search_description | escape }}">
   <title>{% unless page.page_id == 'home' %}{{ search_title | escape }} | {% endunless %}{{ site.title | escape }} · International Relations</title>
   <link rel="canonical" href="{{ page.url | replace: 'index.html', '' | absolute_url }}">

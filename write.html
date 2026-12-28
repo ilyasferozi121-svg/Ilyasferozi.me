@@ -162,24 +162,108 @@ noindex: true
             <p class="field-hint" id="date-hint">Choose today or an earlier date. Dates follow Pakistan time.</p>
           </div>
           <div class="settings-list">
-            <details class="writer-media-tools">
-              <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18v14H3zM3 10h18M7 14h6"/></svg>Cover image</summary>
-              <p class="field-hint">Use an HTTPS image URL or a path to an existing picture.</p>
-              <div class="writer-field"><label for="post-cover">Cover image URL <span class="field-optional">Optional</span></label><input id="post-cover" name="cover_image" type="text" inputmode="url" maxlength="2000" placeholder="https://example.com/picture.jpg or /source-assets/…"></div>
-              <div class="writer-field"><label for="post-cover-alt">Cover description</label><input id="post-cover-alt" name="cover_alt" type="text" maxlength="240" placeholder="Describe the cover picture"></div>
-              <div class="writer-field"><label for="post-cover-caption">Cover caption</label><input id="post-cover-caption" name="cover_caption" type="text" maxlength="500"></div><div class="writer-field"><label for="post-cover-credit">Cover credit</label><input id="post-cover-credit" name="cover_credit" type="text" maxlength="300"></div>
+            <details class="writer-media-tools" id="cover-settings">
+              <summary>
+                <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 5-6 4 5"/></svg>
+                <span>Cover image<small>Optional</small></span>
+                <span class="detail-state" id="cover-state">+ Add cover</span>
+              </summary>
+              <div id="cover-picker">
+                <input type="file" id="cover-file" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="Choose a cover image" hidden>
+                <button type="button" id="cover-drop">
+                  <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+                  <strong>Choose an image</strong>
+                  <span>JPEG, PNG, WebP or GIF up to 3 MB</span>
+                </button>
+                <div class="writer-field" id="cover-address" hidden>
+                  <label for="post-cover">Image link</label>
+                  <input id="post-cover" name="cover_image" type="text" inputmode="url" maxlength="2000" placeholder="https://… or /source-assets/…" aria-describedby="cover-error" autocomplete="off" spellcheck="false">
+                  <p class="detail-error" id="cover-error" role="alert"></p>
+                </div>
+                <div class="detail-actions">
+                  <button type="button" id="cover-article" aria-controls="cover-choices" aria-expanded="false">Use article image</button>
+                  <button type="button" id="cover-link" aria-controls="cover-address" aria-expanded="false">Paste image link</button>
+                  <button type="button" id="cover-cancel" hidden>Cancel</button>
+                </div>
+                <div id="cover-choices" role="group" aria-label="Images in this article" hidden></div>
+              </div>
+              <div id="cover-photo" hidden>
+                <img id="cover-preview" alt="" referrerpolicy="no-referrer">
+                <p class="field-hint" id="cover-unavailable" hidden>Preview unavailable. Check the image link or allow time for a new upload to appear.</p>
+                <div id="cover-confirm" hidden>
+                  <p class="field-hint" id="cover-warning">Uploading makes this image public, even while your draft is private. Removing a cover leaves its uploaded file online.</p>
+                  <div class="detail-actions">
+                    <button type="button" id="cover-upload" aria-describedby="cover-warning">Upload cover</button>
+                    <button type="button" id="cover-discard">Cancel</button>
+                  </div>
+                </div>
+                <div class="detail-actions" id="cover-actions">
+                  <button type="button" id="cover-replace">Replace</button>
+                  <button type="button" id="cover-remove">Remove</button>
+                </div>
+              </div>
+              <p id="cover-status" class="media-status" role="status"></p>
+              <div id="cover-info" hidden>
+                <div class="writer-field">
+                  <label for="post-cover-alt">Describe this image <span class="field-optional">Required</span></label>
+                  <input id="post-cover-alt" name="cover_alt" type="text" maxlength="240" placeholder="What does the picture show?" aria-describedby="cover-alt-hint cover-alt-error">
+                  <p class="field-hint" id="cover-alt-hint">This helps readers who use screen readers.</p>
+                  <p class="detail-error" id="cover-alt-error" role="alert"></p>
+                </div>
+                <details id="cover-notes">
+                  <summary>Caption and credit <span class="field-optional">Optional</span></summary>
+                  <div class="writer-field"><label for="post-cover-caption">Caption</label><input id="post-cover-caption" name="cover_caption" type="text" maxlength="500"></div>
+                  <div class="writer-field"><label for="post-cover-credit">Image credit</label><input id="post-cover-credit" name="cover_credit" type="text" maxlength="300"></div>
+                </details>
+              </div>
               <input name="cover_width" type="hidden"><input name="cover_height" type="hidden"><input name="cover_srcset" type="hidden"><input name="cover_sizes" type="hidden">
             </details>
             <details class="writer-seo-panel writer-media-tools" id="seo-settings">
-              <summary><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg>Search &amp; article URL</summary>
-              <p class="field-hint">Search previews are illustrative. Search engines may choose different titles or snippets.</p>
-              <div class="writer-field"><label for="post-seo-title">Search title <span class="field-optional">Optional</span></label><input id="post-seo-title" name="seo_title" type="text" maxlength="180" placeholder="Uses your article title when blank"></div>
-              <div class="writer-field"><label for="post-seo-description">Search description <span class="field-optional">Optional</span></label><textarea id="post-seo-description" name="seo_description" rows="3" maxlength="500" placeholder="Describe what readers will learn"></textarea></div>
-              <div class="writer-field"><label for="post-slug">Article URL ending</label><input id="post-slug" name="slug" type="text" maxlength="100" placeholder="generated-from-your-title" aria-describedby="slug-help"><p class="field-hint" id="slug-help">Choose a short descriptive URL for a new article. Published article addresses stay fixed.</p></div>
-              <label class="writer-checkbox"><input id="post-toc" name="toc" type="checkbox" checked> Show a table of contents</label>
-              <input name="last_modified_at" type="hidden">
-              <div class="search-preview"><span id="search-url">https://ilyasferozi.me/blogs/your-article/</span><h3 id="search-title">Your article title</h3><p id="search-description">Your description will appear here.</p></div>
+              <summary>
+                <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+                <span>Search preview<small id="search-hint">Based on your article</small></span>
+                <span class="detail-state" id="search-state">Automatic</span>
+              </summary>
+              <div class="search-preview" data-portfolio-title="{{ site.title | escape }} · International Relations">
+                <span id="search-site"></span>
+                <h3 id="search-title"></h3>
+                <p id="search-description"></p>
+              </div>
+              <p class="field-hint">Search engines may display different text.</p>
+              <div class="detail-actions">
+                <button type="button" id="search-customize" aria-expanded="false" aria-controls="search-fields">Customize search preview</button>
+              </div>
+              <div id="search-fields" hidden>
+                <div class="writer-field"><label for="post-seo-title">Search title</label><input id="post-seo-title" name="seo_title" type="text" maxlength="180" placeholder="Use article title"></div>
+                <div class="writer-field"><label for="post-seo-description">Search description</label><textarea id="post-seo-description" name="seo_description" rows="3" maxlength="500" placeholder="Use introduction or article excerpt"></textarea></div>
+                <div class="detail-actions"><button type="button" id="search-reset">Reset to automatic</button></div>
+              </div>
+              <div class="article-link">
+                <strong>Article link</strong>
+                <div class="detail-actions">
+                  <button type="button" id="link-edit" aria-controls="link-fields" aria-expanded="false">Edit</button>
+                  <button type="button" id="link-copy">Copy</button>
+                </div>
+                <span id="search-url"></span>
+              </div>
+              <p id="link-status" class="media-status" role="status"></p>
+              <p id="link-help" class="field-hint"></p>
+              <div id="link-fields" hidden>
+                <div class="writer-field">
+                  <label for="post-slug">Link ending</label>
+                  <input id="post-slug" name="slug" type="text" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="slug-help slug-error">
+                  <p class="field-hint" id="slug-help">Spaces become hyphens. Leave blank to use your title.</p>
+                  <p class="detail-error" id="slug-error" role="alert"></p>
+                </div>
+                <div class="detail-actions"><button type="button" id="link-reset">Use article title</button></div>
+              </div>
             </details>
+            <label class="toc-setting" for="post-toc">
+              <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg>
+              Show table of contents
+              <input id="post-toc" name="toc" type="checkbox" role="switch" checked>
+            </label>
+            <input name="last_modified_at" type="hidden">
           </div>
         </section>
         <section class="writer-preview" id="writer-preview" hidden>

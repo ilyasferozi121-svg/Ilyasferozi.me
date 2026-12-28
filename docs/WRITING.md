@@ -9,7 +9,7 @@ Open **Perspectives** from the portfolio, choose **Sign in** and select **Contin
 Choose **New draft** or open a draft from **Library**. Use **Next** and **Back** or select a numbered step to switch pages. Your draft stays open as you move.
 
 1. **Write** your title and article. Open **Full-screen editor** for visual formatting and image uploads.
-2. On **Details**, choose a **Primary domain** above **Tags**. You can also edit the introduction, date, cover image and search settings.
+2. On **Details**, choose a **Primary domain** above **Tags**. Your title and text supply the search preview and article link automatically. You can skip the cover and search settings.
 3. **Preview** shows the formatted article. Return to **Write** or **Details** to make changes.
 4. **Publish** shows where the article will appear and runs the checks. Choose **Publish article** or **Update article** to queue it. If a field needs attention, the desk opens its page and focuses it.
 
@@ -79,7 +79,7 @@ Use a References section when appropriate. Include original sources, dates, and 
 | Cooperation | Primary sources |
 ```
 
-The published page builds an optional contents list from at least two section headings, provides accessible footnotes and horizontally scrollable tables, and suggests related articles. Disable the contents option for short articles when appropriate.
+The published page builds an optional contents list from at least two section headings, provides accessible footnotes and horizontally scrollable tables, and suggests related articles. Use **Details → Show table of contents** to turn it off for short articles.
 
 ### Pictures, captions, and covers
 
@@ -87,7 +87,13 @@ Use **Write → Full-screen editor → Insert image** to upload a PNG, JPEG, GIF
 
 **Images can become public before the article.** Removing an image from the draft leaves its uploaded file in place. Never upload confidential images.
 
-For an existing picture, use **More tools → Picture** on **Write**. Enter an HTTPS image URL or a site path beginning with `/` and add descriptive alternative text. To set a cover, open **Details → Cover image** and enter the image address and description. You can also add a cover caption and credit there.
+For an existing picture, use **More tools → Picture** on **Write**. Enter an HTTPS image URL or a site path beginning with `/` and add descriptive alternative text. To set an optional cover, open **Details → Cover image**.
+
+- **Choose an image** opens the file picker. You can also drop a picture onto the same area. Review the local preview, then select **Upload cover** to queue the public file. The same file formats and 3 MB limit apply. An unconfirmed file stays in the current tab and is left out of saved drafts.
+- **Use article image** lets you reuse a picture from the article and its description. This option appears when your article contains a Markdown picture.
+- **Paste image link** accepts an HTTPS address or a site path starting with `/`.
+
+Describe the image for readers who use a screen reader. Open **Caption and credit** to add a visible caption or name the source. **Replace** changes the picture. **Remove** clears the cover and its description, caption and credit from this draft.
 
 To caption a picture in the article, add an emphasized paragraph immediately after the image.
 
@@ -101,7 +107,10 @@ Some existing images include inline kramdown attributes with dimensions and resp
 
 ## Search appearance and publishing
 
-Open **Details → Search & article URL** to add a search title, a unique description and a readable URL ending for a new article. The visible article title and introduction remain separate. Search and social previews are illustrative: Google and social platforms decide the actual appearance and may choose other text or cache older images. There is no guaranteed title/description character cutoff or preferred article word count.
+Open **Details → Search preview** to see the article title, introduction and link together. If you skip the introduction, the desk uses an excerpt. Search engines may display different text.
+
+- Choose **Customize search preview** to change the search title or description. The article heading and introduction stay the same. **Reset to automatic** clears both search overrides.
+- For a new article, **Edit** changes the link ending. **Use article title** returns to the generated link. Published addresses stay fixed. **Copy** copies the full address, which will work after publication.
 
 Choose a clear, descriptive title and slug, write an accurate description, use a logical heading hierarchy, link to relevant pages, and describe informative images. Run publishing checks for metadata, headings, image descriptions, references, and internal links. External links require manual verification; a browser cannot reliably inspect every other site. Review spelling, source accuracy, and the publishing reminders before submitting. Checks help catch omissions and do not promise rankings.
 
