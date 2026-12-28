@@ -24,9 +24,16 @@ layout: perspectives
       {% if page.experience and page.experience != '' %}<h2>Experience</h2><p>{{ page.experience | escape | newline_to_br }}</p>{% endif %}
     </div>
     <section><h2>Published writing</h2>
+      {% assign journal = site.perspectives_url | default: '/perspectives' %}
       {% assign articles = site.posts | where: 'author_handle', page.handle %}
       {% for post in articles %}
-      <a class="author-publication" href="{{ post.url | relative_url }}"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%d %B %Y' }}</time><strong>{{ post.title | escape }}</strong>{{ post.description | escape }}</a>
+      <article class="author-publication">
+        {% include story-domain.html post=post %}
+        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%d %B %Y' }}</time>
+        <h3><a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a></h3>
+        {{ post.description | escape }}
+        {% include story-tags.html post=post %}
+      </article>
       {% else %}<p class="muted">No articles published yet.</p>{% endfor %}
     </section>
   </div>

@@ -107,3 +107,38 @@
   .desk-picture-adjust { gap: 8px; }
   .desk-author-heading .desk-portrait { width: 48px; height: 48px; }
 }
+
+/* Shared by the writing desk, full-screen details and editorial review. */
+.article-topics { min-width:0; margin-bottom:18px; }
+.article-topics label[for="article-tag"] { margin-bottom:6px; }
+.article-topics select {
+  display:block; width:100%; margin-top:6px; padding:11px;
+  color:var(--ink); font:400 1rem/1.55 var(--sans); background:#fff;
+  border:1px solid #a4b3b1; border-radius:5px;
+}
+.article-topics .topic-entry { display:flex; gap:8px; }
+.article-topics .topic-entry input { margin:0; min-width:0; }
+.article-topics .topic-entry button {
+  flex:none; padding:6px 15px; cursor:pointer; border:1px solid var(--teal); border-radius:5px;
+  color:var(--teal); background:white; font:600 .9rem var(--sans);
+}
+.article-topics .topic-entry button:disabled { opacity:.55; cursor:default; }
+.article-topics .topic-count, .article-topics .topic-retired {
+  display:block; margin-top:6px; font:400 .82rem/1.55 var(--sans); color:var(--muted);
+}
+.article-topics .topic-retired[hidden] { display:none; }
+.article-topics .topic-error, .article-topics .topic-retired { color:#973e20; }
+.topic-picked, .topic-options { display:flex; flex-wrap:wrap; gap:6px; }
+.topic-picked:not(:empty) { margin-bottom:9px; }
+.topic-options:not(:empty) { margin-top:9px; }
+.article-topics :is(.topic-picked, .topic-options) button {
+  min-height:34px; max-width:100%; padding:5px 10px; cursor:pointer; border:1px solid #c0d1ca;
+  border-radius:5px; font:500 .84rem/1.35 var(--sans); color:var(--teal); background:white;
+  overflow-wrap:anywhere; white-space:normal;
+}
+.article-topics .topic-picked button { background:#e7efea; border-color:#a5bfb5; font-weight:600; }
+.article-topics button:hover:not(:disabled) { border-color:var(--teal); background:#eff3f1; }
+.article-topics :is(button, input, select):focus-visible { outline:2px solid var(--teal); outline-offset:1px; }
+@media (pointer:coarse) {
+  .article-topics :is(.topic-picked, .topic-options) button { min-height:44px; }
+}

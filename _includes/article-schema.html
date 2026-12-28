@@ -17,6 +17,7 @@
   "headline": {{ page.title | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }},
   "description": {{ search_description | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }},
   {% if page.author_handle or page.author_credit %}
+  {% if page.domain %}"articleSection": {{ page.domain | jsonify | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }},{% endif %}
   "publisher": {"@type":"Organization","name":"Perspectives","url":{{ journal | append: '/' | absolute_url | jsonify }}},
   "copyrightHolder": {"@id": {{ person_id | jsonify }}},
   {% endif %}

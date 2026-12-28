@@ -1,8 +1,9 @@
-import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=13';
-import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=5';
+import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=14';
+import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=6';
 import { publisherState, mayEditArticle } from './account-model.js?v=3';
-import { mountAccount } from './account-session.js?v=8';
-import { digest, Problem, validate } from './contributor-data.js?v=6';
+import { mountAccount } from './account-session.js?v=9';
+import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=7';
+import { articleTopics } from './article-topics.js?v=1';
 
 const $ = id => document.getElementById(id);
 const view = $('workspace');
@@ -191,14 +192,14 @@ function securitySettings() {
   if (desk.unified) {
     // A named permission indicates the rules version. Only a full comparison
     // can confirm that every rule and the owner ID match the template.
-    const status = el('p','Checking for the independent review update…');
+    const status = el('p','Checking for article domain and independent review rules…');
     status.setAttribute('role','status');
     box.append(status);
-    read(desk,'deskCheck','independentReview').then(() => {
-      status.textContent = 'Independent review update detected. Compare the full rules below to verify them.';
+    Promise.all(['independentReview','articleDomains'].map(key => read(desk,'deskCheck',key))).then(() => {
+      status.textContent = 'Article domain and independent review rules detected. Compare the full rules below to verify them.';
     }, error => {
       status.textContent = error.code === 'permission-denied'
-        ? 'Update Firestore for independent review. Back up your published rules, then open Check Firestore rules below and copy the owner rules into Firebase.'
+        ? 'Update Firestore for article domains and independent review. Back up your published rules, then open Check Firestore rules below and copy the owner rules into Firebase.'
         : 'Could not check the rules version. Compare your published rules below.';
     });
   }
@@ -256,6 +257,10 @@ function editFields(title,data,fields,save) {
   const form = panel(title);
   const inputs = {};
   for (const [key,label] of Object.entries(fields)) {
+    if (key === 'topics') {
+      Object.assign(inputs, articleTopics(form, data));
+      continue;
+    }
     const input = el(['body','bio','summary','education','experience'].includes(key) ? 'textarea' : 'input');
     input.value = data[key] || '';
     if (input.tagName === 'TEXTAREA') input.rows = key === 'body' ? 14 : 4;
@@ -346,8 +351,27 @@ async function articles() {
       await enqueue(desk,'delete',{path,sha,confirm:path.slice(7)});
       location.hash='queue';
     },'btn danger'));
-    return row(post.textContent,post.dataset.credit,...actions);
-  }),'Search title or author');
+    return row(post.textContent,[post.dataset.credit,guest?.data.domain,parseTags(guest?.data.topics).join(', ')].filter(Boolean).join(' · '),...actions);
+  }),section === 'guest-articles' ? 'Search by title, author, domain or tag' : 'Search title or author');
+}
+function domainSettings() {
+  const box = panel('Article domains');
+  const {domains:previous} = JSON.parse($('article-taxonomy').textContent);
+  const label = el('label','Available domains, one per line');
+  const input = el('textarea');
+  input.rows = Math.min(10, previous.length + 1);
+  input.value = previous.join('\n');
+  label.append(input);
+  box.append(el('p','Authors choose one domain. Removing a domain keeps it on existing articles. Changes appear after publication.'),
+    label, button('Queue domain changes',async () => {
+      const domains = validateDomains(input.value.split('\n').filter(name => name.trim()));
+      if (JSON.stringify(domains) === JSON.stringify(previous)) return status('No domain changes to publish.');
+      const retired = previous.filter(name => !domains.includes(name));
+      if (retired.length && !confirm('Remove these choices for new submissions?\n\n'+retired.join('\n'))) return;
+      await enqueue(desk,'domains',{previous,domains});
+      location.hash = 'queue';
+    },'btn'));
+  return box;
 }
 function queuePanel(jobs, compact = false) {
   const box = panel(compact?'Recent publications':'Publishing queue');
@@ -371,10 +395,10 @@ function queuePanel(jobs, compact = false) {
   if (!jobs.length) box.append(el('p','No publication requests yet.'));
   for (const job of jobs.slice(0,compact?5:50)) {
     const title = {article:'Article',review:'Approved submission',delete:'Article removal',picture:'Picture',
-      profile:'Profile update',remove:'Profile removal',guest:'Contributor article'}[job.kind];
+      profile:'Profile update',remove:'Profile removal',guest:'Contributor article',domains:'Article domains'}[job.kind];
     const p = job.payload;
     const label = p.values?.title || p.data?.title || p.data?.name || p.path?.split('/').pop();
-    const retry = job.state === 'failed' && !['review','picture'].includes(job.kind) &&
+    const retry = job.state === 'failed' && !['review','picture','domains'].includes(job.kind) &&
       job.actor === desk.user.id && (desk.user.owner || !['article','delete','guest'].includes(job.kind));
     box.append(row(title+(label?' · '+label:''),[date(job.created),job.message].filter(Boolean).join(' · '),
       badge(job.state), job.commit && job.state !== 'processing' && link('Commit',repo+'/commit/'+job.commit,'quiet'),
@@ -428,7 +452,7 @@ async function pageContent() {
       await saveSettings(desk,applications.checked,articles.checked);
       status('Settings saved.');
     },'btn'));
-    const panels = [box, securitySettings()];
+    const panels = [box, domainSettings(), securitySettings()];
     if (desk.user.owner) panels.push(repositorySettings());
     return panels;
   }

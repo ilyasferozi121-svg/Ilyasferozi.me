@@ -1,7 +1,8 @@
-import { Problem, validate, validPhoto } from './contributor-data.js?v=6';
-import { friendlyGoogleError } from './contributor-firebase.js?v=13';
-import { read } from './desk-access.js?v=5';
-import { mountAccount } from './account-session.js?v=8';
+import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=7';
+import { friendlyGoogleError } from './contributor-firebase.js?v=14';
+import { read } from './desk-access.js?v=6';
+import { mountAccount } from './account-session.js?v=9';
+import { articleTopics } from './article-topics.js?v=1';
 import { labels } from './account-model.js?v=3';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
@@ -21,7 +22,7 @@ const profileFields = [
 ];
 const postFields = [
   ['title', 'Title', 140], ['summary', 'Summary', 400, 3],
-  ['topics', 'Topics, separated by commas', 150], ['body', 'Article', 40000, 16]
+  ['domain', 'Primary domain'], ['topics', 'Tags'], ['body', 'Article', 40000, 16]
 ];
 
 const management = byId('desk-manage');
@@ -111,7 +112,7 @@ function download(filename, data) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function fieldForm(fields, data, editable) {
+function fieldForm(fields, data, editable, reviewTopics) {
   const form = node('form', '', 'desk-form');
   form.method = 'post';
   form.addEventListener('submit', e => e.preventDefault());
@@ -123,13 +124,23 @@ function fieldForm(fields, data, editable) {
     }
   }
   for (const [name, label, max, rows] of fields) {
+    if ((editable || reviewTopics) && name === 'domain') {
+      form.id = 'article-form';
+      articleTopics(form, data);
+      if (reviewTopics) work.append(form, node('p', 'Changes to the domain and tags apply only when you approve this article.', 'desk-note'));
+      continue;
+    }
+    if ((editable || reviewTopics) && name === 'topics') continue;
     if (!editable) {
       if (name === 'body' && data.body) {
         const preview = node('article', '', 'room-prose guest-reading');
         preview.innerHTML = articleBody(data.body);
         for (const a of preview.querySelectorAll('a')) { a.rel = 'noopener noreferrer'; a.target = '_blank'; }
         work.append(node('h3', label), preview);
-      } else if (data[name]) work.append(node('h3', label), node('p', data[name], 'desk-reading'));
+      } else if (data[name]) {
+        const value = name === 'topics' ? parseTags(data[name]).join(', ') : data[name];
+        work.append(node('h3', label), node('p', value, 'desk-reading'));
+      }
       continue;
     }
     const required = ['name', 'headline', 'bio', 'title', 'summary', 'body'].includes(name);
@@ -167,7 +178,10 @@ function show(item) {
     'Your picture and profile details will be public after approval. Leave out private information.', 'desk-note'));
 
   const article = editable && !profile ? unpackPictures(item.data.body || '') : null;
-  const form = fieldForm(fields, article ? { ...item.data, body: article.text } : item.data, editable);
+  const reviewTopics = admin && !profile && item.status === 'pending' && item.uid !== state.user.id &&
+    !item.restricted && desk.canPublish;
+  const form = fieldForm(fields, article ? { ...item.data, body: article.text } : item.data, editable, reviewTopics);
+  if (editable || reviewTopics) form.addEventListener('input', () => { dirty = true; });
   function formData() {
     const data = Object.fromEntries(new FormData(form));
     if (article) {
@@ -178,7 +192,6 @@ function show(item) {
   }
   const actions = node('div', '', 'actions');
   if (editable) {
-    form.addEventListener('input', () => { dirty = true; });
     const saveItem = async submit => {
       const current = desk;
       const data = validate(item.kind, formData(), submit);
@@ -195,12 +208,12 @@ function show(item) {
         if (busy || !desk) return;
         const current = desk;
         try {
-          const { openWritingRoom } = await import('./writing-room.js?v=4');
+          const { openWritingRoom } = await import('./writing-room.js?v=5');
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = 'Saved to your account';
           let saved = false;
           closeRoom = openWritingRoom({
-            fields: Object.fromEntries(['title','summary','topics','body'].map(name => [name, form.elements.namedItem(name)])),
+            fields: Object.fromEntries(postFields.map(([name]) => [name, form.elements.namedItem(name)])),
             savedLabel, initialDirty: dirty, pictures: article.pictures, articlePicture,
             async save() {
               try { await saveItem(false); }
@@ -266,6 +279,7 @@ function show(item) {
     else work.append(note);
     const decide = action => {
       if (action !== 'approved' && !feedback.value.trim()) return notify('Add feedback first.', true);
+      if (action === 'approved' && reviewTopics && !form.reportValidity()) return;
       if (action === 'approved' && !confirm('Approve and publish this ' + heading.toLowerCase() + '?')) return;
       if (action === 'declined' && !confirm('Decline this submission?')) return;
       run(async () => {
@@ -279,8 +293,10 @@ function show(item) {
           catch { throw new Problem(400, 'An article image cannot be displayed. Request a replacement before approving.'); }
         }
         if (current !== desk) return '';
-        await current.review(item, action, feedback.value);
+        if (action === 'approved' && reviewTopics) await current.review(item, action, feedback.value, formData());
+        else await current.review(item, action, feedback.value);
         if (current !== desk) return '';
+        dirty = false;
         state.items = state.items.filter(row => row !== item);
         render();
         return action === 'approved' ? 'Approved and queued. Follow progress in the dashboard.' : 'Decision sent to the author.';

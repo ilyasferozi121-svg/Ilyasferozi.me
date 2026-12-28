@@ -1,4 +1,4 @@
-import { digest, Problem } from './contributor-data.js?v=6';
+import { digest, Problem, validate } from './contributor-data.js?v=7';
 
 export const configFromPage = () => JSON.parse(document.getElementById('desk-firebase-config').textContent);
 export const roleError = () => new Problem(403, 'This account cannot access the writing desk. Contact the site owner.');
@@ -159,7 +159,7 @@ export async function stagePicture(desk, path, content) {
   return id;
 }
 
-export async function decide(desk, item, action, feedback) {
+export async function decide(desk, item, action, feedback, taxonomy) {
   if (item.uid === desk.user.id) throw new Problem(403, 'Another administrator must review this submission.');
   const ref = documentRef(desk, 'deskSubmissions', item.id);
   return withMail(desk, mail => desk.store.runTransaction(desk.db, async tx => {
@@ -168,7 +168,15 @@ export async function decide(desk, item, action, feedback) {
       throw new Problem(409, 'This version has already been reviewed. Refresh the inbox.');
     const version = row.version + 1;
     const publish = action === 'approved';
-    const event = publish ? addJob(desk, tx, 'review', { id: item.id, version }) : audit(desk, tx, action, item.id);
+    const payload = { id: item.id, version };
+    if (publish && row.kind === 'post') {
+      // Keep the author's submission frozen until the publisher commits the
+      // review. A failed approval must restore the original pending version.
+      const source = taxonomy ?? row.data;
+      const {domain, topics} = validate('post', { ...row.data, domain:source.domain, topics:source.topics }, true);
+      payload.taxonomy = {domain, topics};
+    }
+    const event = publish ? addJob(desk, tx, 'review', payload) : audit(desk, tx, action, item.id);
     tx.update(ref, { version, status: publish ? 'publishing' : action, feedback: feedback.trim(),
       updated: desk.store.serverTimestamp(), event });
     if (mail && !publish) queueMail(desk, tx, action, item.id, { ...row, version, feedback: feedback.trim() });

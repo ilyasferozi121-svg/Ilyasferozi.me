@@ -1,0 +1,12 @@
+{%- assign tag_keys = '' | split: ',' -%}
+{%- capture tag_links -%}
+  {%- for raw_tag in include.post.tags -%}
+    {%- assign tag_name = raw_tag | split: ' ' | join: ' ' -%}
+    {%- assign tag_key = tag_name | downcase -%}
+    {%- unless tag_key == '' or tag_keys contains tag_key -%}
+      {%- assign tag_keys = tag_keys | push: tag_key -%}
+      <a class="story-tag" href="{{ journal }}/articles/?tag={{ tag_name | url_encode | escape }}">{{ tag_name | escape }}</a>
+    {%- endunless -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- if tag_keys.size > 0 %}<div class="tags">{{ tag_links }}</div>{% endif -%}

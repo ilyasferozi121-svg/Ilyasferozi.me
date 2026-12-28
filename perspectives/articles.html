@@ -3,16 +3,47 @@ layout: perspectives
 permalink: /perspectives/articles/
 section: articles
 title: Articles
-description: Essays and commentary by contributing authors at Perspectives, edited by Mohammad Ilyas.
+description: Browse essays and commentary by contributing authors. Choose a domain and combine tags to explore Perspectives.
 ---
-{% include writing.html %}
-<header class="intro"><p class="label">Perspectives</p><h1>Articles</h1></header>
-{% for entry in guest_posts %}
-  {% include story.html post=entry %}
-{% else %}
-<div class="prose">
+{% include discovery.html %}
+<header class="intro">
+  <p class="label">Perspectives</p>
+  <div class="row"><h1>Articles</h1><a href="{{ journal }}/topics/">Browse topics {% include p-icon.html %}</a></div>
+</header>
+<div id="archive-filters" role="group" aria-label="Filter articles" hidden>
+  <div class="archive-fields">
+    <label for="archive-domain">Domain
+      <select id="archive-domain" aria-controls="archive-list">
+        <option value="">All domains</option>
+        {% for domain in reader_domains %}<option value="{{ domain | escape }}">{{ domain | escape }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="archive-tag">Tags
+      <select id="archive-tag" aria-controls="archive-list" aria-describedby="archive-help">
+        <option value="">All tags</option>
+        {% for tag in published_tags %}<option value="{{ tag | escape }}">{{ tag | escape }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <p id="archive-help">Choose a domain, add tags or use both. Articles must match every selected tag.</p>
+  <div id="archive-active"></div>
+  <div class="archive-results">
+    <span id="archive-count" role="status" aria-live="polite" aria-atomic="true"></span>
+    <button type="button" id="archive-clear">Clear filters</button>
+  </div>
+</div>
+<noscript><p>Showing all articles. <a href="{{ journal }}/topics/">Browse by domain or tag</a> on the Topics page.</p></noscript>
+<div id="archive-list">
+  {% for entry in guest_posts %}{% include story.html post=entry %}{% endfor %}
+</div>
+<div id="archive-empty" hidden>
+  <h2>No articles match these filters</h2>
+  <p>Remove a tag or choose a different domain to see more articles.</p>
+</div>
+{% if guest_posts.size == 0 %}
+<div class="archive-invitation">
   <h2>Publish on Perspectives</h2>
   <p>The first articles will appear here after editorial review. Have an idea for an essay on politics, society or international affairs?</p>
   <a class="action" href="{{ journal }}/publish/">Read the guidelines {% include p-icon.html %}</a>
 </div>
-{% endfor %}
+{% endif %}

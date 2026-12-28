@@ -1,12 +1,11 @@
 <header class="intro article-head">
   <a class="label" href="{{ journal }}/articles/">Perspectives · Articles</a>
+  {% include story-domain.html post=page %}
   <h1>{{ page.title | escape }}</h1>
   {% if page.description %}<p>{{ page.description | escape }}</p>{% endif %}
   {% include byline.html post=page %}
   {% if page.last_modified_at %}<small>Updated <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{{ page.last_modified_at | date: '%-d %B %Y' }}</time></small>{% endif %}
-  <div class="tags">
-    {% for tag in page.tags %}<a href="{{ journal }}/topics/#{{ tag | slugify }}">{{ tag | escape }}</a>{% endfor %}
-  </div>
+  {% include story-tags.html post=page %}
 </header>
 {% include post-body.html %}
 <div class="prose closing">

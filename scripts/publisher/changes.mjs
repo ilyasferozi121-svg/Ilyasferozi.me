@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto';
 import '../../assets/js/editor-content.js';
 import '../../assets/js/editor-media.js';
-import { digest, googlePublication, profileFile, submissionData, validHandle, validate } from '../../assets/js/contributor-data.js';
+import { digest, googlePublication, profileFile, submissionData, validHandle, validate, validateDomains } from '../../assets/js/contributor-data.js';
 import { Conflict } from './storage.mjs';
 
 const content = globalThis.IlyasEditorContent;
 const media = globalThis.EditorMedia;
+const domainFile = '_data/domains.json';
+async function currentDomains(snapshot) {
+  return validateDomains(JSON.parse(await snapshot.text(domainFile)));
+}
 const post = /^_posts\/(\d{4}-\d\d-\d\d)-([\p{L}\p{N}_-]+)\.(md|markdown|html)$/u;
 const picture = /^source-assets\/blog\/\d{4}\/(?:0[1-9]|1[0-2])\/[a-f0-9-]{36}(?:-\d{2,5}w)?\.(jpg|png|gif|webp)$/;
 function check(ok, message = 'Invalid publication request.') {
@@ -102,7 +106,14 @@ export async function planChanges(db,snapshot,job,ownerHash) {
   const editor = await privileges(db,actor,ownerHash);
   let changes = [], finish = [], targetSite = 'perspectives', notice;
   if (kind === 'picture') return image(db,snapshot,id,p);
-  if (kind === 'article' || kind === 'delete') {
+  if (kind === 'domains') {
+    const previous = await currentDomains(snapshot);
+    check(JSON.stringify(p.previous) === JSON.stringify(previous),
+      'The domain list changed. Refresh Settings and review the latest list.');
+    const domains = validateDomains(p.domains);
+    check(JSON.stringify(domains) !== JSON.stringify(previous), 'The domain list is unchanged.');
+    changes.push({path:domainFile,text:JSON.stringify(domains,null,2)+'\n'});
+  } else if (kind === 'article' || kind === 'delete') {
     const path = clean(p.path,post);
     expected(snapshot,path,p.sha);
     const original = p.sha ? await snapshot.text(path) : null;
@@ -135,7 +146,19 @@ export async function planChanges(db,snapshot,job,ownerHash) {
     const profile = await db.read('deskProfiles/'+target);
     check(account && !account.data.blocked && !profile?.data.status, 'Author access has changed.');
     check(['profile','post'].includes(row.kind));
-    const data = submissionData(row.kind,edit ? p.data : row.data);
+    // An approval may correct the two classification fields only. Never use
+    // an editor-supplied title, body, byline or author ID in the review job.
+    const source = edit ? p.data : row.data;
+    const taxonomy = !edit && row.kind === 'post' && p.taxonomy;
+    if (row.kind === 'post' && !taxonomy && !source?.domain) {
+      throw new Conflict('Review this article again and choose a domain and tags before publishing.');
+    }
+    const data = submissionData(row.kind, taxonomy
+      ? {...source, domain:taxonomy.domain, topics:taxonomy.topics} : source);
+    if (row.kind === 'post') {
+      check((await currentDomains(snapshot)).includes(data.domain),
+        'Choose a current domain. Refresh the article and try again.');
+    }
     const date = edit ? row.publicationDate || row.updated : row.updated;
     const file = await googlePublication({ ...row,id:p.id,data,updated:{toDate:()=>date} },profile?.data);
     if (row.kind === 'post' && !editor.owner)
@@ -158,7 +181,8 @@ export async function planChanges(db,snapshot,job,ownerHash) {
       data:{handle:file.handle,sha:blobSHA(file.text),data}
     });
     finish.push({path:ref,time:record.time,mask:true,data:{
-      status:'approved',version:row.version+1,updated:new Date(),publicationDate:date,publicationPath:file.path,...(edit && {data})
+      status:'approved',version:row.version+1,updated:new Date(),publicationDate:date,publicationPath:file.path,
+      ...(row.kind === 'post' && {data})
     }});
   } else if (kind === 'profile' || kind === 'remove') {
     const target = uid(p.uid);

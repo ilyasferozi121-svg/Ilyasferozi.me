@@ -2,25 +2,33 @@ name: Perspectives
 subtitle: Independent voices on international affairs, politics and society.
 editor: Mohammad Ilyas
 publish_label: Publish your work
-topics:
-  - name: International Relations
-    text: How states, institutions and people shape world affairs.
+starter_tags: [Pakistan, Balochistan, Diplomacy, China, South Asia, Water Security, Geopolitics, Environmental Security]
+# Optional illustrations and introductions. The current list lives in domains.json.
+domain_details:
+  international-relations:
+    text: Diplomacy, international institutions and cooperation across borders.
     icon: globe
-  - name: Geopolitics
-    text: Power, geography and competition across borders.
+  security-geopolitics:
+    text: How power, geography and conflict shape relations between states.
     icon: compass
-  - name: Diplomacy
-    text: Negotiation, foreign policy and regional cooperation.
-    icon: dove
-  - name: Pakistan
-    text: Politics, policy and social change across the country.
-    icon: star
-  - name: Balochistan
-    text: Local perspectives from the mountains to the Makran coast.
-    icon: peaks
-  - name: Environmental Security
-    text: Climate, water and the politics of shared resources.
+  politics-governance:
+    text: Elections, public policy and the institutions that shape civic life.
+    icon: assembly
+  economy-development:
+    text: Trade, livelihoods and the effects of economic change.
+    icon: growth
+  environment-climate:
+    text: Climate change, water security and the stewardship of shared resources.
     icon: leaf
-  - name: Opinion
-    text: Personal arguments and critical responses to current events.
+  society-culture:
+    text: The languages, traditions and ideas that shape our communities.
     icon: pen
+# Keep incoming bookmarks usable before an article carries one of these tags.
+legacy_topics:
+  - international-relations
+  - geopolitics
+  - diplomacy
+  - pakistan
+  - balochistan
+  - environmental-security
+  - opinion

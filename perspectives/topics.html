@@ -3,42 +3,66 @@ layout: perspectives
 permalink: /perspectives/topics/
 section: topics
 title: Topics
-description: Browse Perspectives by subject, from Balochistan and Pakistan to diplomacy and environmental security.
+description: Explore Perspectives by domain and discover the places and issues covered in published articles.
 ---
-{% include writing.html %}
-<header class="intro"><p class="label">Browse by subject</p><h1>Topics</h1></header>
-{% assign topics = site.data.perspectives.topics | map: 'name' %}
-{% assign keys = '' | split: ',' %}
-{% for topic in topics %}
-  {% assign key = topic | slugify %}
-  {% assign keys = keys | push: key %}
-{% endfor %}
-{% for entry in guest_posts %}
-  {% for tag in entry.tags %}
-    {% assign key = tag | slugify %}
-    {% unless key == '' or keys contains key %}
-      {% assign keys = keys | push: key %}
-      {% assign topics = topics | push: tag %}
-    {% endunless %}
-  {% endfor %}
-{% endfor %}
-{% for topic in topics %}
-  {% assign detail = site.data.perspectives.topics | where: "name", topic | first %}
-  {% assign key = topic | slugify %}
-  <section class="subject" id="{{ key }}">
-    <div><h2>{{ topic | escape }}</h2><p>{{ detail.text }}</p></div>
-    <div>
+{% include discovery.html %}
+<header class="intro">
+  <p class="label">Browse by subject</p>
+  <div class="row"><h1>Topics</h1><a href="{{ journal }}/articles/">All articles {% include p-icon.html %}</a></div>
+</header>
+<section class="block">
+  <div class="row"><h2>Domains</h2><a href="#browse-tags">Jump to tags ↓</a></div>
+  <div class="domain-directory">
+    {% for domain in reader_domains %}
+      {% assign key = domain | slugify %}
+      {% assign detail = site.data.perspectives.domain_details[key] %}
+      {% assign identity = domain | downcase %}
       {% assign matches = 0 %}
-      {% for entry in guest_posts %}
-        {% for tag in entry.tags %}
-          {% assign tag_key = tag | slugify %}
-          {% if tag_key == key %}
-            <a class="subject-link" href="{{ entry.url }}">{{ entry.title | escape }} {% include p-icon.html %}</a>
-            {% assign matches = matches | plus: 1 %}{% break %}
+      {% capture titles %}
+        {% for entry in guest_posts %}
+          {% assign current = entry.domain | split: ' ' | join: ' ' | downcase %}
+          {% if identity == current %}
+            {% assign matches = matches | plus: 1 %}
+            <li><a href="{{ entry.url }}">{{ entry.title | escape }}</a></li>
           {% endif %}
         {% endfor %}
-      {% endfor %}
-      {% if matches == 0 %}<a href="{{ journal }}/publish/">Write on this topic {% include p-icon.html %}</a>{% endif %}
-    </div>
-  </section>
-{% endfor %}
+      {% endcapture %}
+      <section class="domain-entry">
+        <h3><a href="{{ journal }}/articles/?domain={{ domain | url_encode | escape }}">{% include p-icon.html icon=detail.icon %}{{ domain | escape }}</a></h3>
+        {% if detail.text %}<p>{{ detail.text | escape }}</p>{% endif %}
+        {% if matches > 0 %}
+          <details><summary>{{ matches }} {% if matches == 1 %}article{% else %}articles{% endif %}</summary><ul>{{ titles }}</ul></details>
+        {% else %}
+          <a href="{{ journal }}/publish/">Write on this topic {% include p-icon.html %}</a>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+</section>
+<section class="block" id="browse-tags">
+  <div class="row"><h2>Tags</h2><a href="{{ journal }}/articles/">Combine filters {% include p-icon.html %}</a></div>
+  {% assign anchors = 'main,browse-tags,pub-nav,account-panel,desk-firebase-config' | split: ',' %}
+  {% for tag in published_tags %}
+    {% assign key = tag | slugify %}
+    {% assign identity = tag | downcase %}
+    <section class="subject"{% unless key == '' or anchors contains key %} id="{{ key | escape }}"{% assign anchors = anchors | push: key %}{% endunless %}>
+      <h3><a href="{{ journal }}/articles/?tag={{ tag | url_encode | escape }}">{{ tag | escape }} {% include p-icon.html %}</a></h3>
+      <div>
+        {% for entry in guest_posts %}
+          {% for raw_tag in entry.tags %}
+            {% assign current = raw_tag | split: ' ' | join: ' ' | downcase %}
+            {% if current == identity %}
+              <a class="subject-link" href="{{ entry.url }}">{{ entry.title | escape }} {% include p-icon.html %}</a>
+              {% break %}
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </section>
+  {% else %}
+    <p class="muted">Tags will appear here as writers publish their work.</p>
+  {% endfor %}
+  {% for key in site.data.perspectives.legacy_topics %}
+    {% unless anchors contains key %}<span id="{{ key }}" aria-hidden="true"></span>{% endunless %}
+  {% endfor %}
+</section>

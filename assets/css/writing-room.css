@@ -138,3 +138,4 @@ html:has(.writing-room[open]), body:has(.writing-room[open]) { overflow: hidden;
 @media (max-width:560px) {
   .desk-article-head .open-room { padding:11px; font-size:.8rem; }
 }
+.room-reader .room-topics { margin:0 0 14px; color:var(--teal); font:600 .9rem/1.5 var(--sans); }

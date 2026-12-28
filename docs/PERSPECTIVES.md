@@ -11,7 +11,25 @@ Open **Perspectives** from the portfolio and choose **Sign in** in the publicati
 - **Administration** includes settings, accounts, activity and publishing. Only the owner can appoint administrators or see the entire publishing queue. Other administrators see their own jobs.
 - **Authors** manage their photos and profiles, write in the full-screen editor, save private drafts, submit articles and read feedback. New applicants can apply from the same profile page.
 
-The publisher checks the existing article at the requested Git revision before editing or deleting it. A post with an explicit approved `author_handle` or retained `author_credit` belongs to Perspectives. Missing, ambiguous or detached bylines require the owner to make changes. Removing an author while keeping their articles preserves the credit. Topic pages use tags and the homepage topics come from `_data/perspectives.yml`.
+The publisher checks the existing article at the requested Git revision before editing or deleting it. A post with an explicit approved `author_handle` or retained `author_credit` belongs to Perspectives. Missing, ambiguous or detached bylines require the owner to make changes. Removing an author while keeping their articles preserves the credit.
+
+## Article domains and tags
+
+A domain is the article’s primary subject. Tags describe places, people or specific issues. For example, an article about Balochistan’s water supply might use **Environment & Climate** with **Balochistan**, **Pakistan** and **Water Security**.
+
+- **Readers** can choose a domain and add tags on [Articles](https://perspectives.ilyasferozi.me/articles/). An article must match the domain and every selected tag. Click a selected tag to remove it, choose **Clear filters** to start over or copy the address to share the results. [Topics](https://perspectives.ilyasferozi.me/topics/) also works with JavaScript disabled.
+- **Contributors** can save drafts at any stage. In the [writing desk](https://perspectives.ilyasferozi.me/contribute/#new) or the full-screen editor’s **Article details**, pick one domain and add 1–5 tags before submitting. Select a suggestion, press Enter or separate tags with commas. The total limit is 150 characters, including commas. Suggestions come from published Perspectives articles and the starter list in `_data/perspectives.yml`. Drafts stay private.
+- **Editors** can complete or correct these fields when approving older or new submissions. The author’s submitted text stays frozen. Requesting changes or declining leaves the original labels in place. Use **Guest articles → Edit** for published contributor submissions.
+- **Domain changes** go through [Settings → Article domains](https://perspectives.ilyasferozi.me/admin/#settings). Enter one subject per line, then choose **Queue domain changes**. The publisher checks the current list before updating `_data/domains.json`. Removing a choice preserves existing articles and filters. Refresh after deployment before editing the list again. If a pending submission uses a retired domain, choose a current one during review.
+
+Existing article URLs and bylines stay the same. An article without a domain remains visible under All domains and its original tags. The public archive only lists tags used by published articles. A new journal will show **No tags yet** until the first tagged article goes live.
+
+### Activate the update on an existing installation
+
+1. Finish any queued article approvals. Back up your [published Firestore rules](https://console.firebase.google.com/project/my-website-86ff5/firestore/rules). Merge the feature into the source repository and let [Publish Perspectives](https://github.com/ilyasferozi121-svg/Perspectives/actions/workflows/publish.yml) deploy that revision.
+2. Sign in as the owner and open [Settings → Account security](https://perspectives.ilyasferozi.me/admin/?security#settings). Under **Check Firestore rules**, click **Copy owner rules**. The dashboard fills in your owner ID. Never publish the raw template containing `REVIEWER_UID`.
+3. Paste the personalized rules in the default database’s **Rules** editor, preserve any unrelated policies and choose **Publish**. Until this step, old rules reject drafts containing a domain and the new submission format. Refresh Settings, check for the article domain update and compare the published rules.
+4. Reopen the contributor desk and verify a draft with a domain and tags can be saved and reopened. Use the next real submission to check the approval, publication and filter links. No DNS, email or billing changes are needed.
 
 ## Initial setup and recovery
 
@@ -57,6 +75,8 @@ Save and allow up to five minutes. Keep an existing session open and try [signin
 The second workflow checks public main on a ten-minute schedule and skips deployment if the revision is already live. Set up the [backup timer](BACKUP-TIMER.md) to catch missed checks. GitHub can delay scheduled jobs or disable them after prolonged inactivity. Run the workflow manually to publish immediately or re-enable it in Actions. For urgent corrections or removals, check the public URL after both workflows complete.
 
 Run `python3 -B scripts/perspectives/check.py` at the repository root with Python 3.10+, Ruby 3.3 and the Gemfile dependencies installed. It builds temporary fixtures for portfolio articles, guest writing, image references, retained credits, redirects and standalone pages. These fixtures stay outside the production source tree.
+
+Run `python3 -B scripts/perspectives/check-filters.py` with the same bundle, Python Playwright and Chromium to exercise the reader filters, share links, browser history, mobile layout and empty archive. In `scripts/firebase`, run `npm ci` and `npm test` on Node 24 for the local rules and publication tests.
 
 To reproduce the standalone build locally, use a fresh directory for each export.
 

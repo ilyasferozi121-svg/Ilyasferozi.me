@@ -1,5 +1,5 @@
-import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=13';
-import { watchAccess } from './desk-access.js?v=5';
+import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=14';
+import { watchAccess } from './desk-access.js?v=6';
 import { accountFor, quickLinks } from './account-model.js?v=3';
 
 import { deskPath, afterSignIn } from './desk-routes.js';

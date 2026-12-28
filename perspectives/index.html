@@ -4,15 +4,17 @@ permalink: /perspectives/
 section: home
 title: Perspectives
 ---
-{% include writing.html %}
+{% include discovery.html %}
 {% assign lead = guest_posts.first %}
 <section class="lead">
   <div>
     {% if lead %}
       <p class="label">Featured article</p>
+      {% include story-domain.html post=lead %}
       <h1 class="headline"><a href="{{ lead.url }}">{{ lead.title | escape }}</a></h1>
       {% include byline.html post=lead %}
       <p>{{ lead.description | default: lead.excerpt | strip_html | truncatewords: 30 | escape }}</p>
+      {% include story-tags.html post=lead %}
       <a class="action" href="{{ lead.url }}">Read article {% include p-icon.html %}</a>
     {% else %}
       <p class="label">From the editor</p>
@@ -34,10 +36,22 @@ title: Perspectives
 </section>
 {% endif %}
 <section class="block">
-  <div class="row"><h2>Explore topics</h2><a href="{{ journal }}/topics/">All topics {% include p-icon.html %}</a></div>
+  <div class="row"><h2>Explore domains</h2><a href="{{ journal }}/topics/">All topics {% include p-icon.html %}</a></div>
   <div class="topics">
-    {% for topic in site.data.perspectives.topics %}
-      <a href="{{ journal }}/topics/#{{ topic.name | slugify }}">{% include p-icon.html icon=topic.icon %}{{ topic.name }}</a>
+    {% for domain in site.data.domains %}
+      {% assign key = domain | slugify %}
+      {% assign detail = site.data.perspectives.domain_details[key] %}
+      <a href="{{ journal }}/articles/?domain={{ domain | url_encode | escape }}">{% include p-icon.html icon=detail.icon %}{{ domain | escape }}</a>
     {% endfor %}
   </div>
 </section>
+{% if published_tags.size > 0 %}
+<section class="block">
+  <div class="row"><h2>Explore tags</h2><a href="{{ journal }}/topics/#browse-tags">All tags {% include p-icon.html %}</a></div>
+  <div class="tags">
+    {% for tag in published_tags limit:12 %}
+      <a class="story-tag" href="{{ journal }}/articles/?tag={{ tag | url_encode | escape }}">{{ tag | escape }}</a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
