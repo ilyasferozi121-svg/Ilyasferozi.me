@@ -335,7 +335,7 @@ function show(item) {
         if (busy || !desk) return;
         const current = desk;
         try {
-          const { openWritingRoom } = await import('./writing-room.js?v=6');
+          const { openWritingRoom } = await import('./writing-room.js?v=7');
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = 'Saved to your account';
           let saved = false;

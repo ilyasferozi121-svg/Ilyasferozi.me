@@ -1,4 +1,5 @@
 """Run from the portfolio root with Python 3.10+ and the project's Ruby bundle."""
+from html import escape
 from pathlib import Path
 import json
 import os
@@ -33,7 +34,8 @@ with TemporaryDirectory() as tmp:
     source.mkdir()
     for name in ["_data", "_includes", "_layouts", "perspectives", "assets"]:
         shutil.copytree(name, source / name)
-    (source / "_data/domains.json").write_text(json.dumps(["History", "Environment & Climate"]))
+    domains = ["History", "Environment & Climate"]
+    (source / "_data/domains.json").write_text(json.dumps(domains))
     portrait = Path("source-assets/portrait/mohammad-ilyas-profile-96.webp")
     (source / portrait).parent.mkdir(parents=True)
     shutil.copyfile(portrait,source / portrait)
@@ -94,6 +96,7 @@ description: A sample for the test
     library = page(fallback, "blogs")
     assert "Title owner-last" in home and "Title owner-mid" in home and "Title owner-first" not in home
     assert "Title owner-first" in library
+    assert "My Writing · Personal Work" in page(fallback, "blogs/owner-first")
     for slug, author, _ in samples:
         if author:
             assert slug not in home + library + page(fallback, "blogs/owner-mid")
@@ -150,9 +153,14 @@ description: A sample for the test
         assert 'http-equiv="refresh"' not in shell
         for build_dir, prefix in [(fallback, "/perspectives"), (publication, "")]:
             desk = page(build_dir, route)
+            if route == "write":
+                select = re.search(r'<select\b[^>]*id="post-domain"[^>]*>(.*?)</select>', desk, re.S)
+                assert select and 'name="domain"' in select[0] and select.end() < desk.index('id="post-tags"')
+                options = re.findall(r'<option[^>]*value="([^"]*)"[^>]*>\s*([^<]*?)\s*</option>', select[1])
+                assert options == [("", "Choose a domain")] + [(escape(d), escape(d)) for d in domains]
             if route in ("contribute", "admin"):
                 taxonomy = json.loads(desk.split('id="article-taxonomy">', 1)[1].split('</script>', 1)[0])
-                assert taxonomy["domains"] == ["History", "Environment & Climate"]
+                assert taxonomy["domains"] == domains
                 assert {"Coastal Cities", "Research & Policy", "Diplomacy", "Pakistan",
                         "Balochistan", "China", "South Asia", "Water Security", "Geopolitics",
                         "Environmental Security"} <= set(taxonomy["tags"])

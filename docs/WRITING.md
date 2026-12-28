@@ -9,7 +9,7 @@ Open **Perspectives** from the portfolio, choose **Sign in** and select **Contin
 Choose **New draft** or open a draft from **Library**. Use **Next** and **Back** or select a numbered step to switch pages. Your draft stays open as you move.
 
 1. **Write** your title and article. Open **Full-screen editor** for visual formatting and image uploads.
-2. **Details** holds the short introduction, tags, date, cover image and search settings.
+2. On **Details**, choose a **Primary domain** above **Tags**. You can also edit the introduction, date, cover image and search settings.
 3. **Preview** shows the formatted article. Return to **Write** or **Details** to make changes.
 4. **Publish** shows where the article will appear and runs the checks. Choose **Publish article** or **Update article** to queue it. If a field needs attention, the desk opens its page and focuses it.
 
@@ -19,7 +19,7 @@ Choose **Full-screen editor** on **Write** to work on the current draft. The edi
 
 - Select text and tap **Bold**, **Italic** or **Link**. Use the paragraph menu for headings and subheadings. On phones, **More tools** (•••) also holds lists and quotations.
 - Choose **Insert image** beside **Link**. Pick a file or enter an HTTPS image address or site path. Describe the image for readers who use a screen reader. **Upload & insert** queues the image for public release. Tap the image in the visual editor to edit the description, replace the image or remove it from your draft.
-- Use **Article details** for the introduction, tags and publication date. **Preview** shows the article. Select the pen icon to return to writing.
+- Use **Article details** for the introduction, primary domain, tags and publication date. **Preview** shows the article. Select the pen icon to return to writing.
 - The writing desk saves a local copy as you write and syncs it to your private account. **Save draft** or Ctrl/Command+S saves immediately. The footer shows the save status, word count and reading time.
 - **Done** returns to **Write**. **Article details → Continue to details** opens the second page on the desk.
 
@@ -51,6 +51,8 @@ A confirmed deletion removes the article file from `main`. GitHub Pages then reb
 If a response is interrupted or cannot be confirmed, check the `_posts` folder on GitHub before retrying. If a file changed since you opened it, reopen the current article before deciding whether to delete that version.
 
 ## Write and format
+
+Choose one primary domain before publishing a new article. The dropdown uses the same list as the contributor desk, managed under **Settings → Article domains**. You can save a draft before choosing. Older articles can keep their original domain, even if it has since been retired, or stay uncategorized if they had none. Personal articles still appear under **My Writing** on the portfolio.
 
 On **Details**, choose today or an earlier date in Pakistan time. The introduction appears to readers and in article listings. Separate tags with commas to help readers find related articles.
 
@@ -118,6 +120,7 @@ date: 2026-11-18 00:00:00 +0500
 description: "The introduction shown to readers."
 seo_title: "Optional search title"
 seo_description: "An accurate, unique description of this article."
+domain: "International Relations"
 tags: ["Diplomacy", "Research"]
 toc: true
 ---

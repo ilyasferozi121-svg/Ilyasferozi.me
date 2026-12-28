@@ -52,7 +52,7 @@ function guestCredit(text) {
   return null;
 }
 
-function article(snapshot,p,original,created) {
+async function article(snapshot,p,original,created) {
   const [,date,slug,format] = clean(p.path,post).match(post);
   check(format !== 'html');
   const v = p.values;
@@ -60,10 +60,16 @@ function article(snapshot,p,original,created) {
   check(Object.values(v).every(x=>['string','number','boolean'].includes(typeof x)));
   check(v.date === date && new Date(date+'T00:00:00Z').toISOString().startsWith(date)
     && date <= new Date(created.getTime()+18000000).toISOString().slice(0,10), 'Invalid publication date.');
-  check(!content.checkContent(v).some(w=>w.severity === 'error'), 'Run article checks and fix the marked problems.');
   // Repository metadata is trusted only from the exact revision being edited.
   const parsed = original && content.parsePost(original);
   const lines = parsed?.frontmatterLines || [];
+  // Older queued drafts omit domain. Preserve the published selection even
+  // after retirement, and check new choices against the same Git snapshot.
+  if (Object.hasOwn(v,'domain') && (!parsed || v.domain !== parsed.values.domain)) {
+    check(typeof v.domain === 'string' && v.domain && (await currentDomains(snapshot)).includes(v.domain),
+      'Choose a current domain. Refresh the article and try again.');
+  }
+  check(!content.checkContent(v).some(w=>w.severity === 'error'), 'Run article checks and fix the marked problems.');
   if (parsed) check(v.slug === (parsed.values.slug || slug), 'The article URL cannot be changed.');
   else {
     check(slug === v.slug && content.slugify(slug) === slug);
@@ -130,7 +136,7 @@ export async function planChanges(db,snapshot,job,ownerHash) {
       check(p.sha && p.confirm === path.slice(7));
       changes.push({path});
     } else {
-      changes.push(article(snapshot,p,original,created));
+      changes.push(await article(snapshot,p,original,created));
       const assets = changes[0].text.match(/source-assets\/blog\/\d{4}\/\d\d\/[a-f0-9-]{36}(?:-\d+w)?\.(?:jpg|png|gif|webp)/g) || [];
       for (const asset of assets) check(snapshot.files.has(asset),'A picture is still pending. Retry after it is published.');
     }

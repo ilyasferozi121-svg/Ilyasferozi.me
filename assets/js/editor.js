@@ -33,7 +33,8 @@ import { writingSteps } from './writing-steps.js?v=1';
   const repository = 'ilyasferozi121-svg/Ilyasferozi.me';
   const githubBase = `https://github.com/${repository}`;
   const apiOrigin = 'https://api.github.com';
-  const fields = Object.fromEntries(['title', 'date', 'summary', 'tags', 'body', 'cover_image', 'cover_alt', 'cover_caption', 'cover_credit', 'cover_width', 'cover_height', 'cover_srcset', 'cover_sizes', 'seo_title', 'seo_description', 'slug', 'toc', 'last_modified_at'].map(name => [name, form.elements.namedItem(name)]));
+  const fields = Object.fromEntries(['title', 'date', 'summary', 'domain', 'tags', 'body', 'cover_image', 'cover_alt', 'cover_caption', 'cover_credit', 'cover_width', 'cover_height', 'cover_srcset', 'cover_sizes', 'seo_title', 'seo_description', 'slug', 'toc', 'last_modified_at'].map(name => [name, form.elements.namedItem(name)]));
+  const domains = new Set(Array.from(fields.domain.options, option => option.value).filter(Boolean));
   const status = document.querySelector('#draft-status');
   const publishNotice = document.querySelector('#publish-notice');
   const publishButton = document.querySelector('#publish-post');
@@ -84,7 +85,7 @@ import { writingSteps } from './writing-steps.js?v=1';
       if (index === 3) {
         document.querySelector('#publish-title').textContent = fields.title.value.trim() || 'Untitled article';
         document.querySelector('#publish-meta').textContent = [
-          document.querySelector('#preview-date').textContent, document.querySelector('#writing-stats').textContent
+          fields.domain.value, document.querySelector('#preview-date').textContent, document.querySelector('#writing-stats').textContent
         ].filter(Boolean).join(' · ');
         runPublishChecks();
       }
@@ -109,7 +110,7 @@ import { writingSteps } from './writing-steps.js?v=1';
   }
 
   function hasWriting() {
-    return ['title', 'summary', 'tags', 'body', 'cover_image', 'cover_alt', 'seo_title', 'seo_description'].some(name => fields[name].value.trim());
+    return ['title', 'summary', 'domain', 'tags', 'body', 'cover_image', 'cover_alt', 'seo_title', 'seo_description'].some(name => fields[name].value.trim());
   }
 
   function setStatus(message, warning = false) {
@@ -132,9 +133,18 @@ import { writingSteps } from './writing-steps.js?v=1';
     return values;
   }
 
+  // Backups from before the selector stored the domain only in the Markdown header.
+  function previousDomain(lines) {
+    if (!lines.some(line => line.startsWith('domain:'))) return '';
+    try { return content.parsePost(['---', ...lines, '---', ''].join('\n')).values.domain; }
+    catch { return ''; }
+  }
+
   function cleanSource(source) {
     if (!source || !validPostPath(source.path) || !validSha(source.sha) || !Array.isArray(source.frontmatterLines) || source.frontmatterLines.some(line => typeof line !== 'string') || source.frontmatterLines.join('\n').length > 100000) return null;
-    return { path: source.path, sha: source.sha, frontmatterLines: [...source.frontmatterLines], originalValues: cleanValues(source.originalValues), url: typeof source.url === 'string' && source.url.startsWith('/') && !source.url.startsWith('//') ? source.url : '' };
+    const originalValues = cleanValues(source.originalValues);
+    if (source.originalValues?.domain == null) originalValues.domain = previousDomain(source.frontmatterLines);
+    return { path: source.path, sha: source.sha, frontmatterLines: [...source.frontmatterLines], originalValues, url: typeof source.url === 'string' && source.url.startsWith('/') && !source.url.startsWith('//') ? source.url : '' };
   }
 
   function activeDraft() {
@@ -153,7 +163,18 @@ import { writingSteps } from './writing-steps.js?v=1';
       activeId: typeof data.activeId === 'string' ? data.activeId : '',
       drafts: data.drafts.map(item => {
         if (!item || typeof item.id !== 'string' || !/^[\w-]{1,80}$/.test(item.id) || !item.values) throw new Error('A draft in this backup is invalid.');
-        return { id: item.id, values: cleanValues(item.values), updatedAt: typeof item.updatedAt === 'string' && Number.isFinite(Date.parse(item.updatedAt)) ? item.updatedAt : new Date().toISOString(), source: cleanSource(item.source), frontmatterLines: Array.isArray(item.frontmatterLines) && item.frontmatterLines.every(line => typeof line === 'string') && item.frontmatterLines.join('\n').length < 100000 ? item.frontmatterLines : [], revisions: Array.isArray(item.revisions) ? item.revisions.slice(-20).filter(revision => revision && revision.values && Number.isFinite(Date.parse(revision.savedAt))).map(revision => ({ savedAt: revision.savedAt, values: cleanValues(revision.values) })) : [] };
+        const source = cleanSource(item.source);
+        const frontmatterLines = Array.isArray(item.frontmatterLines) && item.frontmatterLines.every(line => typeof line === 'string') &&
+          item.frontmatterLines.join('\n').length < 100000 ? item.frontmatterLines : [];
+        const originalDomain = source?.originalValues.domain ?? previousDomain(frontmatterLines);
+        const restore = values => cleanValues({domain: originalDomain, ...values});
+        const revisions = Array.isArray(item.revisions) ? item.revisions.slice(-20)
+          .filter(revision => revision && revision.values && Number.isFinite(Date.parse(revision.savedAt)))
+          .map(revision => ({ savedAt: revision.savedAt, values: restore(revision.values) })) : [];
+        return {
+          id: item.id, values: restore(item.values), source, frontmatterLines, revisions,
+          updatedAt: typeof item.updatedAt === 'string' && Number.isFinite(Date.parse(item.updatedAt)) ? item.updatedAt : new Date().toISOString()
+        };
       })
     };
   }
@@ -232,11 +253,20 @@ import { writingSteps } from './writing-steps.js?v=1';
     draftGeneration++;
     resetEditorView();
     const values = cleanValues(item.values);
+    currentSource = cleanSource(item.source);
+    // Keep an existing selection visible even if the editorial list has changed.
+    fields.domain.querySelector('[data-retired]')?.remove();
+    if (values.domain && !domains.has(values.domain)) {
+      const retired = new Option(values.domain + ' (retired)', values.domain);
+      retired.dataset.retired = '';
+      fields.domain.add(retired);
+    }
+    fields.domain.required = !currentSource || Boolean(currentSource.originalValues.domain);
+    document.querySelector('#domain-optional').hidden = fields.domain.required;
     for (const [key, field] of Object.entries(fields)) {
       if (field.type === 'checkbox') field.checked = values[key];
       else field.value = values[key];
     }
-    currentSource = cleanSource(item.source);
     unsavedChanges = false;
     renderDraftLibrary(true);
     renderPreview();
@@ -350,7 +380,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     const destination = document.querySelector('#article-destination');
     const publication = guest ? 'Perspectives' : 'My Writing';
     destination.textContent = desk && !canEdit(currentSource?.path) ? 'Private draft · Review required' : 'Publishing to ' + publication;
-    document.querySelector('#preview-publication').textContent = publication;
+    document.querySelector('#preview-publication').textContent = [publication, fields.domain.value].filter(Boolean).join(' · ');
     const origin = guest ? journal : portfolio;
     document.querySelector('#search-url').textContent = origin + (currentSource?.url || articleUrl(null, [], draftValues()));
     const words = fields.body.value.trim() ? fields.body.value.trim().split(/\s+/).length : 0;
@@ -381,8 +411,16 @@ import { writingSteps } from './writing-steps.js?v=1';
     }
   }
 
+  function domainProblem() {
+    const name = fields.domain.value;
+    if (!name) return fields.domain.required ? 'Choose a primary domain in Details.' : '';
+    if (domains.has(name) || name === currentSource?.originalValues.domain) return '';
+    return 'This domain has been retired. Choose a current domain in Details.';
+  }
+
   function validate() {
     fields.date.max = currentSource ? currentSource.originalValues.date : todayInPakistan();
+    fields.domain.setCustomValidity(domainProblem());
     fields.title.setCustomValidity(fields.title.value.trim() ? '' : 'Please give your article a title.');
     fields.body.setCustomValidity(fields.body.value.trim() ? '' : 'Please write your article before continuing.');
     fields.cover_image.setCustomValidity(!fields.cover_image.value.trim() || safeImageUrl(fields.cover_image.value) ? '' : 'Use an HTTPS image URL or a site path beginning with /.');
@@ -436,6 +474,8 @@ import { writingSteps } from './writing-steps.js?v=1';
     const knownPaths = new Set([...document.querySelector('#internal-link-select').options].map(option => option.value));
     knownPaths.add(currentSource?.url || articleUrl(null, [], draftValues()));
     const checks = content.checkContent(draftValues(), { knownPaths, baseUrl: document.querySelector('#search-url').textContent });
+    const problem = domainProblem();
+    if (problem) checks.push({ severity: 'error', message: problem });
     checkList.replaceChildren(...checks.map(check => {
       const item = document.createElement('li');
       item.className = `is-${check.severity === 'error' ? 'error' : 'warning'}`;
@@ -736,6 +776,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     form.reset();
     fields.date.value = todayInPakistan();
     fields.date.max = todayInPakistan();
+    fields.domain.setCustomValidity('');
     fields.title.setCustomValidity('');
     fields.body.setCustomValidity('');
     fields.cover_image.setCustomValidity('');
@@ -1025,7 +1066,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=6');
+      const { openWritingRoom } = await import('./writing-room.js?v=7');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
@@ -1159,14 +1200,14 @@ import { writingSteps } from './writing-steps.js?v=1';
       setPublishMessage('Open a saved draft or add some text before copying.',true);
       return;
     }
-    if (!confirm('Copy the title, summary, tags and article text to a private contributor draft? Check pictures there before submitting. Your original and its settings will stay here.')) return;
+    if (!confirm('Copy the title, summary, domain, tags and article text to a private contributor draft? Check pictures there before submitting. Your original and its settings will stay here.')) return;
     const session = desk;
-    const {title,summary,tags,body} = draftValues();
+    const {title,summary,domain,tags,body} = draftValues();
     setPublishingBusy(true);
     try {
       if (!saveDraft()) throw new Error('Save a local backup before copying this draft.');
       await cloud.flush();
-      const saved = await session.authorView().prepare({kind:'post'}, {title,summary,topics:tags,body}, false);
+      const saved = await session.authorView().prepare({kind:'post'}, {title,summary,domain,topics:tags,body}, false);
       if (desk === session) location.assign('/contribute/#item-' + saved.id);
     } catch (error) {
       if (desk === session) setPublishMessage(error.message,true);
