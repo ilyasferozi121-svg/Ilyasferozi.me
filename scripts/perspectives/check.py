@@ -217,7 +217,7 @@ description: A sample for the test
             assert 'href="/authors/"' in desk
     assert (publication / 'assets/js/desk-routes.js').is_file()
     assert (publication / 'assets/js/article-topics.js').is_file()
-    for module in ("library-index", "writing-details", "writing-library"):
+    for module in ("library-index", "writing-details", "writing-library", "writing-room", "writing-controls", "writing-tools"):
         assert (publication / f"assets/js/{module}.js").is_file()
     for route in ["recover", "assets/js/recovery.js", "blogs/owner-last", "assets/js/contributor-github.js"]:
         assert not (publication / route).exists()

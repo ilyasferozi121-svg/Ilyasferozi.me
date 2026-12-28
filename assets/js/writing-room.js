@@ -1,37 +1,7 @@
-import { createEditor, visualDocument } from './writing/engine.js?v=2';
-import { addPicture, articleBody, articleLength, packPictures, safeLink } from './writing/markdown.js?v=2';
-
-const icons = {
-  image: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 17l5-5 4 4 4-6 5 7M11 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
-  pen: 'M5 19l3.2-.7L20 6.5a1.9 1.9 0 0 0 0-2.7l-.8-.8a1.9 1.9 0 0 0-2.7 0L4.7 14.8 4 19zM14 6l4 4M12 21h9',
-  preview: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  details: 'M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm7 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-1 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
-  save: 'M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM8 3v6h7V3M7 21v-8h10v8',
-  undo: 'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 6 6v2',
-  redo: 'm16 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v2',
-  bold: 'M6 4h7a4 4 0 0 1 0 8H6zm0 8h8a4 4 0 0 1 0 8H6z',
-  italic: 'M10 4h9M5 20h9M15 4 9 20',
-  link: 'M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l2-2',
-  bullets: 'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
-  numbers: 'M10 6h11M10 12h11M10 18h11M3 4l2-1v6M3 9h4M3 15a2 2 0 1 1 3 2l-3 3h4',
-  quote: 'M4 7h6v6c0 4-3 6-6 6l3-6H4zm10 0h6v6c0 4-3 6-6 6l3-6h-3z',
-  divider: 'M3 12h18M7 6h10M7 18h10',
-  code: 'M7 7 2 12l5 5M17 7l5 5-5 5M14 4l-4 16',
-  clear: 'M4 5h14M11 5 7 19m8-5 6 6m-6 0 6-6',
-  more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
-  expand: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
-  source: 'M3 5h18v14H3zM6 15V9l3 3 3-3v6M17 9v6m-2-2 2 2 2-2',
-  close: 'm6 6 12 12M6 18 18 6'
-};
-function icon(target, key = target.dataset.icon) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const path = document.createElementNS(svg.namespaceURI, 'path');
-  for (const [attr, value] of Object.entries({ viewBox:'0 0 24 24', fill:'none', stroke:'currentColor',
-    'stroke-linecap':'round', 'stroke-linejoin':'round', 'stroke-width':key === 'bold' ? 2.8 : key === 'more' ? 3.5 : 1.85, 'aria-hidden':'true' })) svg.setAttribute(attr, value);
-  path.setAttribute('d', icons[key]);
-  svg.append(path);
-  target.prepend(svg);
-}
+import { icons, node, buildControls, blockControls, tagInput } from './writing-controls.js?v=1';
+import { toolPanel, internalLinks, escapeText } from './writing-tools.js?v=1';
+import { createEditor, visualDocument } from './writing/engine.js?v=3';
+import { addPicture, articleBody, articleLength, packPictures, safeLink } from './writing/markdown.js?v=3';
 
 function selection(source) {
   return { from:source.selectionStart, to:source.selectionEnd, text:source.value.slice(source.selectionStart, source.selectionEnd) };
@@ -41,12 +11,63 @@ function insert(source, {from, to}, text) {
   source.focus();
   source.setSelectionRange(from, to);
   // Keep replacements in the native textarea undo stack where supported.
-  if (!document.execCommand('insertText', false, text)) {
+  if (document.activeElement !== source || !document.execCommand('insertText', false, text)) {
     source.setRangeText(text, from, to, 'end');
     source.dispatchEvent(new Event('input'));
   }
   return true;
 }
+function searchSource(source,kind,query,replacement,pictures,warn) {
+  const matches = [];
+  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+  // A guest's #picture-UUID is the only connection to the private image
+  // bytes. Never replace inside image markup, link destinations or note IDs.
+  const text = source.value;
+  const protectedText = text.matchAll(/!\[(?:\\.|[^\]\\\n])*\]\([^\n)]*\)|\]\([^\n)]*\)|#picture-[a-f0-9-]+|\[\^[\w-]+\]/gi);
+  let skip = protectedText.next().value;
+  for (const {index} of text.matchAll(pattern)) {
+    while (skip && index >= skip.index + skip[0].length) skip = protectedText.next().value;
+    if (!skip || index + query.length <= skip.index) matches.push(index);
+  }
+  const current = source.selectionEnd - source.selectionStart === query.length ? matches.indexOf(source.selectionStart) : -1;
+  const result = (index=current,replaced=0) => {
+    const from = matches[index], to = from + query.length;
+    return {count:matches.length,index:index+1,replaced,context:index < 0 ? null : {
+      before:text.slice(Math.max(0,from-55),from), match:text.slice(from,to), after:text.slice(to,to+55)
+    }};
+  };
+  if (!matches.length || kind === 'count') return result();
+  const next = matches.findIndex(pos => pos >= source.selectionEnd);
+  const prev = matches.findLastIndex(pos => pos < source.selectionStart);
+  const index = kind === 'prev' ? (prev<0?matches.length-1:prev) : (next<0?0:next);
+  if (kind === 'all' || kind === 'replace') {
+    const positions = kind === 'all' ? matches : [matches[current<0?index:current]];
+    if (articleLength(text,pictures)+(replacement.length-query.length)*positions.length>source.maxLength) {
+      warn('This change would exceed the article limit.');
+      return result();
+    }
+    const from = positions[0];
+    let to = from;
+    const parts = [];
+    for (const at of positions) {
+      parts.push(text.slice(to,at),replacement);
+      to = at+query.length;
+    }
+    const focused = document.activeElement;
+    const scroller = source.closest('.room-scroller');
+    // Give the textarea focus briefly to keep Replace all as one native undo.
+    scroller.inert = false;
+    try {
+      return result(-1,insert(source,{from,to},parts.join('')) ? positions.length : 0);
+    } finally {
+      scroller.inert = true;
+      focused?.focus({preventScroll:true});
+    }
+  }
+  source.setSelectionRange(matches[index],matches[index]+query.length);
+  return result(index);
+}
+
 function formatSource(source, name) {
   source.focus();
   if (['undo','redo'].includes(name)) { document.execCommand(name); return true; }
@@ -58,13 +79,15 @@ function formatSource(source, name) {
     source.setSelectionRange(range.from + wrap.length, range.from + wrap.length + value.length);
     return true;
   }
+  if (name === 'newParagraph') return insert(source, {from:range.to,to:range.to}, '\n\n');
+  if (name === 'fence') return insert(source, range, '\n\n```\n'+range.text+'\n```\n\n');
   if (name === 'divider') return insert(source, range, '\n\n---\n\n');
   if (name === 'clear') return insert(source, range, range.text.replace(/(\*\*|\*|`)(.+?)\1/g,'$2'));
   range.from = source.value.lastIndexOf('\n', range.from - 1) + 1;
   const end = source.value.indexOf('\n', range.to);
   range.to = end === -1 ? source.value.length : end;
   const text = source.value.slice(range.from, range.to).split('\n').map((line, i) => {
-    const prefix = { heading:'## ', subheading:'### ', paragraph:'', quote:'> ', bullets:'- ', numbers:(i + 1) + '. ' }[name];
+    const prefix = { heading:'## ', subheading:'### ', heading4:'#### ', paragraph:'', quote:'> ', bullets:'- ', numbers:(i + 1) + '. ' }[name];
     return prefix + line.replace(/^(?:#{1,6}|>|[-*]|\d+\.)\s+/, '');
   }).join('\n');
   return insert(source, range, text);
@@ -73,47 +96,44 @@ function formatSource(source, name) {
 // The two desks own authentication, storage, approval and publishing. This
 // view only edits the current form and calls its existing save operation.
 export function openWritingRoom({ fields, save, status, savedLabel, onClose, initialDirty,
-  pictures, articlePicture, safeImageUrl, uploadImage, queuedPictures, publishedImage = src => src }) {
+  history, searchPreview, checkArticle, syncStatus, pictures, articlePicture, safeImageUrl, uploadImage, queuedPictures, publishedImage = src => src }) {
   if (document.querySelector('.writing-room[open]') || !fields.body.isConnected) return;
   const dialog = document.querySelector('#writing-room-template').content.firstElementChild.cloneNode(true);
   const find = selector => dialog.querySelector(selector);
   const action = id => find('[data-action="' + id + '"]');
   const title = find('.room-title'), source = find('.room-source'), mount = find('.room-document');
   const scroller = find('.room-scroller'), reader = find('.room-reader'), bar = find('.room-bar');
-  const info = find('.room-state'), count = find('.room-count'), style = find('select');
-  const details = find('.room-details'), more = find('.room-more'), link = find('.room-link');
-  const imageForm = find('.room-image');
+  const info = find('.room-state'), count = find('.room-count');
+  const details = find('.room-details'), link = find('.room-link'), imageForm = find('.room-image');
+  const left = find('.room-left'), right = find('.room-right'), setup = find('.room-setup');
+  const outline = find('.room-outline'), blocks = find('.room-insert'), block = find('.room-block');
+  const gutter = find('.room-gutter'), bubble = find('.room-selection'), shade = find('.room-shade');
   const address = link.elements.href, label = link.elements.label;
-  const small = matchMedia('(max-width: 740px)');
+  const small = matchMedia('(max-width: 749px)');
+  const compact = matchMedia('(max-width: 1020px)');
+  const narrow = matchMedia('(max-width: 850px)');
   const lifecycle = new AbortController();
   const listen = (el, type, fn) => el?.addEventListener(type, fn, {signal:lifecycle.signal});
   const admin = !!fields.date;
   let editor, raw = false, reading = false, saving = false, range, scroll = 0;
   let changed = initialDirty;
   let enteredFullScreen = false;
-  const buttons = [...dialog.querySelectorAll('[data-command]')];
-  for (const control of dialog.querySelectorAll('[data-icon]')) icon(control);
-  const lists = [['bullets','Bullet list'],['numbers','Numbered list'],['quote','Quotation']].map(([name, text]) => {
-    const item = document.createElement('button');
-    item.title = text;
-    item.dataset.command = name;
-    item.setAttribute('aria-label', text);
-    item.setAttribute('aria-pressed', 'false');
-    icon(item, name);
-    item.append(document.createTextNode(text));
-    buttons.push(item);
-    return item;
-  });
-  function layout() {
-    const target = find(small.matches ? '[data-group=compact]' : '[data-group=lists]');
-    for (const item of lists) {
-      item.lastChild.nodeValue = small.matches ? item.title : '';
-      target.append(item);
-    }
-  }
+  let panel = '', trail = [], lastState = {}, previousHeadings = '', frame;
+  const style = buildControls(dialog,!!history);
+  internalLinks(link);
+  const all = selector => [...dialog.querySelectorAll(selector)];
+  const press = (el, active) => el.setAttribute('aria-pressed', String(active));
+
   function message(text, warning = false) {
     info.textContent = text;
+    info.title = text;
     info.classList.toggle('is-warning', warning);
+    if (warning && panel && !setup.hidden) {
+      let alert = setup.querySelector('[role=alert]');
+      if (!alert) { alert = node('p','','is-warning'); alert.setAttribute('role','alert'); setup.append(alert); }
+      alert.textContent = text;
+      alert.scrollIntoView({block:'nearest'});
+    }
   }
   const warn = text => message(text, true);
   function size(input) {
@@ -126,7 +146,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     const vp = window.visualViewport;
     dialog.style.setProperty('--room-height', (vp?.height || innerHeight) + 'px');
     dialog.style.setProperty('--room-top', (vp?.offsetTop || 0) + 'px');
-    if (!reading) { size(title); if (raw) size(source); }
+    if (!reading) { size(title); if (raw) size(source); scheduleLayout(); }
   }
   function stats() {
     const body = fields.body.value;
@@ -142,70 +162,274 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     changed = true;
     message(admin ? 'Saving…' : 'Unsaved changes');
     if (field === fields.body) stats();
+    if (field === fields.title || field === fields.body) scheduleLayout();
+    if (field !== fields.body || find('.room-seo').open || find('.room-cover')?.open) updateDetails();
   }
   function focusBody() { raw ? source.focus() : editor.focus(); }
-  function reflect(state) {
-    style.value = state.block || 'paragraph';
-    for (const button of buttons) {
-      const name = button.dataset.command;
-      if (name === 'undo' || name === 'redo') button.disabled = !raw && !state[name];
-      else if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', String(!!state[name]));
+  function headings() {
+    if (!raw) return editor?.outline() || [];
+    const rows = [];
+    let fence = '';
+    for (const match of source.value.matchAll(/^ *(?:(`{3,}|~{3,})|(#{1,6})\s+([^\n]+))/gm)) {
+      if (match[1]) fence = fence ? (match[1][0] === fence ? '' : fence) : match[1][0];
+      else if (!fence) rows.push({pos:match.index,level:match[2].length,text:match[3]});
     }
+    return rows;
+  }
+  function jump(pos) {
+    closePanels();
+    if (raw) {
+      source.focus();
+      source.setSelectionRange(pos,pos);
+      const before = source.value.slice(0,pos);
+      const sample = node('div',before+'\u200b','room-source');
+      sample.style.cssText='position:absolute;visibility:hidden;min-height:0;white-space:pre-wrap;overflow-wrap:anywhere';
+      sample.style.width=source.clientWidth+'px';
+      source.after(sample);
+      scroller.scrollTop = source.offsetTop + sample.offsetHeight - 100;
+      sample.remove();
+    } else editor.jump(pos);
+  }
+
+  function renderOutline() {
+    const rows = headings();
+    const serial = JSON.stringify([title.value, rows]);
+    if (previousHeadings === serial) return;
+    previousHeadings = serial;
+    const nav = outline.querySelector('nav');
+    const start = node('button', title.value.trim() || 'Untitled article');
+    start.prepend(node('span','T'));
+    start.onclick = () => { closePanels(); scroller.scrollTop = 0; title.focus(); };
+    nav.replaceChildren(start);
+    for (const {pos,level,text} of rows) {
+      const control = node('button', text || 'Untitled section');
+      control.prepend(node('span','H' + level));
+      control.style.paddingLeft = (10 + Math.min(2,Math.max(0,level-2))*13) + 'px';
+      control.onclick = () => jump(pos);
+      nav.append(control);
+    }
+    if (!rows.length) nav.append(node('p','Add headings to jump between sections.'));
+  }
+
+  function positionTools() {
+    if (!dialog.open || reading) return;
+    const bounds = scroller.getBoundingClientRect();
+    const rect = !raw && !small.matches && editor?.blockRect();
+    gutter.hidden = !rect || rect.top < bounds.top || rect.top + 29 > bounds.bottom;
+    if (!gutter.hidden) {
+      gutter.style.top = (rect.top - bounds.top + scroller.scrollTop) + 'px';
+      gutter.style.left = (rect.left - bounds.left - gutter.offsetWidth - 4) + 'px';
+    }
+    const selected = !raw && !panel && lastState.selected && !lastState.image &&
+      mount.contains(document.activeElement) && editor?.selectionRect();
+    bubble.hidden = !selected || selected.top < bounds.top || selected.top >= bounds.bottom;
+    if (!bubble.hidden) {
+      const y = selected.top - bounds.top;
+      bubble.style.top = (scroller.scrollTop + (y > 54 ? y - 50 : selected.bottom - bounds.top + 5)) + 'px';
+      bubble.style.left = Math.max(3, Math.min(bounds.width - bubble.offsetWidth - 4,
+        selected.left - bounds.left + (selected.width - bubble.offsetWidth)/2)) + 'px';
+    }
+    if (raw || left.hidden) return;
+    const controls = outline.querySelectorAll('nav button');
+    let at = 0;
+    for (const head of mount.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+      if (head.getBoundingClientRect().top > bounds.top + 100) break;
+      at++;
+    }
+    controls.forEach((el,i) => el.classList.toggle('current', i===at));
+  }
+  function scheduleLayout() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      if (!dialog.open) return;
+      renderOutline();
+      positionTools();
+    });
+  }
+  function reflect(state) {
+    lastState = state;
+    style.value = state.block || 'paragraph';
+    for (const el of all('[data-command]')) {
+      const key = el.dataset.command;
+      if (key === 'undo' || key === 'redo') el.disabled = !raw && !state[key];
+      else if (el.hasAttribute('aria-pressed')) press(el,!!state[key]);
+    }
+    for (const el of all('[data-action=link]')) press(el,!!state.link);
+    if (!block.hidden) blockControls(block,state,raw);
+    scheduleLayout();
   }
   function setMode(markdown) {
     const doc = !markdown && visualDocument(fields.body.value, pictures);
     if (!markdown && !doc && raw) { warn('This draft uses advanced Markdown. Keep editing in source view to preserve it.'); return; }
     editor?.destroy();
+    editor = null;
     raw = !doc;
     source.hidden = !raw;
     mount.hidden = raw;
-    action('source').querySelector('span').textContent = raw ? 'Visual editor' : 'Edit Markdown';
+    dialog.classList.toggle('is-markdown',raw);
     if (raw) {
       source.value = fields.body.value;
       size(source);
       reflect({});
-      if (!markdown) message('Markdown view preserves this draft’s advanced formatting.');
+      message(markdown ? 'Markdown view' : 'Markdown view preserves this draft’s advanced formatting.');
     } else {
       editor = createEditor(mount, doc, {
-        pictures, previewImage, openImage,
-        limit: fields.body.maxLength, change: value => sync(fields.body, value), update:reflect, link:openLink, warn
+        pictures, previewImage, openImage, limit: fields.body.maxLength,
+        change: value => sync(fields.body, value), update:reflect, link:openLink, warn,
+        slash: () => { showSide('insert'); blocks.querySelector('input').focus(); }
       });
     }
   }
+
+  function panelState(name) {
+    panel = name;
+    const floating = !setup.hidden || !link.hidden || !imageForm.hidden;
+    const overlay = floating || left.classList.contains('is-open') || right.classList.contains('is-open');
+    shade.hidden = !overlay;
+    dialog.classList.toggle('has-sheet',overlay);
+    const active = trail[0] || name;
+    for (const el of all('.room-bottom button')) press(el,overlay && (el.dataset.action === active ||
+      (active === 'block' && el.dataset.action === 'details')));
+    for (const back of all('[data-action=back]')) back.hidden = !trail.length;
+    for (const el of all('.room-side')) {
+      el.inert = overlay && !el.classList.contains('is-open');
+    }
+    for (const el of [scroller, bar, find('.room-header')]) el.inert = overlay;
+    scheduleLayout();
+  }
   function closePanels() {
-    imageForm.hidden = link.hidden = more.hidden = details.hidden = true;
+    imageForm.hidden = link.hidden = setup.hidden = true;
     selectedFile = preparedImage = null;
     imageFile.value = '';
     showThumbnail(null);
-    action('image').setAttribute('aria-expanded', 'false');
-    action('more').setAttribute('aria-expanded', 'false');
-    action('details').setAttribute('aria-expanded', 'false');
+    left.classList.remove('is-open');
+    right.classList.remove('is-open');
+    trail = [];
+    panelState('');
   }
-  function togglePanel(panel, name) {
-    const opening = panel.hidden;
+  function layout() {
+    if (saving) return;
     closePanels();
-    if (opening) {
-      panel.hidden = false;
-      action(name).setAttribute('aria-expanded', 'true');
-      panel.querySelector(name === 'details' ? 'textarea' : 'button').focus();
+    for (const [el, media] of [[left,compact],[right,narrow]]) {
+      el.hidden = false;
+      press(action(el === left ? 'left':'right'), !media.matches);
     }
+    viewport();
   }
-  function openLink() {
+  function focusMode(active) {
+    dialog.classList.toggle('is-focus',active);
+    press(action('focus'), active);
+    action('focus').querySelector('span').textContent = active ? 'Show panels' : 'Focus';
+    viewport();
+  }
+  function showSide(name, toggle = false) {
+    const isLeft = name === 'outline' || name === 'insert';
+    const side = isLeft ? left : right;
+    const drawer = isLeft ? compact.matches : narrow.matches;
+    const wasOpen = drawer ? side.classList.contains('is-open') : !side.hidden;
+    const hide = toggle && wasOpen && !dialog.classList.contains('is-focus');
     closePanels();
+    focusMode(false);
+    side.hidden = hide;
+    press(action(isLeft?'left':'right'), !hide);
+    if (hide) { viewport(); return; }
+    if (isLeft) {
+      blocks.hidden = name !== 'insert';
+      outline.hidden = !blocks.hidden;
+      const input = blocks.querySelector('input');
+      input.value = ''; input.oninput();
+    } else {
+      details.hidden = name !== 'details';
+      block.hidden = !details.hidden;
+      if (!block.hidden) blockControls(block,lastState,raw);
+    }
+    for (const tab of side.querySelectorAll('.room-tabs [aria-pressed]')) press(tab,tab.dataset.action === name);
+    side.scrollTop = 0;
+    if (drawer) {
+      side.classList.add('is-open');
+      panelState(name);
+      side.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    }
+    viewport();
+  }
+  function openNested(name) {
+    const parents = panel && panel !== name ? [...trail,panel] : trail;
+    closePanels();
+    trail = parents;
+  }
+  function openLink(internal = false) {
+    openNested('link');
     range = raw ? selection(source) : editor.selectedLink();
     address.value = range.href || '';
     label.value = range.text;
+    link.elements.lookup.value = '';
+    link.querySelector('.room-matches').replaceChildren();
     action('unlink').hidden = !range.href;
     address.setCustomValidity('');
     link.hidden = false;
-    (label.value ? address : label).focus();
+    panelState('link');
+    (internal ? link.elements.lookup : label.value ? address : label).focus();
   }
   function command(name) {
     closePanels();
-    if (name === 'link') return openLink();
     if (raw) {
       if (!formatSource(source, name)) warn('Article limit reached.');
     } else editor.command(name);
+  }
+  function addMarkdown(text, options = {}) {
+    if (raw) {
+      const {to} = selection(source);
+      let at = to;
+      if (options.end) {
+        const sections = headings();
+        const refs = sections.find(row => /^references$/i.test(row.text.trim()));
+        const section = sections.find(row => refs && row.pos > refs.pos);
+        const note = source.value.slice(refs?.pos || 0).search(/^\[\^[\w-]+\]:/m);
+        at = Math.min(section?.pos ?? source.value.length, note < 0 ? source.value.length : (refs?.pos || 0) + note);
+        if (!refs) text = '## References\n\n' + text;
+      }
+      const extra = options.inline ? text : '\n\n' + text + '\n\n';
+      const tail = options.append ? '\n\n' + options.append : '';
+      const next = source.value.slice(0,at) + extra + source.value.slice(at) + tail;
+      if (articleLength(next,pictures) > source.maxLength) return warn('The article is too long for this addition.');
+      closePanels();
+      if (tail) insert(source,{from:at,to:source.value.length},next.slice(at));
+      else insert(source,{from:at,to:at},extra);
+      source.setSelectionRange(at+extra.length,at+extra.length);
+    } else {
+      if (!editor.insertMarkdown(text,options)) return warn('Place the cursor in a plain paragraph with enough space and try again. You can also use Markdown view.');
+      closePanels();
+      focusBody();
+    }
+  }
+  function navigate(key, pos) {
+    closePanels();
+    if (pos != null) return jump(pos);
+    if (key === 'body') return focusBody();
+    if (key === 'title') { title.focus(); return; }
+    showSide('details');
+    const target = find('[data-field="'+key+'"]') || (key === 'topics' ? find('#article-tag') : fields[key]);
+    if (!target) return;
+    const section = target.closest('details');
+    if (section) section.open = true;
+    target.focus();
+  }
+  function openTool(name) {
+    openNested(name);
+    const [heading,...children] = toolPanel(name,{
+      fields, raw, insert:addMarkdown, headings:headings(), history, checkArticle, navigate, open:openTool,
+      search:(...args) => raw ? searchSource(source,...args,pictures,warn) : editor.search(...args)
+    });
+    setup.querySelector('h2').textContent = heading;
+    setup.querySelector('[role=alert]')?.remove();
+    setup.querySelector('.room-content').replaceChildren(...children);
+    setup.hidden = false;
+    setup.scrollTop = 0;
+    panelState(name);
+    setup.querySelector('[data-action=close]').focus({preventScroll:true});
+    if (name === 'format') reflect(lastState);
+    if (name === 'find') setup.querySelector('[name=query]').focus();
   }
   function preview() {
     closePanels();
@@ -215,6 +439,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       catch (error) { warn(error.message); return; }
     }
     reading = !reading;
+    dialog.classList.toggle('is-reading',reading);
     action('preview').querySelector('path').setAttribute('d', reading ? icons.pen : icons.preview);
     action('preview').setAttribute('aria-pressed', String(reading));
     action('preview').querySelector('span').textContent = reading ? 'Edit' : 'Preview';
@@ -237,14 +462,20 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       if (admin) {
         window.IlyasEditorContent.renderMarkdown(fields.body.value, body);
         for (const img of body.querySelectorAll('img')) {
-          const url = localUploads.get(img.getAttribute('src'));
+          const url = localUploads.get(img.getAttribute('src')) || queuedPictures?.get(img.getAttribute('src'));
           if (url) img.src = url;
           else if (admin && img.hasAttribute('src')) img.src = publishedImage(img.getAttribute('src'));
         }
       } else body.innerHTML = html;
       if (!fields.body.value.trim()) body.textContent = 'Your article will appear here as you write.';
-      for (const anchor of body.querySelectorAll('a')) { anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
+      for (const anchor of body.querySelectorAll('a:not([href^="#"])')) { anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
       reader.replaceChildren(heading, summary, body);
+      if (admin && safeImageUrl(fields.cover_image.value)) {
+        const image = node('img');
+        image.alt = fields.cover_alt.value;
+        image.src = previewImage(safeImageUrl(fields.cover_image.value));
+        summary.after(image);
+      }
       if (fields.domain) {
         const topics = document.createElement('p');
         topics.className = 'room-topics';
@@ -264,25 +495,28 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     closePanels();
     const focused = document.activeElement;
     saving = true;
-    for (const part of [scroller, bar, find('.room-header')]) part.inert = true;
+    dialog.inert = true;
     message('Saving…');
     try {
       await save();
       changed = false;
-      message(savedLabel);
+      message(syncStatus?.textContent || savedLabel, syncStatus?.classList.contains('sync-error'));
     } catch (error) { warn(error.message || 'Unable to save your draft. Try again.'); }
     finally {
       saving = false;
-      for (const part of [scroller, bar, find('.room-header')]) part.inert = false;
+      dialog.inert = false;
       if (dialog.open && focused?.isConnected) focused.focus({preventScroll:true});
     }
   }
   const observer = new MutationObserver(() => {
-    if (status.classList.contains('is-warning')) warn(status.textContent);
-    else if (status.textContent.startsWith('Draft saved')) { changed = false; message(savedLabel); }
+    if (syncStatus?.classList.contains('sync-error')) warn(syncStatus.textContent);
+    else if (status.classList.contains('is-warning')) warn(status.textContent);
+    else if (syncStatus && syncStatus.textContent !== 'Cloud autosave') {
+      changed = false; message(syncStatus.textContent);
+    } else if (status.textContent.startsWith('Draft saved')) { changed = false; message(savedLabel); }
   });
   function finish(next = false, leaving = false) {
-    if (!dialog.open || saving && !leaving) return;
+    if (!dialog.isConnected || saving && !leaving) return;
     lifecycle.abort();
     observer.disconnect();
     editor?.destroy();
@@ -291,10 +525,10 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     if (enteredFullScreen && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (!leaving) onClose?.(next, changed);
   }
-  layout();
   document.body.append(dialog);
   dialog.showModal();
   if (status) observer.observe(status, { childList:true, characterData:true, subtree:true });
+  if (syncStatus) observer.observe(syncStatus, {childList:true,characterData:true,subtree:true});
   title.maxLength = fields.title.maxLength;
   title.value = fields.title.value;
   source.maxLength = fields.body.maxLength;
@@ -310,11 +544,30 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       input.replaceChildren(...Array.from(field.options, option => option.cloneNode(true)));
       input.required = field.required;
     }
-    input.value = field.value;
+    if (field.type === 'checkbox') input.checked = field.checked;
+    else input.value = field.value;
     if (field.maxLength > 0) input.maxLength = field.maxLength;
+    if (field === fields.summary) {
+      const limit = node('span','','room-limit');
+      input.parentElement.prepend(limit);
+      const showLimit = () => { limit.textContent = input.value.length + ' / ' + input.maxLength; };
+      listen(input,'input',showLimit);
+      showLimit();
+    }
     input.readOnly = field.readOnly;
     if (field.max) input.max = field.max;
-    input.oninput = () => sync(field, input.value);
+    input.oninput = () => {
+      if (field.type === 'checkbox') {
+        field.checked = input.checked;
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        changed = true;
+        message('Saving…');
+      } else {
+        if (field === fields.cover_image) for (const part of ['width','height','srcset','sizes']) fields['cover_'+part].value = '';
+        sync(field,input.value);
+        if (input.value !== field.value) input.value = field.value;
+      }
+    };
   }
   // Reuse the desk controls so the dialog preserves unfinished tag entries.
   // Keep the named fields linked to their original form for in-room saves.
@@ -324,7 +577,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     const marker = document.createComment('Article topics');
     group.before(marker);
     for (const field of [fields.domain, fields.topics]) field.setAttribute('form', form.id);
-    action('next').before(group);
+    find('.room-settings').before(group);
     listen(group, 'input', () => {
       form.dispatchEvent(new Event('input'));
       changed = true;
@@ -332,37 +585,119 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     });
     lifecycle.signal.addEventListener('abort', () => marker.replaceWith(group));
   }
-  action('next').textContent = 'Continue to details';
-  find('.room-next-note').textContent = 'Review your article details on the writing desk.';
-  for (const button of buttons) {
-    button.onmousedown = event => event.preventDefault();
-    button.onclick = () => command(button.dataset.command);
+  function updateDetails() {
+    const snippet = find('.room-snippet');
+    const seo = searchPreview?.();
+    snippet.querySelector('small').textContent = seo?.site || 'Perspectives';
+    snippet.querySelector('strong').textContent = seo?.title || title.value.trim() || 'Article title';
+    snippet.querySelector('p').textContent = seo?.description || fields.summary.value.trim() || fields.body.value.slice(0,160) || 'Your introduction will appear here.';
+    if (!admin) return;
+    const selected = find('.room-covers');
+    const url = safeImageUrl(fields.cover_image.value);
+    const cover = find('.room-cover img');
+    cover.hidden = !url;
+    if (!url) cover.removeAttribute('src');
+    else {
+      const src = previewImage(url);
+      if (cover.getAttribute('src') !== src) cover.src = src;
+    }
+    if (!find('.room-cover').open) return;
+    selected.replaceChildren(new Option('Choose an image',''));
+    const matches = fields.body.value.matchAll(/!\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)/g);
+    for (const [,alt,path] of matches) {
+      const safe = safeImageUrl(path);
+      if (!safe) continue;
+      const option = new Option(alt || path,safe);
+      option.dataset.alt = alt;
+      selected.append(option);
+    }
+    selected.disabled = selected.options.length === 1;
+    if (selected.disabled) selected.options[0].textContent = 'No article images yet';
   }
+  if (admin) {
+    tagInput(find('[data-field=topics]'),fields.topics,sync);
+    find('.room-cover').ontoggle = updateDetails;
+    find('.room-cover img').onerror = event => { event.currentTarget.hidden = true; };
+    find('.room-covers').onchange = event => {
+      const option = event.target.selectedOptions[0];
+      if (!option?.value || option.value === fields.cover_image.value) return;
+      for (const key of ['width','height','srcset','sizes']) fields['cover_'+key].value = '';
+      for (const key of ['cover_caption','cover_credit']) {
+        find('[data-field=' + key + ']').value = '';
+        sync(fields[key],'');
+      }
+      find('[data-field=cover_alt]').value = option.dataset.alt.slice(0,fields.cover_alt.maxLength);
+      sync(fields.cover_alt,find('[data-field=cover_alt]').value);
+      find('[data-field=cover_image]').value = option.value;
+      sync(fields.cover_image,option.value);
+      updateDetails();
+    };
+  }
+  find('.room-seo').ontoggle = updateDetails;
   style.onchange = () => command(style.value);
-  action('details').onclick = () => {
-    if (reading) preview();
-    togglePanel(details, 'details');
+  function dismiss() {
+    if (trail.length) {
+      const from = trail.pop();
+      const parents = trail;
+      closePanels();
+      trail = parents;
+      if (['insert','outline','details','block'].includes(from)) showSide(from);
+      else openTool(from);
+    } else { closePanels(); focusBody(); }
+  }
+  function dispatch(key, el) {
+    switch (key) {
+      case 'close':
+        if (panel) { closePanels(); focusBody(); }
+        else if (el.closest('.room-left')) showSide('outline',true);
+        else showSide('details',true);
+        break;
+      case 'back': dismiss(); break;
+      case 'left': showSide(blocks.hidden?'outline':'insert',true); break;
+      case 'right': showSide(details.hidden?'block':'details',true); break;
+      case 'outline': case 'insert': case 'block': case 'details': showSide(key); break;
+      case 'link': case 'internal': openLink(key === 'internal'); break;
+      case 'image': openImage(); break;
+      case 'next': finish(true); break;
+      case 'cover-upload': finish('cover'); break;
+      case 'done': finish(); break;
+      case 'preview': preview(); break;
+      case 'focus': focusMode(!dialog.classList.contains('is-focus')); break;
+      case 'save': persist(); break;
+      case 'source': closePanels(); setMode(!raw); focusBody(); break;
+      case 'fullscreen':
+        closePanels();
+        (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => { enteredFullScreen = true; }))
+          .catch(() => warn('Your browser could not hide its controls. The editor still fills the window.'));
+        break;
+      default: openTool(key);
+    }
+  }
+  dialog.onmousedown = event => {
+    if (event.target.closest('[data-command],.room-gutter button,.room-selection button,[data-action=save]')) event.preventDefault();
   };
-  action('close-details').onclick = () => { closePanels(); focusBody(); };
-  action('more').onclick = () => togglePanel(more, 'more');
-  action('save').onmousedown = event => event.preventDefault();
-  action('save').onclick = persist;
-  action('done').onclick = () => finish();
-  action('next').onclick = () => finish(true);
-  action('preview').onclick = preview;
-  action('source').onclick = () => { closePanels(); setMode(!raw); focusBody(); };
-  action('fullscreen').hidden = !document.fullscreenEnabled;
-  action('fullscreen').onclick = async () => {
-    closePanels();
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else { await document.documentElement.requestFullscreen(); enteredFullScreen = true; }
-    } catch { warn('Your browser could not hide its controls. The editor still fills the window.'); }
+  dialog.onclick = event => {
+    const el = event.target.closest('button');
+    if (saving || !el || el.disabled || el.onclick) return;
+    if (el.dataset.command) return command(el.dataset.command);
+    const key = el.dataset.action;
+    if (!key) return;
+    if (el.closest('.room-bottom')) {
+      const same = panel === key;
+      closePanels();
+      if (same) { focusBody(); return; }
+    }
+    dispatch(key,el);
   };
-  listen(document, 'fullscreenchange', () => {
-    action('fullscreen').querySelector('span').textContent = document.fullscreenElement ? 'Exit browser full screen' : 'Browser full screen';
-  });
+  shade.onclick = () => { if (!saving) { closePanels(); focusBody(); } };
+  reader.onclick = event => {
+    const href = event.target.closest('a')?.getAttribute('href');
+    if (!href?.startsWith('#')) return;
+    event.preventDefault();
+    reader.querySelector('#'+CSS.escape(href.slice(1)))?.scrollIntoView({block:'start'});
+  };
   const imageFile = imageForm.elements.picture, description = imageForm.elements.description;
+  const caption = imageForm.elements.caption;
   const imageUrl = imageForm.elements.url, thumbnail = find('.room-image-choice img');
   const imageStatus = find('.room-image-status'), submitImage = find('.room-image [type=submit]');
   const localUploads = new Map();
@@ -387,12 +722,13 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     else thumbnail.removeAttribute('src');
   }
   function openImage() {
-    closePanels();
+    openNested('image');
     imageForm.reset();
     originalImage = raw ? null : editor.selectedImage();
     imageRange = raw ? selection(source) : null;
     selectedFile = preparedImage = null;
     description.value = originalImage?.alt || '';
+    caption.value = originalImage?.caption || '';
     showThumbnail(originalImage && previewImage(originalImage.src));
     find('.room-image h2').textContent = originalImage ? 'Edit image' : 'Insert image';
     action('remove-image').hidden = !originalImage;
@@ -401,15 +737,13 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     imageMessage('');
     imageForm.hidden = false;
     imageForm.scrollTop = 0;
-    action('image').setAttribute('aria-expanded', 'true');
+    panelState('image');
     imageFile.focus({ preventScroll:true });
   }
   function cancelImage() {
     closePanels();
     focusBody();
   }
-  action('image').onmousedown = event => event.preventDefault();
-  action('image').onclick = () => imageForm.hidden ? openImage() : cancelImage();
   action('cancel-image').onclick = action('close-image').onclick = cancelImage;
   action('remove-image').onclick = () => {
     editor.removeImage();
@@ -467,9 +801,9 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
     if (saving || submitImage.disabled) return;
     const alt = description.value.trim();
     if (!alt) { imageMessage('Describe the picture first.', true); description.focus(); return; }
-    const markup = src => '\n\n![' + alt.replace(/[\\\[\]*_]/g, '\\$&') + '](' + src + ')\n\n';
+    const markup = src => '\n\n![' + alt.replace(/[\\\[\]*_]/g, '\\$&') + '](' + src + ')\n\n' + (caption.value.trim() ? '*' + escapeText(caption.value) + '*\n\n' : '');
     const check = src => {
-      if (!raw) return editor.checkImage({ src, alt });
+      if (!raw) return editor.checkImage({ src, alt, caption:caption.value.trim() });
       const next = source.value.slice(0, imageRange.from) + markup(src) + source.value.slice(imageRange.to);
       if (articleLength(next, pictures) > source.maxLength) throw new Error('Shorten the article before adding this image.');
     };
@@ -478,7 +812,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       if (selectedFile && preparedImage) {
         if (admin) {
           saving = true;
-          for (const part of [scroller, bar, find('.room-header')]) part.inert = true;
+          dialog.inert = true;
           src = await uploadImage(selectedFile, check, imageMessage);
           if (!src || !dialog.open) return;
           localUploads.set(src, preparedImage);
@@ -491,14 +825,14 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       if (raw) {
         check(src);
         if (!insert(source, imageRange, markup(src))) throw new Error('Article limit reached.');
-      } else editor.insertImage({ src, alt, title: originalImage?.title || null });
+      } else editor.insertImage({ src, alt, caption:caption.value.trim(), title: originalImage?.title || null });
       closePanels();
     } catch (error) {
       imageMessage(error.message || 'The image could not be added. Try again.', true);
       imageStatus.scrollIntoView({block:'nearest'});
     } finally {
       saving = false;
-      for (const part of [scroller, bar, find('.room-header')]) part.inert = false;
+      dialog.inert = false;
       if (dialog.open && imageForm.hidden) focusBody();
     }
   };
@@ -519,36 +853,54 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
       if (!insert(source, range, value)) warn('Article limit reached.');
     } else editor.applyLink(range, text, url);
   };
-  dialog.onpointerdown = event => {
+  function escape() {
     if (saving) return;
-    if (!event.target.closest('.room-float, [data-action="image"], [data-action="more"], [data-action="details"]')) closePanels();
-  };
-  dialog.oncancel = event => {
-    event.preventDefault();
-    if (saving) return;
-    if (!imageForm.hidden || !link.hidden || !more.hidden || !details.hidden) { closePanels(); focusBody(); }
+    if (panel) dismiss();
     else if (reading) preview();
+    else if (dialog.classList.contains('is-focus')) focusMode(false);
     else finish();
+  }
+  dialog.onclose = () => { if (dialog.isConnected) finish(false, saving); };
+  dialog.oncancel = event => {
+    if (!event.cancelable) { finish(); return; }
+    event.preventDefault();
+    escape();
   };
   dialog.onkeydown = event => {
-    if (!event.ctrlKey && !event.metaKey) return;
+    // Native dialogs can stop honoring preventDefault on repeated cancel events.
+    if (event.key === 'Escape' && !event.isComposing) {
+      event.preventDefault();
+      if (!event.repeat) escape();
+      return;
+    }
+    if (saving || event.isComposing || (!event.ctrlKey && !event.metaKey)) return;
     const key = event.key.toLowerCase();
-    if (key === 's') { event.preventDefault(); persist(); return; }
+    if (key === 's') { event.preventDefault(); if (!panel || [left,right].some(el=>el.contains(event.target))) persist(); return; }
+    if (reading || panel) return;
+    if (key === 'f' && event.shiftKey) { event.preventDefault(); openTool('find'); return; }
     if (raw && event.target === source && ['b','i','k'].includes(key)) {
       event.preventDefault();
-      command({b:'bold', i:'italic', k:'link'}[key]);
+      if (key === 'k') openLink();
+      else command(key==='b'?'bold':'italic');
     }
   };
   listen(window, 'pagehide', () => finish(false, true));
   listen(window, 'resize', viewport);
   listen(window.visualViewport, 'resize', viewport);
   listen(window.visualViewport, 'scroll', viewport);
-  listen(small, 'change', layout);
+  listen(scroller,'scroll',scheduleLayout);
+  listen(dialog,'focusin',scheduleLayout);
+  listen(dialog,'focusout',scheduleLayout);
+  for (const media of [small,compact,narrow]) listen(media,'change',layout);
+  const resize = new ResizeObserver(viewport);
+  resize.observe(scroller);
+  lifecycle.signal.addEventListener('abort', () => { resize.disconnect(); cancelAnimationFrame(frame); });
   message(changed ? 'Unsaved changes' : admin ? 'Local draft' : 'Private draft');
   try {
     setMode(false);
     stats();
-    viewport();
+    updateDetails();
+    layout();
     if (title.value) focusBody(); else title.focus();
   } catch (error) {
     finish(false, true);

@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import footnote from 'markdown-it-footnote';
 
 // Only allow web links, local site paths and anchors in contributor content.
 // Disable raw HTML, remote image embedding and automatically detected links.
@@ -11,9 +12,34 @@ export function safeLink(value) {
   } catch { return false; }
 }
 
-export const markdown = new MarkdownIt('commonmark', { html: false, breaks: true, maxNesting: 32 })
-  .disable('autolink');
-markdown.validateLink = safeLink;
+// Share the Kramdown-compatible subset between visual editing, review and
+// publication. Named footnotes survive editing as plain [^id] references.
+export function createMarkdown() {
+  const md = new MarkdownIt('commonmark', { html: false, breaks: true, maxNesting: 32 })
+    .enable('table')
+    .use(footnote)
+    .disable(['autolink', 'footnote_inline']);
+  md.validateLink = safeLink;
+  md.renderer.rules.th_open = (tokens, index, options, env, renderer) => {
+    tokens[index].attrSet('scope', 'col');
+    return renderer.renderToken(tokens, index, options);
+  };
+  // Repeated references share a number, with a distinct return link for each.
+  md.renderer.rules.footnote_caption = (tokens, index) => String(tokens[index].meta.id + 1);
+  md.renderer.rules.footnote_block_open = () =>
+    '<section class="footnotes" aria-label="Footnotes">\n<h2>References</h2>\n<ol class="footnotes-list">\n';
+  // Only validated, embedded JPEGs can become images in a guest post.
+  const renderImage = md.renderer.rules.image;
+  md.renderer.rules.image = (tokens, index, options, env, renderer) => {
+    if (!env.pictures) return renderImage(tokens, index, options, env, renderer);
+    const url = env.pictures.get(tokens[index].attrGet('src'));
+    const alt = md.utils.escapeHtml(imageText(tokens[index]));
+    return url ? '<img src="' + url + '" alt="' + alt + '">' : alt;
+  };
+  return md;
+}
+
+export const markdown = createMarkdown();
 
 export function validJpeg(value, limit, squareOnly = false) {
   if (typeof value !== 'string' || value.length > limit || value.length % 4 !== 0 ||
@@ -77,16 +103,6 @@ export function packPictures(text, pictures) {
 export function imageText(token) {
   return markdown.renderer.renderInlineAsText(token.children || [], markdown.options, {});
 }
-
-// Only a validated, embedded JPEG may become an image in a guest post.
-// Never request an arbitrary image URL from the reviewer or reader's browser.
-const renderImage = markdown.renderer.rules.image;
-markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
-  if (!env.pictures) return renderImage(tokens, index, options, env, renderer);
-  const url = env.pictures.get(tokens[index].attrGet('src'));
-  const alt = markdown.utils.escapeHtml(imageText(tokens[index]));
-  return url ? '<img src="' + url + '" alt="' + alt + '">' : alt;
-};
 
 // Guest posts are committed as .html. Escape Liquid on the final output too,
 // including code blocks and links. The same renderer is used during review.

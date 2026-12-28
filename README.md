@@ -43,7 +43,7 @@ Build the portfolio and [export Perspectives](docs/PERSPECTIVES.md#operations-an
 
 ## Full-screen article editor
 
-Both writing desks offer **Full-screen editor** for composing and formatting articles on desktop and mobile. The main toolbar keeps common actions in reach. **More tools** holds extra formatting and a Markdown view. **Details** opens article settings. The existing draft storage, review and publication steps still apply.
+The [owner desk](docs/WRITING.md#write-in-full-screen) and [contributor desk](docs/CONTRIBUTORS.md#write-in-full-screen) share a **Full-screen editor** with a live outline, block controls, find and replace, sources, tables, images, Markdown and preview. Desktop has two toolbars and collapsible panels. On phones, choose **Format**, **Insert**, **Sources**, **Outline** or **Article** at the bottom. Save, review and publication permissions stay with each desk.
 
 The visual editor uses ProseMirror and the guest renderer uses markdown-it. GitHub Pages serves the compiled modules and dependency licenses from `assets/js/writing/`. To update them after editing `scripts/writing/`, run `npm ci --prefix scripts/writing` and `npm run build --prefix scripts/writing`. Commit the generated files with the source. Run `node --test scripts/check-writing.mjs` to verify the deployed modules, formatted publication and Markdown fallback.
 
