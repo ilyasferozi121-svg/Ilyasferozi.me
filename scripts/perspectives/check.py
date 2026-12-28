@@ -28,6 +28,20 @@ def page(directory, route):
     return (directory / route / "index.html").read_text()
 
 
+def check_search_metadata(directory, slug, origin, suffix, title, description):
+    html = page(directory, "blogs/" + slug)
+    assert f"<title>{escape(title)}{suffix}</title>" in html
+    assert f'<link rel="canonical" href="{origin}/blogs/{slug}/">' in html
+    assert f'<meta name="description" content="{escape(description)}">' in html
+    for field, value in [("title", title), ("description", description)]:
+        assert f'<meta property="og:{field}" content="{escape(value)}">' in html
+        assert f'<meta name="twitter:{field}" content="{escape(value)}">' in html
+    # Search copy must not replace the headline and introduction readers see.
+    assert f"<h1>Title {slug}</h1>" in html and ">A sample for the test</p>" in html
+    schema = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)[1])
+    assert schema["headline"] == f"Title {slug}" and schema["description"] == description
+
+
 with TemporaryDirectory() as tmp:
     base = Path(tmp)
     source = base / "src"
@@ -79,11 +93,17 @@ tags: [Unpublished]
          "domain: Regional Studies\ntags: [Coastal Cities, Research & Policy]"),
         ("guest-essay", "author_handle: writer", "domain: Environment & Climate\ntags: [Diplomacy, Coastal Cities]"),
     ]
+    seo_title = 'Trade & "policy" </title><script>unsafe()</script>'
+    seo_description = 'On "trade" & policy </script><script>unsafe()</script>'
     for i, (slug, author, subjects) in enumerate(samples):
         ext = "html" if slug in ("retained", "guest-essay") else "md"
         path = source / f"_posts/2024-01-0{i+1}-{slug}.{ext}"
         picture = ('<img src="/source-assets/blog/2024/01/body.webp" '
                    'srcset="/source-assets/blog/2024/01/body-480w.webp 480w" alt="Example">')
+        if slug in ("owner-first", "guest-markdown"):
+            subjects += f"\nseo_title: {json.dumps(seo_title)}\nseo_description: {json.dumps(seo_description)}"
+        elif slug in ("owner-last", "guest-essay"):
+            subjects += '\nseo_title: "  "\nseo_description: "  "'
         path.write_text(f"""---
 layout: post
 title: Title {slug}
@@ -197,7 +217,7 @@ description: A sample for the test
             assert 'href="/authors/"' in desk
     assert (publication / 'assets/js/desk-routes.js').is_file()
     assert (publication / 'assets/js/article-topics.js').is_file()
-    for module in ("library-index", "writing-library"):
+    for module in ("library-index", "writing-details", "writing-library"):
         assert (publication / f"assets/js/{module}.js").is_file()
     for route in ["recover", "assets/js/recovery.js", "blogs/owner-last", "assets/js/contributor-github.js"]:
         assert not (publication / route).exists()
@@ -243,6 +263,12 @@ description: A sample for the test
     cutover = base / "cutover.yml"
     cutover.write_text("perspectives_url: " + ORIGIN)
     build("_config.yml," + str(cutover), live)
+    for site, origin, suffix, custom, default in [
+        (live, PORTFOLIO, " | Mohammad Ilyas · International Relations", "owner-first", "owner-last"),
+        (publication, ORIGIN, " · Perspectives", "guest-markdown", "guest-essay")
+    ]:
+        check_search_metadata(site, custom, origin, suffix, seo_title, seo_description)
+        check_search_metadata(site, default, origin, suffix, "Title " + default, "A sample for the test")
     assert PORTFOLIO + "/blogs/owner-last/" in urls(live)
     assert f'content="0; url={ORIGIN}/publish/"' in page(live, "perspectives/write-for-us")
     assert f'content="0; url={ORIGIN}/publish/"' in page(live, "perspectives/publish")

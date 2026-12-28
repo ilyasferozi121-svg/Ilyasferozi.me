@@ -70,6 +70,13 @@ for (const bad of [
   '---\ntitle: "Unfinished\n---\nBody'
 ]) assert.throws(() => content.parsePost(bad), 'unsupported known metadata must not be silently rewritten');
 const values = { title: 'Evidence and policy', summary: 'A useful introduction.', body: '## Evidence\n\nAnalysis.[^source]\n\n[^source]: [Research](/research/)' };
+assert.equal(content.articleSummary(values), values.summary);
+const automatic = { ...values, date: '2024-01-01', summary: '',
+  body: '![Coast](/photo.webp)\n{: width="1200" height="720"}\n\n**Notes** on [policy](/research/).[^source]\n\n[^source]: More.' };
+assert.equal(content.articleSummary(automatic), 'Notes on policy.');
+assert.equal(content.parsePost(content.serializePost(automatic)).values.summary, content.articleSummary(automatic));
+assert.equal(content.checkContent(automatic).some(issue => issue.code === 'description'), false);
+assert.equal(content.articleSummary({body: 'x'.repeat(179) + '🌊'}), 'x'.repeat(179));
 const options = { baseUrl: 'https://ilyasferozi.me', knownPaths: new Set(['/research/']) };
 assert.equal(content.checkContent(values, options).filter(item => item.severity === 'error').length, 0);
 assert.equal(content.checkContent({ ...values, body: 'A claim.[^missing]' }, options).some(item => item.code === 'footnote' && item.severity === 'error'), true);

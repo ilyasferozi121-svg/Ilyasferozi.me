@@ -1,5 +1,6 @@
 import { publishedIndex } from './library-index.js?v=1';
 import { writingLibrary } from './writing-library.js?v=1';
+import { writingDetails } from './writing-details.js?v=1';
 import { writingSteps } from './writing-steps.js?v=1';
 
 (() => {
@@ -36,6 +37,8 @@ import { writingSteps } from './writing-steps.js?v=1';
   const githubBase = `https://github.com/${repository}`;
   const apiOrigin = 'https://api.github.com';
   const fields = Object.fromEntries(['title', 'date', 'summary', 'domain', 'tags', 'body', 'cover_image', 'cover_alt', 'cover_caption', 'cover_credit', 'cover_width', 'cover_height', 'cover_srcset', 'cover_sizes', 'seo_title', 'seo_description', 'slug', 'toc', 'last_modified_at'].map(name => [name, form.elements.namedItem(name)]));
+  const imageSource = src => queuedPictures.get(src) || publishedImage(src);
+  const details = writingDetails({ fields, content, safeImageUrl, imageSource, uploadPicture, canChangeDraft });
   const domains = new Set(Array.from(fields.domain.options, option => option.value).filter(Boolean));
   const status = document.querySelector('#draft-status');
   const publishNotice = document.querySelector('#publish-notice');
@@ -82,6 +85,16 @@ import { writingSteps } from './writing-steps.js?v=1';
     refresh: refreshArticles, cancelRead, editsFor, openArticle: openPublishedArticle,
     resume: resumeDraft, snapshot: saveVersion, copy: copyDraft, remove: removeDraft
   });
+  const takenSlugs = new Set();
+  function rememberLink(path, url) {
+    takenSlugs.add(content.slugify(path.slice(18).replace(/\.[^.]+$/, '')));
+    const ending = new URL(url).pathname.match(/^\/blogs\/([^/]+)\/?$/)?.[1];
+    if (ending) {
+      try { takenSlugs.add(content.slugify(decodeURIComponent(ending))); }
+      catch { /* A legacy permalink can contain a literal percent sign. */ }
+    }
+  }
+  for (const [path, post] of publicPosts) rememberLink(path, post.url);
   const pages = [
     { label: 'Write', panel: document.querySelector('#writer-compose') },
     { label: 'Details', panel: document.querySelector('#writer-details') },
@@ -92,7 +105,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     container: form,
     steps: pages,
     onStep(index) {
-      if (index === 2) renderPreview();
+      if (index > 0) renderPreview();
       if (index === 3) {
         document.querySelector('#publish-title').textContent = fields.title.value.trim() || 'Untitled article';
         document.querySelector('#publish-meta').textContent = [
@@ -364,8 +377,10 @@ import { writingSteps } from './writing-steps.js?v=1';
     const dateLabel = document.querySelector('#preview-date');
     const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00+05:00`) : null;
     dateLabel.textContent = parsedDate && Number.isFinite(parsedDate.getTime()) ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'long', year: 'numeric' }).format(parsedDate) : '';
+    // Avoid parsing a long manuscript for every keystroke on the Write step.
     const summary = document.querySelector('#preview-summary');
-    summary.textContent = fields.summary.value.trim();
+    summary.textContent = flow.index === 0 && !printing ? fields.summary.value.trim()
+      : content.articleSummary({ summary: fields.summary.value, body: fields.body.value });
     summary.hidden = !summary.textContent;
     const tags = document.querySelector('#preview-tags');
     tags.replaceChildren(...tagsFrom(fields.tags.value).map(value => {
@@ -379,22 +394,26 @@ import { writingSteps } from './writing-steps.js?v=1';
     const coverUrl = safeImageUrl(fields.cover_image.value);
     cover.hidden = !coverUrl;
     if (coverUrl) {
-      coverImage.src = queuedPictures.get(coverUrl) || publishedImage(coverUrl);
+      const src = imageSource(coverUrl);
+      if (coverImage.getAttribute('src') !== src) coverImage.src = src;
       coverImage.alt = fields.cover_alt.value.trim();
     } else coverImage.removeAttribute('src');
     let caption = document.querySelector('#preview-cover-caption');
     if (!caption) { caption = document.createElement('figcaption'); caption.id = 'preview-cover-caption'; cover.append(caption); }
     caption.textContent = [fields.cover_caption.value.trim(), fields.cover_credit.value.trim() ? `Credit: ${fields.cover_credit.value.trim()}` : ''].filter(Boolean).join(' — ');
     caption.hidden = !caption.textContent;
-    document.querySelector('#search-title').textContent = fields.seo_title.value.trim() || fields.title.value.trim() || 'Your article title';
-    document.querySelector('#search-description').textContent = fields.seo_description.value.trim() || fields.summary.value.trim() || 'Add a clear description of what your article covers.';
-    const guest = currentSource ? currentSource.frontmatterLines.some(line => /^author_(handle|credit):/.test(line)) : desk && !desk.user.owner;
+    const indexed = publicPosts.get(currentSource?.path);
+    const guest = indexed ? indexed.publication === 'Perspectives' : currentSource
+      ? currentSource.frontmatterLines.some(line => /^author_(handle|credit):/.test(line))
+      : desk && !desk.user.owner;
     const destination = document.querySelector('#article-destination');
     const publication = guest ? 'Perspectives' : 'My Writing';
     destination.textContent = desk && !canEdit(currentSource?.path) ? 'Private draft · Review required' : 'Publishing to ' + publication;
     document.querySelector('#preview-publication').textContent = [publication, fields.domain.value].filter(Boolean).join(' · ');
     const origin = guest ? journal : portfolio;
-    document.querySelector('#search-url').textContent = origin + (currentSource?.url || articleUrl(null, [], draftValues()));
+    const url = indexed?.url || origin + (currentSource?.url || articleUrl(null, [], draftValues()));
+    details.render({ url, guest, locked: !!currentSource, summary: summary.textContent,
+      review: !!desk && !canEdit(currentSource?.path), linkError: linkProblem() });
     const words = fields.body.value.trim() ? fields.body.value.trim().split(/\s+/).length : 0;
     document.querySelector('#writing-stats').textContent = `${words.toLocaleString()} words · ${words ? Math.max(1, Math.ceil(words / 200)) : 0} min read`;
     if (flow.index !== 2 && !printing) return;
@@ -435,15 +454,20 @@ import { writingSteps } from './writing-steps.js?v=1';
     fields.domain.setCustomValidity(domainProblem());
     fields.title.setCustomValidity(fields.title.value.trim() ? '' : 'Please give your article a title.');
     fields.body.setCustomValidity(fields.body.value.trim() ? '' : 'Please write your article before continuing.');
-    fields.cover_image.setCustomValidity(!fields.cover_image.value.trim() || safeImageUrl(fields.cover_image.value) ? '' : 'Use an HTTPS image URL or a site path beginning with /.');
-    fields.cover_alt.setCustomValidity(!fields.cover_image.value.trim() || fields.cover_alt.value.trim() ? '' : 'Please describe the cover picture.');
-    fields.slug.setCustomValidity(currentSource || !fields.slug.value.trim() || /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(fields.slug.value.trim()) ? '' : 'Use letters, numbers, and single hyphens for the URL ending.');
+    if (details.pendingUpload) {
+      flow.go(1, false);
+      const button = document.querySelector('#cover-upload');
+      details.reveal(button);
+      button.focus();
+      document.querySelector('#cover-status').textContent = 'Upload or cancel this image before publishing.';
+      return false;
+    }
+    details.validate(linkProblem());
     // Reveal the relevant page and any collapsed settings before browser validation.
     const first = [...form.elements].find(field => field.willValidate && !field.validity.valid);
     if (!first) return true;
     flow.go(pages.findIndex(({ panel }) => panel.contains(first)), false);
-    const drawer = first.closest('details');
-    if (drawer) drawer.open = true;
+    details.reveal(first);
     first.scrollIntoView({ block: 'center', behavior: 'instant' });
     first.reportValidity();
     return false;
@@ -453,6 +477,24 @@ import { writingSteps } from './writing-steps.js?v=1';
     return JSON.stringify(value).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   }
 
+  // Mirror the publisher’s normalization. Keep generated endings out of the
+  // saved draft so changing the title keeps updating the link.
+  function draftSlug({ slug, title }) {
+    if (slug?.trim()) return content.slugify(slug);
+    const base = content.slugify(title || 'your-article');
+    let candidate = base;
+    for (let i = 2; takenSlugs.has(candidate); i++) {
+      const suffix = '-' + i;
+      candidate = Array.from(base).slice(0, 80 - suffix.length).join('').replace(/-$/, '') + suffix;
+    }
+    return candidate;
+  }
+
+  function linkProblem() {
+    if (currentSource || !fields.slug.value.trim()) return '';
+    return takenSlugs.has(content.slugify(fields.slug.value)) ? 'This link is already in use. Choose another ending or use the article title.' : '';
+  }
+
   function articleUrl(path, frontmatter = [], values = {}) {
     const explicit = frontmatter.find(line => /^permalink\s*:/.test(line));
     if (explicit) {
@@ -460,16 +502,16 @@ import { writingSteps } from './writing-steps.js?v=1';
       try { if (value.startsWith('"')) value = JSON.parse(value); else if (value.startsWith("'")) value = value.slice(1, -1).replace(/''/g, "'"); } catch { value = ''; }
       if (typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !/[\\\u0000-\u001f]/.test(value)) return value;
     }
-    const slug = values.slug || path?.split('/').at(-1)?.replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '') || content.slugify(values.title || 'your-article');
+    const slug = path ? values.slug || path.slice(18).replace(/\.[^.]+$/, '') : draftSlug(values);
     return `/blogs/${slug}/`;
   }
 
   function preparedPost(lastModifiedAt) {
     const draft = draftValues();
-    const slug = fields.slug.value.trim() || content.slugify(draft.title);
+    const slug = draftSlug(draft);
     draft.slug = currentSource ? currentSource.originalValues.slug || currentSource.path.split('/').at(-1).replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.(?:md|markdown)$/i, '') : slug;
     if (currentSource) draft.date = currentSource.originalValues.date;
-    if (!draft.summary.trim()) draft.summary = draft.body.replace(/```[\s\S]*?```/g, '').replace(/!\[(?:\\.|[^\]\\])*\]\([^)]+\)/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#>*_`~]/g, '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    draft.summary = content.articleSummary(draft);
     const originalFrontmatter = currentSource?.frontmatterLines || activeDraft()?.frontmatterLines || [];
     const markdown = content.serializePost(draft, { originalFrontmatter, ...(lastModifiedAt ? { lastModifiedAt } : {}) });
     return { filename: currentSource ? currentSource.path.split('/').at(-1) : `${draft.date}-${slug}.md`, markdown, values: draft };
@@ -487,6 +529,8 @@ import { writingSteps } from './writing-steps.js?v=1';
     knownPaths.add(currentSource?.url || articleUrl(null, [], draftValues()));
     const checks = content.checkContent(draftValues(), { knownPaths, baseUrl: document.querySelector('#search-url').textContent });
     const problem = domainProblem();
+    const duplicate = linkProblem();
+    if (duplicate) checks.push({ severity: 'error', message: duplicate });
     if (problem) checks.push({ severity: 'error', message: problem });
     checkList.replaceChildren(...checks.map(check => {
       const item = document.createElement('li');
@@ -651,6 +695,8 @@ import { writingSteps } from './writing-steps.js?v=1';
       articleEntries = tree.tree.filter(item => item.type === 'blob' && validSha(item.sha) &&
         (validPostPath(item.path) || (publicPosts.has(item.path) && /\.html$/i.test(item.path))) && canEdit(item.path))
         .map(articleDetails).sort((a, b) => b.date.localeCompare(a.date));
+      for (const item of articleEntries) rememberLink(item.path, item.url);
+      renderPreview();
       fillArticleChoices();
       notice.textContent = '';
       libraryView.render();
@@ -860,14 +906,12 @@ import { writingSteps } from './writing-steps.js?v=1';
     fields.domain.setCustomValidity('');
     fields.title.setCustomValidity('');
     fields.body.setCustomValidity('');
-    fields.cover_image.setCustomValidity('');
-    fields.cover_alt.setCustomValidity('');
+    details.reset();
     editorSelection = { start: 0, end: 0 };
     showInsertPanel();
     document.querySelector('#insert-status').textContent = '';
     checkList.replaceChildren(checkHint);
     showExtraTools(false);
-    fields.slug.setCustomValidity('');
     for (const drawer of form.querySelectorAll('details')) drawer.open = false;
     flow.go(0, false);
     previewBody.replaceChildren();
@@ -909,6 +953,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     authenticated = false;
     sessionGeneration++;
     uploadController?.abort();
+    details.reset();
     for (const url of queuedPictures.values()) URL.revokeObjectURL(url);
     queuedPictures.clear();
     syncStatus.textContent = 'Cloud autosave';
@@ -1242,7 +1287,7 @@ import { writingSteps } from './writing-steps.js?v=1';
         return { ...item, path, url: `/${path}` };
       });
       const attributes = media.attributes(uploads);
-      plan(attributes, uploads);
+      plan?.(attributes, uploads);
       for (let index = 0; index < uploads.length; index++) {
         if (!currentSession()) return;
         const image = uploads[index];
@@ -1325,11 +1370,6 @@ import { writingSteps } from './writing-steps.js?v=1';
     if (!canChangeDraft()) return;
     if (Object.values(fields).includes(event.target)) event.target.setCustomValidity('');
     else return;
-    if (event.target === fields.cover_image || event.target === fields.cover_alt) {
-      fields.cover_image.setCustomValidity('');
-      fields.cover_alt.setCustomValidity('');
-    }
-    if (event.target === fields.cover_image && event.isTrusted) ['cover_width', 'cover_height', 'cover_srcset', 'cover_sizes'].forEach(key => { fields[key].value = ''; });
     if (!checkHint.isConnected) checkList.replaceChildren(checkHint);
     unsavedChanges = true;
     publishedCurrentDraft = false;

@@ -127,17 +127,27 @@
     return { values, frontmatterLines, unsupported: false };
   }
 
+  function articleSummary(values) {
+    const introduction = String(values.summary ?? '').trim();
+    if (introduction) return introduction;
+    const text = referenceData(withoutCode(values.body ?? '')).source
+      .replace(/!\[(?:\\.|[^\]\\])*\]\([^)]+\)(?:\s*\{:[^}\n]*\})?/g, '')
+      .replace(/\[\^[^\]\s]+\]/g, '')
+      .replace(/\[([^\[\]]+)\](?:\([^)]+\)|\[[^\]]*\])/g, '$1')
+      .replace(/[#>*_`~]/g, '').replace(/\s+/g, ' ').trim();
+    return text.slice(0, 180).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+  }
+
   function serializePost(values, context = {}) {
     const strings = Object.fromEntries(textFields.map(key => [key, String(values[key] ?? '').trim()]));
     const body = String(values.body ?? '').trim();
-    const excerpt = body.replace(/```[\s\S]*?```/g, '').replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#>*_`~]/g, '').replace(/\s+/g, ' ').trim().slice(0, 180);
     const date = String(values.date ?? '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Choose a valid publication date before exporting or publishing.');
     const tagNames = Array.isArray(values.tags) ? values.tags : String(values.tags ?? '').split(',');
     const tags = [...new Set(tagNames.map(tag => String(tag).trim()).filter(Boolean))];
     const replacements = new Map([
       ['layout', 'layout: post'], ['title', `title: ${yamlString(strings.title)}`], ['date', `date: ${date} 00:00:00 +0500`],
-      ['description', `description: ${yamlString(String(values.summary ?? '').trim() || excerpt)}`],
+      ['description', `description: ${yamlString(articleSummary(values))}`],
       ['domain', strings.domain ? `domain: ${yamlString(strings.domain)}` : null], ['tags', `tags: ${JSON.stringify(tags)}`],
       ['toc', `toc: ${values.toc === true || values.toc === 'true'}`]
     ]);
@@ -376,7 +386,7 @@
     if (!source.trim()) add('error', 'body', 'Write the article before publishing.');
     if (/<\s*(?:script|iframe|object|embed|base|form)\b|<[^>]+\son[a-z]+\s*=|<[^>]+(?:src|href)\s*=\s*["']?\s*(?:javascript|vbscript):|\{:[^}]*\bon[a-z]+\s*=|\{:[^}]*(?:src|href)\s*=\s*["']?\s*(?:javascript|vbscript):/i.test(prose)) add('error', 'active-html', 'Remove active HTML such as scripts, embeds, forms, or event handlers before publishing. Use ordinary Markdown links and pictures.');
     else if (/<\/?[A-Za-z][^>]*>|\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}/.test(prose)) add('warning', 'preview-markup', 'This draft contains HTML or Liquid that the safe reading preview does not interpret. Check the published formatting carefully.');
-    if (!String(values.seo_description ?? values.summary ?? '').trim() && !String(values.summary ?? '').trim()) add('warning', 'description', 'Add a useful summary or search description so readers can understand this article before opening it.');
+    if (!String(values.seo_description ?? values.summary ?? '').trim() && !articleSummary(values)) add('warning', 'description', 'Add a useful summary or search description so readers can understand this article before opening it.');
     if (headings.some(heading => heading.level === 1)) add('warning', 'heading-title', 'The page already uses your article title as its H1. Use section headings (H2) within the article.');
     let level = 1;
     for (const heading of headings) { if (heading.level > level + 1) { add('warning', 'heading-order', 'A heading skips a level. Use a clear H2 → H3 structure.'); break; } level = heading.level; }
@@ -408,5 +418,5 @@
     return issues;
   }
 
-  (typeof window === 'undefined' ? globalThis : window).IlyasEditorContent = Object.freeze({ renderMarkdown, parsePost, serializePost, slugify, checkContent, extractHeadings });
+  (typeof window === 'undefined' ? globalThis : window).IlyasEditorContent = Object.freeze({ renderMarkdown, parsePost, serializePost, articleSummary, slugify, checkContent, extractHeadings });
 })();

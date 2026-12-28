@@ -7,6 +7,8 @@
 {%- endif -%}
 {%- assign origin = site.perspectives_url | default: site.url -%}
 {%- assign canonical = public_path | prepend: origin -%}
+{%- assign search_title = page.seo_title | strip | default: page.title -%}
+{%- assign search_description = page.seo_description | strip | default: page.description | default: pub.subtitle -%}
 {%- assign social_image = page.cover_image | default: '/assets/perspectives/coast.webp' -%}
 {%- assign start = social_image | slice: 0 -%}
 {%- if start == '/' -%}{%- assign social_image = social_image | prepend: origin -%}{%- endif -%}
@@ -15,7 +17,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% unless page.section == 'home' %}{{ page.title | escape }} · {% endunless %}Perspectives</title>
+  <title>{% unless page.section == 'home' %}{{ search_title | escape }} · {% endunless %}Perspectives</title>
   <link rel="canonical" href="{{ canonical | escape }}">
   {% if site.perspectives_url and site.perspectives_build != true %}
     <meta http-equiv="refresh" content="0; url={{ canonical | escape }}">
@@ -23,16 +25,17 @@
   </head><body><a href="{{ canonical | escape }}">Continue to Perspectives</a></body></html>
   {% else %}
   {% if page.noindex %}<meta name="robots" content="noindex,follow">{% endif %}
-  {% assign search_description = page.description | default: pub.subtitle %}
   <meta name="description" content="{{ search_description | escape }}">
   <meta name="theme-color" content="#fbf9f2">
   <meta property="og:site_name" content="Perspectives">
   <meta property="og:url" content="{{ canonical | escape }}">
-  <meta property="og:title" content="{{ page.title | escape }}">
+  <meta property="og:title" content="{{ search_title | escape }}">
   <meta property="og:description" content="{{ search_description | escape }}">
   <meta property="og:type" content="{% if page.collection == 'posts' %}article{% elsif page.collection == 'authors' %}profile{% else %}website{% endif %}">
   <meta property="og:image" content="{{ social_image | escape }}">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ search_title | escape }}">
+  <meta name="twitter:description" content="{{ search_description | escape }}">
   <link rel="icon" href="/assets/perspectives/mark.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/perspectives/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/perspectives/journal.css?v={{ site.time | date: '%s' }}">

@@ -55,6 +55,23 @@ fixtures = {
           window.testSubmissions ??= [];
           window.testSubmissions.push(value);
         }
+        export function writeBatch() {
+          const writes = new Map();
+          return {
+            set:(ref,value)=>writes.set(ref,value),
+            async commit() {
+              const job = writes.get('deskJobs');
+              if (job?.kind !== 'picture' || job.payload.count < 1 || job.payload.count > 11 ||
+                  writes.size !== job.payload.count + 1)
+                throw new Error('Expected a picture job and its parts');
+              for (let i=0; i<job.payload.count; i++) {
+                if (!writes.get('parts/' + i)?.content) throw new Error('Missing picture data');
+              }
+              window.testPictures ??= [];
+              window.testPictures.push(job.payload.path);
+            }
+          };
+        }
         export const runTransaction=async(db,fn)=>fn({
           get:ref=>getDoc(ref), set:(ref,value)=>library.set(ref,value), delete:ref=>library.delete(ref)
         });
@@ -95,6 +112,173 @@ def sign_out(page):
     expect(page.locator("main [data-sign-out]")).to_have_count(0)
     page.locator(".account-toggle").click()
     page.locator("#account-panel [data-sign-out]").click()
+
+
+def check_details(page, step, advance):
+    cover = page.locator("#post-cover")
+    alt = page.locator("#post-cover-alt")
+    preview = page.locator("#cover-preview")
+    toggle = page.locator("#cover-settings > summary")
+    toc = page.locator("#post-toc")
+    expect(toc).to_be_checked()
+    expect(toc).to_be_visible()
+
+    def invalid(field):
+        toggle.click()
+        expect(field).to_be_hidden()
+        page.locator(".writing-step", has_text="Publish").press("Space")
+        step("Publish")
+        page.locator("#publish-post").click()
+        step("Details")
+        expect(field).to_be_focused()
+        assert not field.evaluate("el => el.validity.valid")
+
+    # Publishing must reveal the right input even when its panel is closed.
+    toggle.click()
+    page.locator("#cover-link").click()
+    cover.fill("invalid-image-url")
+    invalid(cover)
+    cover.fill(site + "/assets/perspectives/coast.webp")
+    expect(preview).to_be_visible()
+    invalid(alt)
+    alt.fill("The coast at sunrise")
+    page.locator("#cover-replace").click()
+    page.locator("#cover-link").click()
+    cover.fill("/assets/perspectives/coast.webp")
+    expect(alt).to_have_value("")
+    page.locator("#cover-cancel").click()
+    expect(alt).to_have_value("The coast at sunrise")
+    expect(cover).to_have_value(site + "/assets/perspectives/coast.webp")
+    page.locator("#cover-remove").click()
+    expect(cover).to_have_value("")
+    expect(alt).to_have_value("")
+    expect(preview).to_be_hidden()
+
+    # Only explicit confirmation queues an upload. Decode the bundled images
+    # locally, first through the file picker, then through drag and drop.
+    cover_file = page.locator("#cover-file")
+    cover_file.set_input_files(dict(name="bad.txt", mimeType="text/plain", buffer=b"invalid"))
+    expect(page.locator("#cover-status")).to_contain_text("3 MB")
+    expect(page.locator("#cover-upload")).to_be_hidden()
+    cover_file.set_input_files(root / "source-assets/portrait/mohammad-ilyas-profile-96.webp")
+    expect(page.locator("#cover-warning")).to_be_visible()
+    expect(preview).to_have_attribute("src", re.compile("^blob:"))
+    page.locator(".writing-step", has_text="Publish").click()
+    page.locator("#publish-post").click()
+    step("Details")
+    expect(page.locator("#cover-upload")).to_be_focused()
+    page.locator("#cover-discard").click()
+    expect(cover).to_have_value("")
+    page.locator("#cover-drop").evaluate("""async button => {
+        const response = await fetch('/assets/perspectives/coast.webp');
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([await response.blob()], 'coast.webp', {type:'image/webp'}));
+        button.dispatchEvent(new DragEvent('drop', {dataTransfer:transfer, bubbles:true}));
+    }""")
+    assert page.evaluate("!window.testPictures")
+    page.locator("#cover-upload").click()
+    expect(cover).to_have_value(re.compile(r"^/source-assets/blog/.+\.webp$"), timeout=10000)
+    uploads = page.evaluate("window.testPictures")
+    assert uploads[0] == cover.input_value().lstrip("/") and len(uploads) > 1
+    sources = page.locator('input[name=cover_srcset]').input_value()
+    assert all(path in sources for path in uploads)
+    assert int(page.locator('input[name=cover_width]').input_value()) > 0
+    page.locator("#cover-replace").click()
+    page.locator("#cover-article").click()
+    choices = page.locator("#cover-choices button")
+    expect(choices).to_have_count(1)
+    # Re-entering Write and changing the body must invalidate old thumbnails.
+    page.locator(".writing-back:visible").click()
+    body = page.locator("#post-body")
+    saved = body.input_value()
+    body.fill("No picture here.")
+    advance("Details")
+    expect(choices).to_have_count(0)
+    expect(page.locator("#cover-article")).to_be_hidden()
+    page.locator(".writing-back:visible").click()
+    body.fill(saved)
+    advance("Details")
+    page.locator("#cover-article").click()
+    choices.click()
+    expect(cover).to_have_value("/assets/perspectives/coast.webp")
+    expect(alt).to_have_value("Waves on the shore")
+    expect(page.locator('input[name=cover_width]')).to_have_value("")
+    expect(page.locator('input[name=cover_srcset]')).to_have_value("")
+    expect(preview).to_be_visible()
+    page.locator("#cover-notes > summary").click()
+    page.locator("#post-cover-caption").fill("The fishing village")
+    page.locator("#post-cover-credit").fill("A. Writer")
+    advance("Preview")
+    expect(page.locator("#preview-cover-image")).to_have_attribute("alt", "Waves on the shore")
+    expect(page.locator("#preview-cover-caption")).to_contain_text("The fishing village")
+    expect(page.locator("#preview-cover-caption")).to_contain_text("A. Writer")
+    expect(page.locator(".preview-toc a")).to_have_text(["Harbour", "Estuary"])
+    page.locator(".writing-back:visible").click()
+    step("Details")
+    toc.uncheck()
+
+    # Automatic text uses the introduction or a plain-text excerpt. Search
+    # overrides must not change the title and introduction readers see.
+    page.locator("#seo-settings > summary").click()
+    state = page.locator("#search-state")
+    url = page.locator("#search-url")
+    title = page.locator("#search-title")
+    description = page.locator("#search-description")
+    summary = page.locator("#post-summary")
+    intro = summary.input_value()
+    expect(state).to_have_text("Automatic")
+    expect(title).to_contain_text("Coastal perspectives")
+    expect(description).to_have_text(intro)
+    summary.clear()
+    expect(description).to_contain_text("A field note from the coast.")
+    expect(description).not_to_contain_text("![")
+    page.locator("#search-customize").click()
+    page.locator("#post-seo-title").fill("Life by the sea")
+    page.locator("#post-seo-description").fill("A study of the shoreline.")
+    summary.fill(intro)
+    expect(state).to_have_text("Custom")
+    expect(title).to_contain_text("Life by the sea")
+    expect(description).to_have_text("A study of the shoreline.")
+    page.locator("#search-reset").click()
+    expect(state).to_have_text("Automatic")
+    expect(title).to_contain_text("Coastal perspectives")
+    expect(description).to_have_text(intro)
+    page.locator("#search-customize").click()
+    page.locator("#post-seo-title").fill("Life by the sea")
+
+    generated = portfolio + "/blogs/coastal-perspectives/"
+    expect(url).to_have_text(generated)
+    page.locator("#link-edit").click()
+    slug = page.locator("#post-slug")
+    slug.fill("Coast and Water")
+    slug.blur()
+    expect(slug).to_have_value("coast-and-water")
+    expect(url).to_have_text(portfolio + "/blogs/coast-and-water/")
+    page.evaluate("""Object.defineProperty(navigator,'clipboard',{value:{
+        writeText:async text=>{window.copiedLink=text}
+    }})""")
+    page.locator("#link-copy").click()
+    expect(page.locator("#link-status")).to_contain_text(re.compile("copied", re.I))
+    assert page.evaluate("window.copiedLink") == url.inner_text()
+    page.locator("#link-reset").click()
+    expect(url).to_have_text(generated)
+    for width in [320, 390, 768, 1280]:
+        page.set_viewport_size({"width": width, "height": 710})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.set_viewport_size({"width": 320, "height": 710})
+    advance("Preview")
+    expect(page.locator(".preview-toc")).to_have_count(0)
+    expect(page.locator("#preview-title")).to_have_text("Coastal perspectives")
+    expect(page.locator("#preview-summary")).to_have_text(intro)
+    advance("Publish")
+    with page.expect_download() as download:
+        page.locator("#download-post").click()
+    markdown = download.value.path().read_text()
+    for field in ['cover_image: "/assets/perspectives/coast.webp"', 'cover_alt: "Waves on the shore"',
+                  'seo_title: "Life by the sea"', 'slug: "coastal-perspectives"', 'toc: false']:
+        assert field in markdown, field
+    assert "seo_description:" not in markdown and "/source-assets/blog/" not in markdown
+    print("Passed cover upload, selection, validation, search settings, article links, contents and export.")
 
 
 def check_owner(browser):
@@ -263,6 +447,9 @@ def check_owner(browser):
     step("Write")
     expect(title).to_have_value("Coastal perspectives")
     expect(body).to_have_value("A **field note** from the coast.")
+    article_text = (body.input_value() + "\n\n## Harbour\n\n![Waves on the shore](/assets/perspectives/coast.webp)"
+                    "\n\n## Estuary\n\nA fishing village.")
+    body.fill(article_text)
     advance("Details")
     expect(domain).to_have_value(chosen)
     expect(tags).to_have_value("Coasts, Water")
@@ -283,21 +470,7 @@ def check_owner(browser):
     expect(date).to_have_value("2024-05-18")
     expect(domain).to_have_value(chosen)
     expect(summary).to_have_value("Observations from a coastal village.")
-    # A collapsed optional setting must be revealed before reporting an error.
-    cover = page.locator("#post-cover")
-    toggle = page.locator("details:has(#post-cover) summary")
-    toggle.click()
-    cover.fill("invalid-image-url")
-    toggle.click()
-    expect(cover).to_be_hidden()
-    page.locator(".writing-step", has_text="Publish").press("Space")
-    step("Publish")
-    publish.click()
-    step("Details")
-    expect(cover).to_be_focused()
-    cover.clear()
-    advance("Preview")
-    advance("Publish")
+    check_details(page, step, advance)
     open_library.click()
     check_library()
     expect(rows.locator(".record")).to_contain_text("Coastal perspectives")
@@ -327,6 +500,9 @@ def check_owner(browser):
     expect(domain).to_have_value("")
     expect(tags).to_have_value("")
     expect(summary).to_have_value("")
+    expect(page.locator("#post-cover")).to_have_value("")
+    expect(page.locator("#post-seo-title")).to_have_value("")
+    expect(page.locator("#post-toc")).to_be_checked()
     print("Passed owner writing steps, full-screen edits, preview, validation and new draft reset.")
 
     open_library.click()
@@ -339,12 +515,35 @@ def check_owner(browser):
     expect(title).to_have_value("Coastal routes")
     expect(body).to_have_value(re.compile(r"^\s*The published text\.\s*$"))
     body.fill("A private revision.")
+    advance("Details")
+    page.locator("#seo-settings > summary").click()
+    expect(page.locator("#search-url")).to_have_text(portfolio + "/blogs/coastal-routes/")
+    expect(page.locator("#post-slug")).not_to_be_editable()
     open_library.click()
     drafts.click()
     rows.filter(has_text="Coastal perspectives").locator(".next").click()
     expect(title).to_have_value("Coastal perspectives")
-    expect(body).to_have_value("A **field note** from the coast.")
+    expect(body).to_have_value(article_text)
     expect(domain).to_have_value(chosen)
+    expect(page.locator("#post-cover")).to_have_value("/assets/perspectives/coast.webp")
+    expect(page.locator("#post-seo-title")).to_have_value("Life by the sea")
+    expect(page.locator("#post-toc")).not_to_be_checked()
+    # After the published list loads, automatic links avoid an existing URL.
+    # A manually entered duplicate must be explained before a publication job.
+    title.fill("Coastal routes")
+    expect(page.locator("#search-url")).to_have_text(portfolio + "/blogs/coastal-routes-2/")
+    title.fill("Coastal perspectives")
+    advance("Details")
+    page.locator("#seo-settings > summary").click()
+    page.locator("#link-edit").click()
+    page.locator("#post-slug").fill("coastal-routes")
+    page.locator("#seo-settings > summary").click()
+    page.locator(".writing-step", has_text="Publish").click()
+    publish.click()
+    step("Details")
+    expect(page.locator("#post-slug")).to_be_focused()
+    expect(page.locator("#slug-error")).to_contain_text("already in use")
+    page.locator("#link-reset").click()
     open_library.click()
     published.click()
     expect(rows.locator(".next")).to_have_text("Resume edits")
