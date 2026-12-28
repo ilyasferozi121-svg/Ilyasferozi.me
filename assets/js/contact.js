@@ -8,7 +8,7 @@
   const label = button.querySelector('.submit-label');
   const name = form.elements.namedItem('name');
   const message = form.elements.namedItem('message');
-  const controls = [...form.querySelectorAll('input:not([type="hidden"]), textarea:not([name="h-captcha-response"]), button')];
+  const controls = [...form.querySelectorAll('input:not([type="hidden"]), #contact-message, button')];
   let sending = false;
 
   function showStatus(text, state) {
@@ -24,12 +24,37 @@
     label.textContent = busy ? 'Sending…' : 'Send message';
   }
 
-  function resetCaptcha() {
-    const response = form.querySelector('[name="h-captcha-response"]');
-    if (response) response.value = '';
-    if (typeof window.hcaptcha?.reset === 'function') {
-      try { window.hcaptcha.reset(); } catch { /* The token is already cleared if the widget is unavailable. */ }
-    }
+  let widget, token = '', lastSubmission;
+  const unavailable = () => {
+    token = '';
+    showStatus('Verification is unavailable. Refresh this page or use the LinkedIn link above.', 'error');
+  };
+
+  async function loadVerification() {
+    const response = await fetch(form.action, { credentials:'omit', signal:AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error('Contact service unavailable');
+    const {sitekey} = await response.json();
+    if (!sitekey) throw new Error('Missing site key');
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    const timer = setTimeout(unavailable, 15000);
+    script.onerror = () => { clearTimeout(timer); unavailable(); };
+    script.onload = () => {
+      clearTimeout(timer);
+      try {
+        widget = window.turnstile.render('#contact-verification', {
+          sitekey, action:'contact', size:'compact', 'response-field':false,
+          callback(value) {
+            token = value;
+            if (!sending && !lastSubmission && status.classList.contains('is-error')) status.hidden = true;
+          },
+          'expired-callback': () => { token = ''; },
+          'error-callback': unavailable
+        });
+        button.disabled = false;
+      } catch { unavailable(); }
+    };
+    document.head.append(script);
   }
 
   [name, message].forEach(field => field.addEventListener('input', () => field.setCustomValidity('')));
@@ -41,16 +66,17 @@
     message.setCustomValidity(message.value.trim() ? '' : 'Please enter your message.');
     if (!form.reportValidity()) return;
     if (form.elements.namedItem('botcheck').checked) return;
-    const captchaResponse = form.querySelector('[name="h-captcha-response"]');
-    if (!captchaResponse?.value.trim()) {
-      showStatus('Please complete the human verification before sending. If it doesn’t load, refresh this page or use the LinkedIn link above.', 'error');
+    if (!token) {
+      showStatus('Please complete the human verification before sending.', 'error');
       return;
     }
 
-    const payload = Object.fromEntries(new FormData(form));
-    payload.name = payload.name.trim();
-    payload.email = payload.email.trim();
-    payload.message = payload.message.trim();
+    const fields = {name:name.value.trim(), email:form.elements.namedItem('email').value.trim(),
+      message:message.value.trim()};
+    const content = JSON.stringify(fields);
+    // A timed-out request may already have reached Resend. Reuse its key on retry.
+    if (lastSubmission?.content !== content) lastSubmission = {content, id:crypto.randomUUID()};
+    const payload = {...fields, token, id:lastSubmission.id};
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
     setSending(true);
@@ -67,14 +93,16 @@
       const result = await response.json();
       if (!response.ok || result?.success !== true) throw new Error('Message was not accepted.');
       form.reset();
-      showStatus('Thank you—your message has been sent. I appreciate you getting in touch.', 'success');
+      lastSubmission = null;
+      showStatus('Thank you. Your message was accepted for delivery.', 'success');
     } catch {
       showStatus('We couldn’t confirm that your message was sent. Your text is still here—please complete the verification again and retry, or use the LinkedIn link above.', 'error');
     } finally {
       clearTimeout(timeout);
-      resetCaptcha();
+      token = '';
+      try { window.turnstile.reset(widget); } catch { if (lastSubmission) unavailable(); }
       setSending(false);
     }
   });
-  button.disabled = false;
+  loadVerification().catch(unavailable);
 })();
