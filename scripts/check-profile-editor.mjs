@@ -14,7 +14,7 @@ const server = createServer(async (request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
   if (pathname === '/') {
     response.setHeader('content-type','text/html');
-    response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/css/contributors.css"><link rel="stylesheet" href="/assets/css/author-profile-editor.css"><style>*{box-sizing:border-box}:root{--teal:#145452;--ink:#203333;--muted:#586968;--line:#d6e1da;--sans:Arial,sans-serif;--serif:Georgia,serif;--white:#fff}body{margin:0;padding:20px}main{max-width:1020px;margin:auto}button{cursor:pointer}.btn{display:inline-block;padding:10px;border:1px solid #a9bfb6;border-radius:5px;background:white;color:#145452}.btn:disabled{opacity:.5}</style></head><body><main class="desk"><div id="mount"></div></main></body></html>');
+    response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/css/contributors.css"><link rel="stylesheet" href="/assets/css/author-profile-editor.css"><link rel="stylesheet" href="/assets/css/settings-navigation.css"><style>*{box-sizing:border-box}:root{--teal:#145452;--ink:#203333;--muted:#586968;--line:#d6e1da;--sans:Arial,sans-serif;--serif:Georgia,serif;--white:#fff}body{margin:0;padding:20px}main{max-width:1020px;margin:auto}button{cursor:pointer}.btn{display:inline-block;padding:10px;border:1px solid #a9bfb6;border-radius:5px;background:white;color:#145452}.btn:disabled{opacity:.5}</style></head><body><main class="desk"><div id="mount"></div></main></body></html>');
     return;
   }
   const path = resolve(root, '.' + pathname);
@@ -149,11 +149,30 @@ try {
   // Mobile navigation and long-form sections fit without horizontal overflow.
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(() => window.mount({autosave:false}));
+  await page.evaluate(() => window.editor.navigation.open());
   await page.getByRole('button',{name:'About you',exact:true}).click();
   const optional = page.locator('.author-profile-optional-group').filter({has:page.getByText('Your introduction · 0 added',{exact:true})});
   assert.equal(await optional.getAttribute('open'),null);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   if (process.env.PROFILE_SCREENSHOT) await page.screenshot({path:process.env.PROFILE_SCREENSHOT,fullPage:true});
+
+  // A deep scroll in one section must not hide the next section's heading.
+  await optional.locator('summary').click();
+  await page.evaluate(() => {
+    document.documentElement.style.scrollPaddingTop = '96px';
+    window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+  });
+  assert.ok(await page.evaluate(() => window.scrollY > 400));
+  await page.evaluate(() => window.editor.navigation.open());
+  await page.getByRole('button',{name:'Recognition',exact:true}).click();
+  const headingPosition = await page.locator('#author-profile-recognition > h3').evaluate(heading => {
+    const rect = heading.getBoundingClientRect();
+    return {top:rect.top,bottom:rect.bottom,focused:document.activeElement === heading,viewport:window.innerHeight};
+  });
+  assert.equal(headingPosition.focused,true);
+  assert.ok(headingPosition.top >= 96 && headingPosition.bottom <= headingPosition.viewport,
+    'selected heading is visible below the sticky publication header');
+  assert.equal(await page.evaluate(() => editor.collect(false).name),'Sara Khan');
   assert.deepEqual(errors,[]);
   console.log('Profile editor browser checks passed: autosave, legacy data, privacy, safe preview, repeaters, featured writing, confirmation, conflicts and mobile layout.');
 } finally {

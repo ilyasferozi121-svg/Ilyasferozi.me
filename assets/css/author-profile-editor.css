@@ -4,12 +4,10 @@
 .author-profile-editor-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; border-block:1px solid var(--line); padding:14px 0; margin:18px 0 22px; }
 .desk .author-profile-save-status { margin:0; font-size:.84rem; color:var(--muted); }
 .author-profile-editor-heading .btn { flex:none; padding:9px 13px; font-size:.8rem; }
-.author-profile-editor-shell { display:grid; grid-template-columns:155px minmax(0,1fr); gap:25px; align-items:start; }
-.author-profile-editor-nav { display:grid; gap:5px; position:sticky; top:20px; }
-.author-profile-step { border:0; border-left:2px solid transparent; border-radius:0 5px 5px 0; padding:11px 12px; color:var(--muted); background:none; text-align:left; font:600 .83rem/1.4 var(--sans); cursor:pointer; }
-.author-profile-step:hover { color:var(--teal); background:#eff4f1; }
-.author-profile-step[aria-current] { color:var(--teal); border-left-color:var(--teal); background:#e7efea; }
-.desk .author-profile-section > h3 { margin:0 0 8px; font:600 1.65rem/1.2 var(--serif); color:var(--ink); }
+.author-profile-editor-shell { min-width:0; align-items:start; }
+.author-profile-editor-shell:not(.settings-shell) { display:block; }
+.author-profile-editor-embedded .author-profile-editor-body { width:100%; }
+.desk .author-profile-section > h3 { margin:0 0 8px; font:600 1.65rem/1.2 var(--serif); color:var(--ink); scroll-margin-top:24px; }
 .desk .author-profile-section > .desk-note { margin:0 0 22px; }
 .author-profile-section, .author-profile-editor-body { min-width:0; }
 .author-profile-editor select { display:block; width:100%; margin-top:7px; padding:11px 12px; border:1px solid #a4b3b1; border-radius:5px; color:var(--ink); background:#fff; font:inherit; }
@@ -65,12 +63,6 @@
 .desk .author-profile-diff-label { font-size:.75rem; font-weight:700; color:var(--teal); margin-bottom:3px; }
 .author-profile-private-values:not(:empty) { border-left:3px solid #b08f56; padding:8px 13px; background:#f8f2e7; margin-bottom:20px; font-size:.8rem; }
 .author-profile-private-values p { margin:4px 0; }
-@media (max-width:1000px) {
-  .author-profile-editor-shell { grid-template-columns:minmax(0,1fr); gap:22px; }
-  .author-profile-editor-nav { display:flex; overflow-x:auto; position:static; gap:5px; padding-bottom:5px; scrollbar-width:thin; }
-  .author-profile-step { flex:none; border-left:0; border-bottom:2px solid transparent; border-radius:5px 5px 0 0; padding:10px 12px; }
-  .author-profile-step[aria-current] { border-bottom-color:var(--teal); }
-}
 @media (max-width:540px) {
   .author-profile-editor-heading { flex-wrap:wrap; align-items:flex-start; }
   .author-profile-editor-heading .btn { width:100%; }
@@ -78,6 +70,5 @@
   .author-profile-preview-head { align-items:flex-start; gap:13px; }
   .author-profile-preview-head .desk-portrait { width:56px; height:56px; }
   .author-profile-footer .btn { min-height:44px; padding:9px 12px; }
-  .author-profile-step { min-height:44px; }
 }
 @media (prefers-reduced-motion:reduce) { .author-profile-editor * { scroll-behavior:auto; } }

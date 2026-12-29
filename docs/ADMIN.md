@@ -48,6 +48,8 @@ For the [Perspectives migration](PERSPECTIVES.md), keep the same project, publis
 
 ## Daily use
 
+On mobile and tablet, choose **Menu** for the slide-out dashboard navigation. Select a destination to close the drawer and open that area. On desktop, the same navigation has **Collapse sidebar** and **Expand sidebar** controls. The compact rail keeps named icons and keyboard-accessible labels. Editing an author's profile temporarily uses this same menu for the profile sections, with **Back to Authors** returning to the directory.
+
 Select your header photo and choose [My profile](https://perspectives.ilyasferozi.me/profile/) to find the writing, editorial, people and settings tools available to your account. If you also have a contributor profile, **My contributions** shows your own work. **Review inbox** shows the submitted work awaiting editorial decisions. An administrator submits personal work through the contributor editor. Only another administrator or the owner can review that submission or change or remove the published article. Only the owner can publish personal portfolio articles from **My Writing**.
 
 - **Article domains** lets editors manage the subject choices in the contributor desk. Follow the [activation steps](PERSPECTIVES.md#activate-the-update-on-an-existing-installation) once when upgrading the desk.

@@ -1,13 +1,13 @@
 import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=profiles-1';
 import { friendlyGoogleError } from './contributor-firebase.js?v=profiles-1';
 import { read } from './desk-access.js?v=profiles-1';
-import { mountAccount } from './account-session.js?v=profiles-1';
+import { mountAccount } from './account-session.js?v=navigation-1';
 import { writingSteps } from './writing-steps.js?v=1';
 import { articleTopics } from './article-topics.js?v=profiles-1';
 import { labels } from './account-model.js?v=profiles-1';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=profiles-1';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=3';
-import { createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles } from './author-profile-editor.js?v=profiles-1';
+import { createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles } from './author-profile-editor.js?v=navigation-1';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -90,6 +90,7 @@ function clearDesk() {
   closeRoom?.();
   closeRoom = null;
   composing(false);
+  session.classList.remove('desk-profile-settings');
   management.hidden = true;
   signedInDesk = personalDesk = desk = state = null;
   dirty = false;
@@ -302,8 +303,9 @@ function show(item) {
   const heading = profile ? 'Author profile' : 'Article';
   const editable = !admin && (!item.id || ['draft', 'changes'].includes(item.status));
   composing(editable && !profile);
+  session.classList.toggle('desk-profile-settings', editable && profile);
   work.replaceChildren();
-  if (!editable || profile) work.append(node('h2', heading));
+  if (!editable || profile) work.append(node('h2', profile && editable ? 'Profile settings' : heading));
   if (item.id && (!editable || profile)) work.append(node('p', labels[item.status], 'desk-note'));
   if (item.author) work.append(node('p', 'By ' + item.author, 'desk-note'));
   if (item.feedback) work.append(node('p', 'Editor feedback — ' + item.feedback, 'desk-feedback'));
@@ -317,6 +319,16 @@ function show(item) {
   const form = profile ? editable ? (activeProfileEditor = profileEditor = createAuthorProfileEditor({
     data:item.data,
     publishedArticles:publishedAuthorArticles(state.profile?.handle),
+    onBack() {
+      if (!discard()) return;
+      dirty = false;
+      const hash = '#desk';
+      history.replaceState(null, '', location.pathname + location.search + hash);
+      previousHash = hash;
+      render(hash);
+      const title = work.querySelector('h2');
+      if (title) { title.tabIndex = -1; title.focus(); }
+    },
     onDirty(value) { if (activeProfileEditor?.form.isConnected) dirty = value; },
     async onSave(data, submit) {
       await saveProfile(data, submit);
@@ -523,7 +535,10 @@ function show(item) {
 }
 
 function render(target = '') {
+  profileEditor?.dispose();
+  profileEditor = null;
   composing(false);
+  session.classList.remove('desk-profile-settings');
   const { user, profile } = state;
   const reviewKind = user.admin && ({'#applications':'profile','#submissions':'post'})[location.hash];
   const items = reviewKind ? state.items.filter(item => item.kind === reviewKind) : state.items;
@@ -581,7 +596,11 @@ function render(target = '') {
     };
     const profileLabel = locked ? 'View profile request' : profile || application ? 'Edit profile' : 'Create profile';
     tools.append(button(profileLabel, openProfile));
-    if (target === '#profile' || target === '#photo' || target.startsWith('#profile/')) {
+    if (target === '#desk') {
+      openRequested = () => work.replaceChildren(node('h2', profile ? 'Your writing desk' : 'Your contributor desk'),
+        node('p', profile ? 'Choose an article draft, start a new article, or open your profile settings from the desk menu.' :
+          'Open your profile settings to continue your application. Your saved draft stays private until you submit it.'));
+    } else if (target === '#profile' || target === '#photo' || target.startsWith('#profile/')) {
       openRequested = () => {
         openProfile();
         if (target.startsWith('#profile/')) profileEditor?.setSection(target.slice(9));
@@ -648,7 +667,7 @@ byId('desk-refresh').onclick = () => {
 };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
 function deskFor(target) {
-  return /^#(profile(?:\/[a-z]+)?|photo|new|item-[a-f0-9-]+)$/.test(target) ? personalDesk : signedInDesk;
+  return /^#(desk|profile(?:\/[a-z]+)?|photo|new|item-[a-f0-9-]+)$/.test(target) ? personalDesk : signedInDesk;
 }
 
 function showDesk(next, items, target) {

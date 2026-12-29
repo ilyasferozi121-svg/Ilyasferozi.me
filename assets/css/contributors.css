@@ -42,6 +42,10 @@
 .desk-toolbar h1 { margin: 0; }
 .desk-toolbar .actions { margin: 0; }
 .desk-columns { grid-template-columns: minmax(210px, .38fr) minmax(0, 1fr); }
+.desk-profile-settings .desk-columns { grid-template-columns:minmax(0,1fr); }
+.desk-profile-settings .desk-columns > aside { display:none; }
+.desk-profile-settings #desk-work { min-width:0; }
+.desk-profile-settings #desk-work > h2 { font:600 clamp(1.9rem,3.4vw,2.6rem)/1.2 var(--serif); }
 .desk-tools { display: grid; gap: 12px; margin-bottom: 24px; }
 .desk-tools a { font-size: .9rem; text-align: center; }
 .desk-item { display: grid; width: 100%; padding: 16px; margin-bottom: 8px; text-align: left; border: 1px solid var(--line); background: var(--surface); cursor: pointer; color: var(--muted); font-size: .8rem; }

@@ -1,6 +1,7 @@
 import { validate } from './contributor-data.js?v=profiles-1';
 import { pictureField, portrait } from './contributor-photo.js?v=profiles-1';
 import { profileSections, scalarGroups, collectionSpecs, normalizeDetails, publicProfile, isProfileFieldPublic } from './author-profile-data.js?v=profiles-1';
+import { createSettingsNavigation } from './settings-navigation.js?v=navigation-1';
 
 const legacyFields = [
   { key:'name', label:'Public name', limit:90, section:'basics', required:true },
@@ -38,6 +39,15 @@ const sectionDescriptions = {
   recognition:'Include talks, teaching, awards and professional service when relevant.',
   connect:'Choose professional links and the contact details you want readers to see.',
   review:'Preview your public profile and check the details before sending it to the editor.'
+};
+const sectionIcons = {
+  basics:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
+  about:'M12 8h.01M11 12h1v5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  background:'m3 7 9-4 9 4-9 4-9-4m3 2v6c4 3 8 3 12 0V9M21 7v8',
+  work:'M4 4h6a2 2 0 0 1 2 2v15a3 3 0 0 0-3-3H4V4m16 0h-6a2 2 0 0 0-2 2v15a3 3 0 0 1 3-3h5V4',
+  recognition:'m12 3 3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1 3-6',
+  connect:'M10 13a5 5 0 0 0 7 .4l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.4l-3 3a5 5 0 0 0 7 7l2-2',
+  review:'m8 12 3 3 5-6M5 3h14v18H5V3'
 };
 
 function visible(details, key) {
@@ -197,7 +207,7 @@ export function publishedAuthorArticles(handle) {
 }
 
 export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSave, onSection = () => {}, photoEditable = true,
-  autosave = true, requirePhoto = true, publishedArticles = [] }) {
+  autosave = true, requirePhoto = true, publishedArticles = [], navigation:sharedNavigation, onBack }) {
   const form = element('form', '', 'desk-form author-profile-editor');
   form.method = 'post';
   form.noValidate = true;
@@ -218,10 +228,10 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   previewToggle.setAttribute('aria-expanded', 'false');
   heading.append(saveStatus, previewToggle);
   const shell = element('div', '', 'author-profile-editor-shell');
-  const nav = element('nav', '', 'author-profile-editor-nav');
-  nav.setAttribute('aria-label', 'Edit author profile');
+  const navigationHost = sharedNavigation ? null : element('div');
   const body = element('div', '', 'author-profile-editor-body');
-  const panels = new Map(), navigation = new Map();
+  const panels = new Map();
+  let navigation;
   const preview = element('aside', '', 'author-profile-preview');
   preview.id = 'author-live-preview';
   preview.hidden = true;
@@ -310,10 +320,6 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     panel.hidden = spec.id !== active;
     panel.append(element('h3', spec.label), element('p', sectionDescriptions[spec.id] || '', 'desk-note'));
     panels.set(spec.id, panel);
-    const button = control(spec.label, () => setSection(spec.id, true), 'author-profile-step');
-    button.setAttribute('aria-controls', panel.id);
-    navigation.set(spec.id, button);
-    nav.append(button);
     body.append(panel);
   }
   const basics = panels.get('basics');
@@ -441,7 +447,8 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   const review = panels.get('review');
   review.append(element('h4', 'What readers will see'), reviewPreview, consent);
   footer.append(back, saveButton, next);
-  shell.append(nav, body);
+  if (navigationHost) shell.append(navigationHost);
+  shell.append(body);
   form.append(heading, shell, preview, feedback, recovery, footer);
   form.addEventListener('input', event => {
     if (event.target === confirmation) return;
@@ -458,10 +465,7 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     if (!panels.has(id)) id = 'basics';
     active = id;
     for (const [key, panel] of panels) panel.hidden = key !== id;
-    for (const [key, button] of navigation) {
-      if (key === id) button.setAttribute('aria-current', 'step');
-      else button.removeAttribute('aria-current');
-    }
+    navigation?.setActive(id);
     back.disabled = id === profileSections[0].id;
     next.hidden = id === 'review';
     if (id === 'review') updatePreview();
@@ -470,6 +474,7 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
       const title = panels.get(id).querySelector('h3');
       title.tabIndex = -1;
       title.focus({preventScroll:true});
+      title.scrollIntoView({block:'start', behavior:'instant'});
     }
   }
   function step(direction) {
@@ -570,9 +575,27 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     }
   }
   saveButton.hidden = !onSave;
+  const items = profileSections.map(spec => ({id:spec.id,label:spec.label,icon:sectionIcons[spec.id],group:'Profile settings',
+    onSelect:() => setSection(spec.id, true)}));
+  if (onBack) items.unshift({id:'profile-back',label:sharedNavigation ? 'Back to Authors' : 'Back to writing desk',
+    icon:'m12 19-7-7 7-7M5 12h15',onSelect:() => {
+      onBack();
+      if (!disposed && form.isConnected) {
+        const title = panels.get(active).querySelector('h3');
+        title.tabIndex = -1;
+        title.focus({preventScroll:true});
+      }
+    }});
+  if (sharedNavigation) {
+    navigation = sharedNavigation;
+    navigation.setTitle?.('Profile settings');
+    navigation.setItems(items, active);
+    form.classList.add('author-profile-editor-embedded');
+  } else navigation = createSettingsNavigation({host:navigationHost,shell,title:'Profile settings',
+    storageKey:'profile-settings-navigation',items,activeId:active});
   setSection(active);
-  return {form, collect, save, setSection, download:downloadProfile,
-    dispose() { disposed = true; clearTimeout(timer); pictureObserver.disconnect(); },
+  return {form, collect, save, setSection, navigation, download:downloadProfile,
+    dispose() { disposed = true; clearTimeout(timer); pictureObserver.disconnect(); if (!sharedNavigation) navigation.dispose(); },
     get saving() { return !!inFlight; }
   };
 }
