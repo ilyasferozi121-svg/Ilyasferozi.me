@@ -4,7 +4,7 @@
 {%- if include.post.author_handle -%}
   {%- assign contributor = site.authors | where: 'handle', include.post.author_handle | first -%}
   {%- assign author_path = contributor.url | default: '/authors/' -%}
-  {%- assign author_name = contributor.title | default: include.post.author_handle -%}
+  {%- assign author_name = contributor.details.identity.byline | default: contributor.title | default: include.post.author_handle -%}
 {%- elsif include.post.author_credit -%}
   {%- assign author_path = '/authors/' -%}
   {%- assign author_name = include.post.author_credit -%}

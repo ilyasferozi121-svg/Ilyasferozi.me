@@ -23,8 +23,34 @@ service cloud.firestore {
     function short(value, limit) {
       return value is string && value.size() <= limit;
     }
+    // Versioned catalog shapes are bounded here; strict field types, lengths,
+    // URL validation and public visibility projection run in the publisher.
+    function validProfileDetails(d) {
+      return d is map && d.keys().hasOnly(['schemaVersion','identity','contact','expertise','featuredArticles','visibility','education','experience','projects','publications','teaching','talks','media','awards','certifications','grants','memberships','volunteering','links'])
+        && d.schemaVersion == 2
+        && d.get('identity',{}) is map && d.get('identity',{}).size() <= 14
+        && d.get('expertise',{}) is map && d.get('expertise',{}).size() <= 6
+        && d.get('contact',{}) is map && d.get('contact',{}).size() <= 10
+        && d.get('visibility',{}) is map && d.get('visibility',{}).size() <= 90
+        && d.get('visibility',{}).values().hasOnly(['public','private'])
+        && d.get('featuredArticles',[]) is list && d.get('featuredArticles',[]).size() <= 3
+        && d.get('education',[]) is list && d.get('education',[]).size() <= 12
+        && d.get('experience',[]) is list && d.get('experience',[]).size() <= 12
+        && d.get('projects',[]) is list && d.get('projects',[]).size() <= 12
+        && d.get('publications',[]) is list && d.get('publications',[]).size() <= 30
+        && d.get('teaching',[]) is list && d.get('teaching',[]).size() <= 12
+        && d.get('talks',[]) is list && d.get('talks',[]).size() <= 12
+        && d.get('media',[]) is list && d.get('media',[]).size() <= 12
+        && d.get('awards',[]) is list && d.get('awards',[]).size() <= 12
+        && d.get('certifications',[]) is list && d.get('certifications',[]).size() <= 12
+        && d.get('grants',[]) is list && d.get('grants',[]).size() <= 12
+        && d.get('memberships',[]) is list && d.get('memberships',[]).size() <= 12
+        && d.get('volunteering',[]) is list && d.get('volunteering',[]).size() <= 12
+        && d.get('links',[]) is list && d.get('links',[]).size() <= 12;
+    }
     function validProfile(d) {
-      return d.keys().hasOnly(['name','headline','bio','location','institution','interests','education','experience','website','linkedin','orcid','photo'])
+      return d.keys().hasOnly(['name','headline','bio','location','institution','interests','education','experience','website','linkedin','orcid','photo','details'])
+        && (!('details' in d) || validProfileDetails(d.details))
         && (!('photo' in d) || (short(d.photo,20000) && d.photo.size() > 300
           && d.photo.matches('^/9j/[A-Za-z0-9+/]+={0,2}$')))
         && short(d.name,90) && short(d.headline,140) && short(d.bio,3000)
@@ -58,6 +84,7 @@ service cloud.firestore {
     match /deskCheck/profilePhotos {
       allow get: if googleUser();
     }
+    match /deskCheck/authorProfiles { allow get: if googleUser(); }
     match /deskCheck/owner {
       allow get: if reviewer();
     }

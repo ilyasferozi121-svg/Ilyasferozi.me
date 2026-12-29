@@ -109,6 +109,7 @@
     {% assign starter_tags = site.data.perspectives.starter_tags | compact %}
     {% assign suggestions = published_tags | concat: starter_tags | uniq %}
     <script type="application/json" id="article-taxonomy">{"domains":{{ site.data.domains | jsonify | replace: '<', '\u003c' }},"tags":{{ suggestions | jsonify | replace: '<', '\u003c' }}}</script>
+    {% include author-writing-index.html %}
   {% endif %}
   <script src="{{ '/assets/js/interactions.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% if page.page_id == 'home' %}<link rel="stylesheet" href="{{ '/assets/css/home-sections.css' | relative_url }}?v={{ asset_version }}"><link rel="stylesheet" href="{{ '/assets/css/profile.css' | relative_url }}?v={{ asset_version }}">{% endif %}
@@ -132,6 +133,9 @@
   {% endif %}
   {% if page.contributor_desk or page.desk_script == 'administration.js' or page.collection == 'authors' or page.page_id == 'blogs' %}
   <link rel="stylesheet" href="{{ '/assets/css/contributors.css' | relative_url }}?v={{ asset_version }}">
+  {% endif %}
+  {% if page.contributor_desk or page.desk_script == 'administration.js' %}
+  <link rel="stylesheet" href="{{ '/assets/css/author-profile-editor.css' | relative_url }}?v={{ asset_version }}">
   {% endif %}
   {% if page.editor and page.desk_script == nil %}
   <link rel="stylesheet" href="{{ '/assets/css/writing-room.css' | relative_url }}?v={{ asset_version }}">

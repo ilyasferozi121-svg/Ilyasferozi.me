@@ -1,0 +1,98 @@
+{% assign profile_tab = page.profile_section | default: 'overview' %}
+{% if page.layout == 'author' %}{% assign author = page %}{% else %}{% assign author = site.authors | where: 'handle', page.author_handle | first %}{% endif %}
+{% if author %}
+{% include author-posts.html %}
+{% assign section_pages = site.pages | where: 'author_handle', author.handle %}
+{% assign has_background = false %}{% if author.bio != '' and author.bio or author.education != '' and author.education or author.experience != '' and author.experience or author.details.education.size > 0 or author.details.experience.size > 0 or author.details.expertise %}{% assign has_background = true %}{% endif %}
+{% assign has_work = false %}{% for spec in site.data.author_profile.collections %}{% if spec.section == 'work' or spec.section == 'recognition' %}{% if author.details[spec.key].size > 0 %}{% assign has_work = true %}{% endif %}{% endif %}{% endfor %}
+{% if author.details.identity.disclosures or author.details.identity.funding or author.details.identity.corrections %}{% assign has_work = true %}{% endif %}
+{% assign has_connect = false %}{% if author.details.contact or author.details.links.size > 0 or author.website != '' and author.website or author.linkedin != '' and author.linkedin or author.orcid != '' and author.orcid %}{% assign has_connect = true %}{% endif %}
+<div class="author-profile">
+  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/authors/' | relative_url }}">Authors</a> / {% if profile_tab != 'overview' %}<a href="{{ author.url | relative_url }}">{{ author.title | escape }}</a>{% else %}{{ author.title | escape }}{% endif %}</nav>
+  <header class="author-hero{% if profile_tab != 'overview' %} compact{% endif %}">
+    {% if profile_tab == 'overview' %}{% include author-photo.html author=author size=160 %}{% else %}{% include author-photo.html author=author size=72 %}{% endif %}
+    <div>
+      <p class="eyebrow">Contributing author</p>
+      {% if profile_tab == 'overview' %}<h1>{{ author.title | escape }}</h1>{% else %}<p class="author-name"><a href="{{ author.url | relative_url }}">{{ author.title | escape }}</a></p>{% endif %}
+      {% if author.details.identity.nativeName and author.details.identity.nativeName != '' %}<p lang="und" dir="auto">{{ author.details.identity.nativeName | escape }}</p>{% endif %}
+      {% if author.headline and author.headline != '' %}<p class="page-lead">{{ author.headline | escape }}</p>{% endif %}
+      {% if profile_tab == 'overview' %}
+        {% if author.institution != '' and author.institution or author.location != '' and author.location or author.details.identity.currentRole != '' and author.details.identity.currentRole %}<p class="author-affiliation">{{ author.details.identity.currentRole | escape }}{% if author.details.identity.currentRole != '' and author.details.identity.currentRole and author.institution != '' and author.institution %} · {% endif %}{{ author.institution | escape }}{% if author.institution != '' and author.institution and author.location != '' and author.location %} · {% endif %}{{ author.location | escape }}</p>{% endif %}
+        <div class="author-meta"><span>{{ articles.size }} {% if articles.size == 1 %}published article{% else %}published articles{% endif %}</span>{% if articles.first %}<span>Latest writing · {{ articles.first.date | date: '%B %Y' }}</span>{% endif %}{% if author.last_modified_at %}<span>Profile updated {{ author.last_modified_at | date: '%B %Y' }}</span>{% endif %}</div>
+      {% endif %}
+    </div>
+  </header>
+  <nav class="author-tabs" aria-label="Author profile pages">
+    <a href="{{ author.url | relative_url }}"{% if profile_tab == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+    {% if section_pages.size > 0 %}
+    {% if articles.size > 0 %}<a href="{{ author.url | relative_url }}writing/"{% if profile_tab == 'writing' %} aria-current="page"{% endif %}>Writing</a>{% endif %}
+    {% if has_background %}<a href="{{ author.url | relative_url }}background/"{% if profile_tab == 'background' %} aria-current="page"{% endif %}>Background</a>{% endif %}
+    {% if has_work %}<a href="{{ author.url | relative_url }}work/"{% if profile_tab == 'work' %} aria-current="page"{% endif %}>Work & recognition</a>{% endif %}
+    {% if has_connect %}<a href="{{ author.url | relative_url }}connect/"{% if profile_tab == 'connect' %} aria-current="page"{% endif %}>Connect</a>{% endif %}
+    {% endif %}
+  </nav>
+  <div class="author-layout">
+    <div class="author-main">
+    {% if profile_tab == 'overview' %}
+      <section class="author-section" id="about"><p class="author-section-label">About the author</p><h2>A little introduction.</h2><p class="author-prose">{{ author.details.identity.shortBio | default: author.bio | escape | newline_to_br }}</p>{% if has_background and section_pages.size > 0 %}<a class="author-text-link" href="{{ author.url | relative_url }}background/">Read my full background →</a>{% endif %}</section>
+      {% if author.details.identity.highlights and author.details.identity.highlights != '' %}<section class="author-section"><h2>Selected highlights</h2><p class="author-prose">{{ author.details.identity.highlights | escape | newline_to_br }}</p></section>{% endif %}
+      {% assign featured_count = 0 %}
+      {% capture featured_markup %}{% for address in author.details.featuredArticles limit: 3 %}{% assign selected = articles | where: 'url', address | first %}{% if selected %}{% assign featured_count = featured_count | plus: 1 %}{% include author-article.html post=selected %}{% endif %}{% endfor %}{% endcapture %}
+      {% if featured_count > 0 %}<section class="author-section"><h2 class="author-section-heading">Selected writing</h2>{{ featured_markup }}</section>{% endif %}
+      <section class="author-section"><div class="author-section-head"><h2>Latest writing</h2>{% if articles.size > 3 and section_pages.size > 0 %}<a class="author-text-link" href="{{ author.url | relative_url }}writing/">All writing →</a>{% endif %}</div>
+        {% for post in articles limit: 3 %}{% include author-article.html post=post %}{% else %}<p class="author-empty">No articles published yet.</p>{% endfor %}
+      </section>
+      {% if section_pages.size == 0 %}
+        {% if author.education and author.education != '' %}<section class="author-section"><h2>Education</h2><p class="author-prose">{{ author.education | escape | newline_to_br }}</p></section>{% endif %}
+        {% if author.experience and author.experience != '' %}<section class="author-section"><h2>Experience</h2><p class="author-prose">{{ author.experience | escape | newline_to_br }}</p></section>{% endif %}
+      {% endif %}
+    {% elsif profile_tab == 'writing' %}
+      <section class="author-section" data-author-writing>
+        <h1 class="author-section-heading">Writing on Perspectives</h1>
+        <p class="author-prose">Articles and essays published by {{ author.title | escape }}.</p>
+        <form class="author-filters" data-author-filters hidden role="search" aria-label="Search this author’s writing">
+          <label>Search articles<input name="query" type="search" placeholder="Search by title" autocomplete="off"></label>
+          <label>Subject<select name="domain"><option value="">All subjects</option></select></label>
+          <label>Tag<select name="tag"><option value="">All tags</option></select></label>
+          <label>Sort by<select name="order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+          <button type="reset">Clear filters</button>
+        </form>
+        <p class="author-results" data-author-results role="status"></p>
+        <div data-author-list>{% for post in articles %}{% include author-article.html post=post filterable=true %}{% else %}<p class="author-empty">No articles published yet.</p>{% endfor %}</div>
+        <p class="author-empty" data-author-empty hidden>No articles match these filters. Try another search or clear the filters.</p>
+        <nav class="author-pagination" data-author-paging hidden aria-label="Writing pages"><button type="button" data-author-previous>← Previous</button><span data-author-position></span><button type="button" data-author-next>Next →</button></nav>
+        <noscript><p class="author-results">All published articles are shown. Enable JavaScript to search, filter, and sort.</p></noscript>
+      </section>
+    {% elsif profile_tab == 'background' %}
+      <section class="author-section"><h1 class="author-section-heading">About {{ author.title | escape }}</h1><p class="author-prose">{{ author.bio | escape | newline_to_br }}</p></section>
+      {% assign identity_keys = 'title,byline,pronunciation,currentRole,additionalAffiliations,writingApproach' | split: ',' %}
+      {% for key in identity_keys %}{% assign value = author.details.identity[key] %}{% if value and value != '' %}{% assign field = site.data.author_profile.groups[0].fields | where: 'key', key | first %}<section class="author-section"><h2>{{ field.label | escape }}</h2><p class="author-prose">{{ value | escape | newline_to_br }}</p></section>{% endif %}{% endfor %}
+      {% if author.interests and author.interests != '' %}<section class="author-section"><h2>Research interests</h2><p class="author-prose">{{ author.interests | escape | newline_to_br }}</p></section>{% endif %}
+      {% for field in site.data.author_profile.groups[1].fields %}{% assign value = author.details.expertise[field.key] %}{% if value and value != '' %}<section class="author-section"><h2>{{ field.label | escape }}</h2><p class="author-prose">{{ value | escape | newline_to_br }}</p></section>{% endif %}{% endfor %}
+      {% if author.education and author.education != '' %}<section class="author-section"><h2>Education</h2><p class="author-prose">{{ author.education | escape | newline_to_br }}</p></section>{% endif %}
+      {% if author.experience and author.experience != '' %}<section class="author-section"><h2>Experience</h2><p class="author-prose">{{ author.experience | escape | newline_to_br }}</p></section>{% endif %}
+      {% for spec in site.data.author_profile.collections %}{% if spec.section == 'background' %}{% assign author_records = author.details[spec.key] %}{% include author-records.html records=author_records spec=spec %}{% endif %}{% endfor %}
+      {% if author.details.identity.photoCredit and author.details.identity.photoCredit != '' %}<p class="muted">Portrait credit: {{ author.details.identity.photoCredit | escape }}</p>{% endif %}
+    {% elsif profile_tab == 'work' %}
+      <h1 class="author-section-heading">Work & recognition</h1>
+      <p class="author-prose">Research, professional work, and activities shared by {{ author.title | escape }}.</p>
+      {% if has_work %}{% for spec in site.data.author_profile.collections %}{% if spec.section == 'work' or spec.section == 'recognition' %}{% assign author_records = author.details[spec.key] %}{% include author-records.html records=author_records spec=spec %}{% endif %}{% endfor %}{% else %}<p class="author-empty">There are no additional work details on this profile.</p>{% endif %}
+      {% assign disclosure_keys = 'disclosures,funding,corrections' | split: ',' %}
+      {% for key in disclosure_keys %}{% assign value = author.details.identity[key] %}{% if value and value != '' %}{% assign field = site.data.author_profile.groups[0].fields | where: 'key', key | first %}<section class="author-section author-disclosure"><h2>{{ field.label | escape }}</h2><p class="author-prose">{{ value | escape | newline_to_br }}</p></section>{% endif %}{% endfor %}
+    {% elsif profile_tab == 'connect' %}
+      <section class="author-section"><h1 class="author-section-heading">Connect with {{ author.title | escape }}</h1><p class="author-prose">Professional links and contact preferences shared by the author.</p>
+        <ul class="author-links">
+          {% assign start = author.website | slice: 0, 8 %}{% if start == 'https://' %}<li><a href="{{ author.website | escape }}" rel="me nofollow noreferrer">Personal website {% include p-icon.html icon="external" %}</a></li>{% endif %}
+          {% assign start = author.linkedin | slice: 0, 8 %}{% if start == 'https://' %}<li><a href="{{ author.linkedin | escape }}" rel="me nofollow noreferrer">LinkedIn {% include p-icon.html icon="external" %}</a></li>{% endif %}
+          {% assign start = author.orcid | slice: 0, 8 %}{% if start == 'https://' %}<li><a href="{{ author.orcid | escape }}" rel="me nofollow noreferrer">ORCID {% include p-icon.html icon="external" %}</a></li>{% endif %}
+        </ul>
+      </section>
+      {% for field in site.data.author_profile.groups[2].fields %}{% assign value = author.details.contact[field.key] %}{% if value and value != '' %}<section class="author-section"><h2>{{ field.label | escape }}</h2>{% assign start = value | slice: 0, 8 %}{% if field.type == 'url' and start == 'https://' %}<a class="author-text-link" href="{{ value | escape }}" rel="nofollow noreferrer">{{ field.label | escape }} {% include p-icon.html icon="external" %}</a>{% elsif field.type == 'email' %}<a class="author-text-link" href="mailto:{{ value | uri_escape | escape }}">{{ value | escape }}</a>{% else %}<p class="author-prose">{{ value | escape | newline_to_br }}</p>{% endif %}</section>{% endif %}{% endfor %}
+      {% assign spec = site.data.author_profile.collections | where: 'key', 'links' | first %}{% assign author_records = author.details.links %}{% include author-records.html records=author_records spec=spec %}
+      {% if has_connect == false %}<p class="author-empty">This author has not added public contact information.</p>{% endif %}
+    {% endif %}
+    </div>
+    {% include author-sidebar.html %}
+  </div>
+</div>
+{% else %}<section class="intro"><h1>Author profile unavailable</h1><p>Browse the <a href="{{ '/authors/' | relative_url }}">author directory</a>.</p></section>{% endif %}

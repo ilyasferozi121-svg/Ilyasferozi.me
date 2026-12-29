@@ -1,5 +1,7 @@
 # Connect Google administration to GitHub Pages
 
+For expanded author profiles, see [Author profiles](AUTHOR-PROFILES.md), including the coordinated deployment and Firestore rules activation steps.
+
 Open [Editorial dashboard](https://perspectives.ilyasferozi.me/admin/) with the **same Google account that reviews contributions today**. The dashboard recognizes the existing reviewer as permanent owner. It will show the setup panel until the new rules and publisher are connected. Complete owner setup before inviting writers.
 
 This installation uses the existing Firebase Spark project `my-website-86ff5` and the public GitHub Pages repository. It uses neither Cloud Functions nor Firebase Storage. No DNS change is needed. Keep this Firestore database dedicated to the site. The publisher has database access, including private data, so restrict who can edit the workflow and its code on main.

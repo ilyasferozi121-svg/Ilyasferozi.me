@@ -1,4 +1,4 @@
-import { parseTags } from './contributor-data.js?v=7';
+import { parseTags } from './contributor-data.js?v=profiles-1';
 
 // Suggestions come from the public site, never other authors' drafts.
 export function articleTopics(container, data) {

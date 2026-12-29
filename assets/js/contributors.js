@@ -1,12 +1,13 @@
-import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=7';
-import { friendlyGoogleError } from './contributor-firebase.js?v=14';
-import { read } from './desk-access.js?v=6';
-import { mountAccount } from './account-session.js?v=9';
+import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=profiles-1';
+import { friendlyGoogleError } from './contributor-firebase.js?v=profiles-1';
+import { read } from './desk-access.js?v=profiles-1';
+import { mountAccount } from './account-session.js?v=profiles-1';
 import { writingSteps } from './writing-steps.js?v=1';
-import { articleTopics } from './article-topics.js?v=1';
-import { labels } from './account-model.js?v=3';
-import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
+import { articleTopics } from './article-topics.js?v=profiles-1';
+import { labels } from './account-model.js?v=profiles-1';
+import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=profiles-1';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=3';
+import { createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles } from './author-profile-editor.js?v=profiles-1';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -52,6 +53,7 @@ let state;
 let busy = false;
 let dirty = false;
 let closeRoom;
+let profileEditor;
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -75,10 +77,16 @@ function notify(text, error = false) {
 }
 
 function discard() {
+  if (profileEditor?.saving) {
+    notify('Wait for the current profile save to finish before leaving this page.');
+    return false;
+  }
   return !dirty || window.confirm('Discard your unsaved changes?');
 }
 
 function clearDesk() {
+  profileEditor?.dispose();
+  profileEditor = null;
   closeRoom?.();
   closeRoom = null;
   composing(false);
@@ -285,6 +293,8 @@ function fieldForm(fields, data, editable, reviewTopics) {
 
 function show(item) {
   if (!discard()) return;
+  profileEditor?.dispose();
+  profileEditor = null;
   dirty = false;
   const admin = state.user.admin;
   const profile = item.kind === 'profile';
@@ -303,15 +313,65 @@ function show(item) {
   const article = editable && !profile ? unpackPictures(item.data.body || '') : null;
   const reviewTopics = admin && !profile && item.status === 'pending' && item.uid !== state.user.id &&
     !item.restricted && desk.canPublish;
-  const form = fieldForm(fields, article ? { ...item.data, body: article.text } : item.data, editable, reviewTopics);
-  if (editable || reviewTopics) form.addEventListener('input', () => { dirty = true; });
+  let activeProfileEditor;
+  const form = profile ? editable ? (activeProfileEditor = profileEditor = createAuthorProfileEditor({
+    data:item.data,
+    publishedArticles:publishedAuthorArticles(state.profile?.handle),
+    onDirty(value) { if (activeProfileEditor?.form.isConnected) dirty = value; },
+    async onSave(data, submit) {
+      await saveProfile(data, submit);
+      if (activeProfileEditor?.form.isConnected) renderItems();
+    },
+    onSection(section) {
+      const hash = '#profile/' + section;
+      history.replaceState(null, '', location.pathname + location.search + hash);
+      previousHash = hash;
+    }
+  })).form : node('div') : fieldForm(fields, article ? { ...item.data, body: article.text } : item.data, editable, reviewTopics);
+  if (profile && !editable) {
+    work.append(form);
+    renderAuthorProfileReview(form, item.data);
+    if (admin && item.uid) {
+      const comparison = node('div');
+      comparison.append(node('p', 'Loading the approved profile for comparison…', 'desk-note'));
+      form.prepend(comparison);
+      const current = desk;
+      current.profile(item.uid).then(approved => {
+        if (desk !== current || !comparison.isConnected) return;
+        if (approved?.data) renderAuthorProfileComparison(comparison, approved.data, item.data);
+        else comparison.replaceChildren(node('p', 'This is a new author profile.', 'desk-note'));
+      }).catch(() => {
+        if (comparison.isConnected) comparison.replaceChildren(node('p', 'Could not load the approved profile. Refresh before making a decision.', 'desk-feedback'));
+      });
+    }
+  }
+  if (!profile && (editable || reviewTopics)) form.addEventListener('input', () => { dirty = true; });
   function formData() {
+    if (activeProfileEditor) return activeProfileEditor.collect(false);
     const data = Object.fromEntries(new FormData(form));
     if (article) {
       try { data.body = packPictures(data.body, article.pictures); }
       catch (error) { throw new Problem(400, error.message); }
     }
     return data;
+  }
+  async function saveProfile(data, submit) {
+    const current = desk;
+    let saved;
+    try { saved = await current.prepare(item, data, submit); }
+    catch (error) {
+      if (error.code === 'permission-denied' && item.id) {
+        try {
+          const latest = await read(current, 'deskSubmissions', item.id);
+          if (latest && (latest.version !== item.version || !['draft','changes','approved','declined'].includes(latest.status)))
+            throw new Problem(409, 'Another tab changed this profile. Download your changes before refreshing.');
+        } catch (latestError) { if (latestError.status === 409) throw latestError; }
+      }
+      throw error;
+    }
+    if (desk !== current) return;
+    item = saved;
+    state.items = [saved, ...state.items.filter(row => row.id !== saved.id)];
   }
   const actions = node('div', '', 'actions');
   const downloadCopy = button('Download readable copy', () => {
@@ -365,6 +425,16 @@ function show(item) {
       }, 'btn open-room');
     }
     const send = submit => {
+      if (activeProfileEditor) {
+        if (!submit) return activeProfileEditor.save(false);
+        return run(async () => {
+          const saved = await activeProfileEditor.save(true);
+          if (!saved || !state) return 'Profile has not been submitted. Check the highlighted details.';
+          render();
+          work.scrollIntoView({block:'start'});
+          return 'Sent to the editor. Refresh the desk to see feedback.';
+        });
+      }
       if (form.hasAttribute('aria-busy')) return notify('Wait for your picture to finish processing.', true);
       if (submit && profile && !form.elements.photo.value) {
         form.querySelector('.desk-picture button').focus();
@@ -397,7 +467,7 @@ function show(item) {
       });
       return true;
     }
-    actions.append(save, submit);
+    actions.append(...(profile ? [submit] : [save, submit]));
     work.append(node('p', 'Fields marked * are required for review.', 'desk-note'), form);
     if (desk.mailEnabled) work.append(node('p', 'We’ll email submission updates and feedback to your Google account. Reply to reach the editorial team.', 'desk-note'));
   } else if (admin) {
@@ -422,7 +492,7 @@ function show(item) {
       run(async () => {
         const current = desk;
         if (profile && action === 'approved' && item.data.photo) {
-          try { await work.querySelector('.desk-portrait').decode(); }
+          try { await work.querySelector('.author-profile-review-values .desk-portrait').decode(); }
           catch { throw new Problem(400, 'This picture cannot be displayed. Request a new picture from the author.'); }
         }
         if (!profile && action === 'approved') {
@@ -500,13 +570,21 @@ function render(target = '') {
       link('View your profile', '/authors/' + profile.handle + '/'));
     const application = items.find(row => row.kind === 'profile');
     const locked = application && ['pending', 'publishing'].includes(application.status);
-    const openProfile = application ? () => show(locked ? application :
-      { ...application, status: 'draft', data: application.status === 'approved' && profile ? profile.data : application.data }) : editProfile;
+    const openProfile = () => {
+      // Autosave replaces the saved submission object. Resolve it at click
+      // time so the toolbar never reopens an earlier draft or version.
+      const latest = state.items.find(row => row.kind === 'profile');
+      if (!latest) return editProfile();
+      const frozen = ['pending', 'publishing'].includes(latest.status);
+      return show(frozen ? latest : {...latest,status:'draft',
+        data:latest.status === 'approved' && state.profile ? state.profile.data : latest.data});
+    };
     const profileLabel = locked ? 'View profile request' : profile || application ? 'Edit profile' : 'Create profile';
     tools.append(button(profileLabel, openProfile));
-    if (target === '#profile' || target === '#photo') {
+    if (target === '#profile' || target === '#photo' || target.startsWith('#profile/')) {
       openRequested = () => {
         openProfile();
+        if (target.startsWith('#profile/')) profileEditor?.setSection(target.slice(9));
         if (target === '#photo' && !locked) work.querySelector('.desk-picture button')?.focus();
       };
     } else if (profile && target === '#new') {
@@ -520,7 +598,9 @@ function render(target = '') {
       if (image) tools.append(image);
       tools.append(button(image ? 'Change profile picture' : 'Add profile picture', () => {
         if (!work.querySelector('.desk-picture') && !openProfile()) return;
+        profileEditor?.setSection('basics');
         const choose = work.querySelector('.desk-picture button');
+        if (!choose) return;
         choose.scrollIntoView({ block: 'center' });
         choose.focus({ preventScroll: true });
         choose.click();
@@ -568,7 +648,7 @@ byId('desk-refresh').onclick = () => {
 };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
 function deskFor(target) {
-  return /^#(profile|photo|new|item-[a-f0-9-]+)$/.test(target) ? personalDesk : signedInDesk;
+  return /^#(profile(?:\/[a-z]+)?|photo|new|item-[a-f0-9-]+)$/.test(target) ? personalDesk : signedInDesk;
 }
 
 function showDesk(next, items, target) {
@@ -629,5 +709,5 @@ mountAccount({
     return !busy && discard();
   },
   clear: clearDesk,
-  canRefresh: () => !busy && !dirty && !closeRoom
+  canRefresh: () => !busy && !dirty && !closeRoom && !profileEditor?.saving
 });

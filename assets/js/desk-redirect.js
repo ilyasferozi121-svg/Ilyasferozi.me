@@ -1,4 +1,4 @@
-import { deskPath } from './desk-routes.js';
+import { deskPath } from './desk-routes.js?v=profiles-1';
 
 const link = document.getElementById('new-desk');
 const next = new URL(link.href);

@@ -1,6 +1,6 @@
-import { mountAccount, avatar } from './account-session.js?v=9';
-import { articleGroups, labels, publisherState } from './account-model.js?v=3';
-import { read } from './desk-access.js?v=6';
+import { mountAccount, avatar } from './account-session.js?v=profiles-1';
+import { articleGroups, labels, publisherState } from './account-model.js?v=profiles-1';
+import { read } from './desk-access.js?v=profiles-1';
 
 const welcome = document.querySelector('#profile-welcome');
 const page = document.querySelector('#private-profile');

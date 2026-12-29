@@ -1,4 +1,4 @@
-import { digest, Problem, validate } from './contributor-data.js?v=7';
+import { digest, Problem, validate } from './contributor-data.js?v=profiles-1';
 
 export const configFromPage = () => JSON.parse(document.getElementById('desk-firebase-config').textContent);
 export const roleError = () => new Problem(403, 'This account cannot access the writing desk. Contact the site owner.');

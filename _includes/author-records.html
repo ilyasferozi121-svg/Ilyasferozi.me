@@ -1,0 +1,26 @@
+{% assign records = include.records %}
+{% if records.size > 0 %}
+<section class="author-section" id="{{ include.spec.key | escape }}">
+  <h2>{{ include.spec.label | escape }}</h2>
+  <ol class="author-records">
+  {% for record in records %}
+    {% assign record_heading = record.title | default: record.degree | default: record.role | default: record.label | default: include.spec.label %}
+    <li class="author-record">
+      <h3>{{ record_heading | escape }}</h3>
+      <dl>
+        {% for field in include.spec.fields %}
+          {% assign value = record[field.key] %}
+          {% if value and value != '' and value != record_heading and field.key != 'description' and field.key != 'url' and field.key != 'image' and field.key != 'imageAlt' and field.key != 'imageCredit' and field.key != 'imageCaption' %}
+            <dt>{{ field.label | escape }}</dt><dd>{% assign start = value | slice: 0, 8 %}{% if field.type == 'url' and start == 'https://' %}<a class="author-text-link" href="{{ value | escape }}" rel="nofollow noreferrer">{{ field.label | escape }} {% include p-icon.html icon="external" %}</a>{% else %}{{ value | escape | newline_to_br }}{% endif %}</dd>
+          {% endif %}
+        {% endfor %}
+      </dl>
+      {% if record.description and record.description != '' %}<p class="author-prose">{{ record.description | escape | newline_to_br }}</p>{% endif %}
+      {% assign image_start = record.image | slice: 0, 8 %}{% if image_start == 'https://' and record.imageAlt and record.imageAlt != '' %}<figure><img src="{{ record.image | escape }}" alt="{{ record.imageAlt | escape }}" loading="lazy" referrerpolicy="no-referrer">{% if record.imageCaption or record.imageCredit %}<figcaption>{{ record.imageCaption | escape }}{% if record.imageCaption and record.imageCredit %} · {% endif %}{{ record.imageCredit | escape }}</figcaption>{% endif %}</figure>{% endif %}
+      {% assign record_url_start = record.url | slice: 0, 8 %}
+      {% if record_url_start == 'https://' %}<a class="author-text-link" href="{{ record.url | escape }}" rel="nofollow noreferrer">{% if include.spec.key == 'links' %}Visit {{ record.label | default: 'website' | escape }}{% else %}View details{% endif %} {% include p-icon.html icon="external" %}</a>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}

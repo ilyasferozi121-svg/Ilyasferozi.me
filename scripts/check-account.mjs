@@ -77,6 +77,10 @@ test('only safe destinations for the signed-in role are restored', () => {
     assert.equal(afterSignIn(value, owner), '');
   assert.equal(deskPath('/admin/?security&token=private#settings'),'/admin/?security#settings');
   assert.equal(deskPath('/write/?article=//example.org#unknown'),'/write/');
+  assert.equal(deskPath('/contribute/?token=private#profile/background'),'/contribute/#profile/background');
+  assert.equal(afterSignIn('/contribute/#profile/work', {ready:true,author:true}),'/contribute/#profile/work');
+  assert.equal(deskPath('/contribute/#profile/unknown'),'/contribute/');
+  assert.equal(deskPath('/contribute/#profile/../../admin'),'/contribute/');
   assert.equal(afterSignIn('/write/#new', owner),'/write/#new');
   assert.equal(afterSignIn('/write/#new', editor),'/contribute/#new');
   assert.equal(afterSignIn('/admin/#admins', editor),'/admin/');
