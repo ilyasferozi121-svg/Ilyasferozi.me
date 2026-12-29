@@ -1,5 +1,5 @@
 import { publishedIndex } from './library-index.js?v=1';
-import { writingLibrary } from './writing-library.js?v=1';
+import { writingLibrary } from './writing-library.js?v=2';
 import { writingDetails } from './writing-details.js?v=1';
 import { writingSteps } from './writing-steps.js?v=1';
 
@@ -596,7 +596,6 @@ import { writingSteps } from './writing-steps.js?v=1';
     copySubmission.hidden = !authenticated || allowed || !!currentSource;
     copySubmission.disabled = busy || copySubmission.hidden;
     publishLabel.textContent = publishBusy ? 'Publishing…' : publishedCurrentDraft ? 'Queued' : 'Publish article';
-    document.querySelector('#open-library').disabled = busy || !authenticated;
     document.querySelector('#library-new').disabled = busy || !authenticated;
     document.querySelector('#library-list').inert = busy || !authenticated;
     document.querySelector('#library-backups').disabled = busy || !authenticated;
@@ -1407,9 +1406,6 @@ import { writingSteps } from './writing-steps.js?v=1';
   document.querySelector('#download-post').addEventListener('click', downloadPost);
   document.querySelector('#new-draft').addEventListener('click', newDraft);
   document.querySelector('#library-new').addEventListener('click', newDraft);
-  document.querySelector('#open-library').addEventListener('click', () => {
-    if (canChangeDraft() && safeToLeaveDraft()) location.hash = 'drafts';
-  });
   document.querySelector('#library-back').addEventListener('click', () => leaveLibrary());
   window.addEventListener('storage', event => {
     if (!authenticated || event.key !== storageKey) return;

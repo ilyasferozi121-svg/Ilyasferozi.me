@@ -242,7 +242,8 @@ export function writingLibrary(editor) {
     search.value = '';
     message();
     if (!reset) {
-      const target = switched ? byId('post-title') : writing.contains(returnTarget) ? returnTarget : byId('open-library');
+      const target = switched ? byId('post-title') : writing.contains(returnTarget)
+        ? returnTarget : writing.querySelector('.writing-step[aria-current="step"]');
       target.focus({preventScroll:true});
       window.scrollTo({ top: switched ? 0 : scrollPosition, behavior: 'instant' });
     }
