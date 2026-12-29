@@ -48,7 +48,9 @@ For the [Perspectives migration](PERSPECTIVES.md), keep the same project, publis
 
 ## Daily use
 
-On mobile and tablet, choose **Menu** for the slide-out dashboard navigation. Select a destination to close the drawer and open that area. On desktop, the same navigation has **Collapse sidebar** and **Expand sidebar** controls. The compact rail keeps named icons and keyboard-accessible labels. Editing an author's profile temporarily uses this same menu for the profile sections, with **Back to Authors** returning to the directory.
+Open your profile picture at the top right to reach the dashboard, writing tools and **Settings**. Expand **Administration** to find accounts, publishing and activity. When you edit another author, the menu shows their name above the profile sections. **Back to Authors** returns to the directory.
+
+On phones and tablets, swipe left from your picture to open the drawer or right across its header to close it. You can also tap your picture, tap outside the drawer or use the close button. On desktop, **Collapse sidebar** and **Expand sidebar** switch between icons and labels. Point to an icon or focus it with the keyboard to see its label. Press Escape to close the panel.
 
 Select your header photo and choose [My profile](https://perspectives.ilyasferozi.me/profile/) to find the writing, editorial, people and settings tools available to your account. If you also have a contributor profile, **My contributions** shows your own work. **Review inbox** shows the submitted work awaiting editorial decisions. An administrator submits personal work through the contributor editor. Only another administrator or the owner can review that submission or change or remove the published article. Only the owner can publish personal portfolio articles from **My Writing**.
 

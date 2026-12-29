@@ -3,8 +3,6 @@
 
   const toggle = document.querySelector('.nav-toggle');
   const navigation = document.querySelector('#main-navigation');
-  const account = document.querySelector('.account-toggle');
-  const panel = document.querySelector('#account-panel');
   if (!window.isSecureContext && location.protocol === 'http:') {
     for (const link of document.querySelectorAll('a[href="/profile/"]')) link.protocol = 'https:';
   }
@@ -14,20 +12,13 @@
     const main = button === toggle;
     toggle.setAttribute('aria-expanded', String(main));
     navigation.classList.toggle('is-open', main);
-    if (account) {
-      panel.hidden = button !== account;
-      account.setAttribute('aria-expanded', String(!panel.hidden));
-    }
   }
 
-  for (const button of [toggle,account].filter(Boolean)) {
-    button.onclick = () => setOpen(button.getAttribute('aria-expanded') === 'true' ? null : button);
-  }
+  toggle.onclick = () => setOpen(toggle.getAttribute('aria-expanded') === 'true' ? null : toggle);
   document.addEventListener('click', event => {
-    if (!toggle.contains(event.target) && !account?.contains(event.target)) setOpen(null);
+    if (!toggle.contains(event.target)) setOpen(null);
   });
   document.addEventListener('focusin', event => {
-    if (panel && !panel.hidden && !panel.contains(event.target) && !account.contains(event.target)) setOpen(null);
     if (mobile.matches && navigation.classList.contains('is-open') &&
         !toggle.contains(event.target) && !navigation.contains(event.target)) setOpen(null);
   });

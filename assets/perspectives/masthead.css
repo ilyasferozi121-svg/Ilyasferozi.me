@@ -82,7 +82,7 @@
 }
 .pub-bar .account-enter:hover { background: var(--accent); }
 .pub-bar .account-toggle { color: var(--ink); }
-.pub-bar #account-panel, .pub-subjects {
+.pub-subjects {
   position: absolute;
   top: calc(100% + 1px);
   max-height: calc(100vh - var(--pub-height) - 12px);
@@ -95,8 +95,6 @@
   border-radius: 0 0 10px 10px;
   box-shadow: 0 16px 32px #142d361c;
   background: #fffef9;
-}
-.pub-subjects {
   left: 50%;
   transform: translateX(-50%);
   display: grid;
@@ -124,7 +122,7 @@
   font: 600 1.4rem/1.25 var(--serif);
   letter-spacing: -.025em;
 }
-.pub-subjects a:is(:hover,:focus-visible), .pub-bar #account-panel :is(button,a):is(:hover,:focus-visible) {
+.pub-subjects a:is(:hover,:focus-visible) {
   background: #f6efe6;
   color: var(--accent);
 }

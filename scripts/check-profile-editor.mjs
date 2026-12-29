@@ -14,7 +14,7 @@ const server = createServer(async (request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
   if (pathname === '/') {
     response.setHeader('content-type','text/html');
-    response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/css/contributors.css"><link rel="stylesheet" href="/assets/css/author-profile-editor.css"><link rel="stylesheet" href="/assets/css/settings-navigation.css"><style>*{box-sizing:border-box}:root{--teal:#145452;--ink:#203333;--muted:#586968;--line:#d6e1da;--sans:Arial,sans-serif;--serif:Georgia,serif;--white:#fff}body{margin:0;padding:20px}main{max-width:1020px;margin:auto}button{cursor:pointer}.btn{display:inline-block;padding:10px;border:1px solid #a9bfb6;border-radius:5px;background:white;color:#145452}.btn:disabled{opacity:.5}</style></head><body><main class="desk"><div id="mount"></div></main></body></html>');
+    response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/css/contributors.css"><link rel="stylesheet" href="/assets/css/author-profile-editor.css"><link rel="stylesheet" href="/assets/css/account.css"><style>*{box-sizing:border-box}:root{--teal:#145452;--ink:#203333;--muted:#586968;--line:#d6e1da;--sans:Arial,sans-serif;--serif:Georgia,serif;--white:#fff}body{margin:0;padding:20px}main{max-width:1020px;margin:auto}header.test-account-header{position:sticky;top:0;z-index:30;display:flex;justify-content:flex-end;background:white;padding-bottom:12px}button{cursor:pointer}.btn{display:inline-block;padding:10px;border:1px solid #a9bfb6;border-radius:5px;background:white;color:#145452}.btn:disabled{opacity:.5}</style></head><body><header class="test-account-header"><div class="account-nav"><button type="button" class="account-toggle" aria-label="Account menu" aria-controls="account-panel" aria-expanded="false"><span class="account-avatar">SK</span></button><dialog id="account-panel" aria-label="Account"></dialog></div></header><main class="desk"><div id="mount"></div></main></body></html>');
     return;
   }
   const path = resolve(root, '.' + pathname);
@@ -28,11 +28,30 @@ await new Promise(done => server.listen(0,'127.0.0.1',done));
 const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_PATH || undefined, args:['--no-sandbox']});
 const errors = [];
 const page = await browser.newPage({viewport:{width:1280,height:900}});
+async function selectProfileSection(id) {
+  const panel = page.locator('#account-panel');
+  if (!await panel.evaluate(element => element.open)) {
+    await panel.waitFor({state:'hidden'});
+    await page.locator('.account-toggle').click();
+  }
+  const item = panel.locator('[data-settings-id="' + id + '"]');
+  const groups = item.locator('xpath=ancestor::div[preceding-sibling::*[1][contains(@class, "account-group-toggle")]]');
+  for (const group of await groups.all()) {
+    const toggle = group.locator('xpath=preceding-sibling::*[1]');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  }
+  await item.click();
+  await panel.waitFor({state:'hidden'});
+  assert.equal(await panel.isVisible(),false);
+}
 page.on('pageerror', error => errors.push(error.message));
 try {
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   await page.evaluate(async photo => {
     window.editorModule = await import('/assets/js/author-profile-editor.js');
+    const {createAccountNavigation} = await import('/assets/js/settings-navigation.js?v=universal-1');
+    window.navigation = createAccountNavigation({toggle:document.querySelector('.account-toggle'),panel:document.getElementById('account-panel'),
+      account:{name:'Sara Khan',role:'Contributing author',photos:[],author:true,admin:false,owner:false,ready:true,profile:{handle:'sara'},publicUrl:'/authors/sara/'}});
     window.base = {photo,name:'Sara Khan',headline:'Policy researcher',bio:'Research and writing.',education:'Legacy education summary',
       details:{schemaVersion:2,contact:{professionalEmail:'private@example.org'},projects:[{title:'First project',description:'Project one'}]}};
     window.mount = (options={}) => {
@@ -40,7 +59,7 @@ try {
       window.saved = [];
       window.dirty = false;
       window.mode = 'success';
-      window.editor = window.editorModule.createAuthorProfileEditor({data:window.base,
+      window.editor = window.editorModule.createAuthorProfileEditor({data:window.base,navigation:window.navigation,
         publishedArticles:[{url:'/blogs/coast/',title:'A changing coast'}],
         onDirty(value){window.dirty=value;},
         async onSave(data,submit){
@@ -55,6 +74,9 @@ try {
     };
     window.mount();
   },photo);
+  assert.equal(await page.locator('.account-toggle').count(),1);
+  assert.equal(await page.locator('dialog#account-panel').count(),1);
+  assert.equal(await page.locator('.settings-nav-trigger, .settings-nav-dialog, .author-profile-editor-nav').count(),0);
 
   // Drafts retain legacy data and do not require the publication confirmation.
   await page.getByLabel('Public name *', {exact:true}).fill('Sara <script>alert(1)</script>');
@@ -68,7 +90,7 @@ try {
   assert.ok(!(await page.locator('#author-live-preview').textContent()).includes('private@example.org'));
 
   // Showing structured education must never republish a hidden older summary.
-  await page.getByRole('button',{name:'Background',exact:true}).click();
+  await selectProfileSection('background');
   await page.getByLabel('Show on public profile: legacy.education',{exact:true}).uncheck();
   const education = page.locator('.author-profile-collection').filter({has:page.getByRole('heading',{name:'Education',exact:true})});
   await education.getByRole('button',{name:'Add education',exact:true}).click();
@@ -79,7 +101,7 @@ try {
   assert.ok((await page.locator('#author-live-preview').textContent()).includes('Structured public degree'));
 
   // Multiple records can be edited, reordered and individually hidden.
-  await page.getByRole('button',{name:'Work & writing',exact:true}).click();
+  await selectProfileSection('work');
   await page.getByRole('button',{name:'Add projects',exact:true}).click();
   const projects = page.locator('.author-profile-collection').filter({has:page.getByRole('heading',{name:'Projects',exact:true})});
   await projects.locator('.author-profile-entry').last().getByLabel('Project',{exact:true}).fill('Second project');
@@ -99,7 +121,7 @@ try {
   assert.equal(await page.evaluate(() => !!editor.collect(true).name),true);
 
   // Changing a field clears the previous publication confirmation.
-  await page.getByRole('button',{name:'The basics',exact:true}).click();
+  await selectProfileSection('basics');
   await page.getByLabel('Professional headline *',{exact:true}).fill('Researcher and author');
   assert.equal(await page.evaluate(() => document.getElementById('author-profile-confirm').checked),false);
 
@@ -112,8 +134,14 @@ try {
   await page.waitForFunction(() => window.saved.at(-1)?.data.headline === 'Newer unsaved headline');
   assert.equal(await page.evaluate(() => dirty),false);
 
+  // The normal 1.4s debounce must not save the same revision a second time
+  // after the in-flight write has already scheduled its shorter follow-up.
+  const afterFollowUp = await page.evaluate(() => saved.length);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => saved.length), afterFollowUp);
+
   // Submitting freezes the exact reviewed snapshot; failures restore editing.
-  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await selectProfileSection('review');
   await page.getByLabel('I confirm these details are accurate',{exact:false}).check();
   await page.evaluate(() => {window.mode='deferred';window.submissionPromise=window.editor.save(true);});
   await page.waitForFunction(() => !!window.resolveSave);
@@ -127,7 +155,7 @@ try {
   await page.evaluate(() => {window.resolveSave();window.resolveSave=null;});
   assert.equal(await page.evaluate(() => window.submissionPromise),false);
   assert.equal(await page.evaluate(() => editor.form.inert),false);
-  await page.getByRole('button',{name:'The basics',exact:true}).click();
+  await selectProfileSection('basics');
 
   // A conflict stops automatic writes, preserves values and offers recovery.
   await page.evaluate(() => {window.mode='conflict';});
@@ -142,15 +170,14 @@ try {
 
   // An admin can review complete legacy details without a mandatory new photo.
   await page.evaluate(() => {window.mount({data:{name:'Legacy author',headline:'Writer',bio:'Biography'},autosave:false,requirePhoto:false,photoEditable:false,onSave:undefined});});
-  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await selectProfileSection('review');
   await page.getByLabel('I confirm these details are accurate',{exact:false}).check();
   assert.equal(await page.evaluate(() => editor.collect(true).name),'Legacy author');
 
   // Mobile navigation and long-form sections fit without horizontal overflow.
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(() => window.mount({autosave:false}));
-  await page.evaluate(() => window.editor.navigation.open());
-  await page.getByRole('button',{name:'About you',exact:true}).click();
+  await selectProfileSection('about');
   const optional = page.locator('.author-profile-optional-group').filter({has:page.getByText('Your introduction · 0 added',{exact:true})});
   assert.equal(await optional.getAttribute('open'),null);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -163,8 +190,7 @@ try {
     window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
   });
   assert.ok(await page.evaluate(() => window.scrollY > 400));
-  await page.evaluate(() => window.editor.navigation.open());
-  await page.getByRole('button',{name:'Recognition',exact:true}).click();
+  await selectProfileSection('recognition');
   const headingPosition = await page.locator('#author-profile-recognition > h3').evaluate(heading => {
     const rect = heading.getBoundingClientRect();
     return {top:rect.top,bottom:rect.bottom,focused:document.activeElement === heading,viewport:window.innerHeight};

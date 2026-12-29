@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deskPath, afterSignIn } from '../assets/js/desk-routes.js';
-import { mayEditArticle, accountFor, articleGroups, quickLinks } from '../assets/js/account-model.js';
+import { mayEditArticle, accountFor, articleGroups, accountDestinations } from '../assets/js/account-model.js';
 import { photo } from './photo-fixture.mjs';
 
 const googlePhoto = 'https://lh3.googleusercontent.com/a/example';
 const member = { login:'Sara', photo:googlePhoto, owner:false, admin:false };
 const approvedProfile = { handle:'sara-khan', data:{ name:'Sara Khan', photo } };
-const urls = account => quickLinks(account).map(([,url]) => url);
+const urls = account => accountDestinations(account).map(item => item.href);
 
 test('only approved contributors get author links and the published picture', () => {
   const applicant = accountFor({ user:member, unified:true });
@@ -42,7 +42,7 @@ test('an administrator keeps their byline and the owner keeps the site portrait'
   assert.ok(urls(admin).includes('/admin/'));
   assert.ok(urls(admin).includes('/contribute/#new'));
   assert.ok(urls(admin).includes('/profile/#drafts'));
-  assert.ok(!urls(admin).some(url => url.startsWith('/write/')));
+  assert.deepEqual(urls(admin).filter(url => url.startsWith('/write/')), ['/write/#drafts']);
   assert.ok(urls(admin).includes('/contribute/#review'));
   assert.ok(urls(admin).includes('/authors/sara-khan/'));
 

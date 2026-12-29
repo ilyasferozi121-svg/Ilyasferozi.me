@@ -1440,7 +1440,7 @@ import { writingSteps } from './writing-steps.js?v=1';
       location.replace('/contribute/#new');
       return;
     }
-    ({mayEditArticle} = await import('./account-model.js?v=profiles-1'));
+    ({mayEditArticle} = await import('./account-model.js?v=universal-1'));
     access = await import('./desk-access.js?v=profiles-1');
     const { DraftCloud } = await import('./draft-cloud.js?v=profiles-1');
     const library = new DraftCloud(candidate,(message,error=false)=>{
@@ -1522,7 +1522,7 @@ import { writingSteps } from './writing-steps.js?v=1';
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=navigation-1').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=universal-1').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
   })).catch(()=>{

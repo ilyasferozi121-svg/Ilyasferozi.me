@@ -27,22 +27,51 @@ export function mayEditArticle(desk, handle, authorId) {
     validHandle(handle) && handle !== desk.approvedProfile.handle && authorId !== desk.user.id);
 }
 
-export function quickLinks(account) {
-  const links = [['My profile','/profile/']];
-  if (!account.ready) {
-    if (account.owner) links.push(['Owner setup','/admin/']);
-  } else {
-    if (account.admin) links.push(['Editorial dashboard','/admin/']);
-    if (account.owner) {
-      links.push(['New personal article','/write/#new'], ['My drafts','/write/#drafts'], ['My Writing','/admin/#articles']);
-    } else if (account.author) {
-      links.push(['New article','/contribute/#new'],['My drafts','/profile/#drafts'],
-        ['My submissions','/profile/#submissions'],['Edit profile','/contribute/#profile']);
-    } else links.push(['My application','/contribute/#profile']);
-    if (account.admin) links.push(['Review inbox','/contribute/#review'],['Settings','/admin/#settings']);
+// The universal menu and the dashboard router share one set of role-filtered
+// destinations. Only local /admin/ sections have a dashboard heading.
+export function accountDestinations({admin, owner, author, ready, publicUrl}) {
+  const items = [];
+  function add(group, id, label, href, heading) {
+    items.push({group, id, label, href, heading});
   }
-  if (account.publicUrl) links.push(['View public profile',account.publicUrl]);
-  return links;
+  function dashboard(group, id, label, heading = label) {
+    add(group, id, label, id === 'overview' ? '/admin/' : '/admin/#' + id, heading);
+  }
+  add('Account', 'profile', 'My profile', '/profile/');
+  if (!ready) {
+    if (owner) dashboard('Account', 'overview', 'Owner setup');
+  } else {
+    if (owner) {
+      add('', 'new', 'New personal article', '/write/#new');
+      add('Writing', 'write', 'Writing desk', '/write/');
+      add('Writing', 'drafts', 'My drafts', '/write/#drafts');
+      dashboard('Writing', 'articles', 'My Writing');
+    } else if (author) {
+      add('Account', 'edit-profile', 'Edit profile', '/contribute/#profile');
+      add('', 'new', 'New article', '/contribute/#new');
+      add('Writing', 'write', 'Writing desk', '/contribute/#desk');
+      add('Writing', 'drafts', 'My drafts', '/profile/#drafts');
+      add('Writing', 'submissions', 'My submissions', '/profile/#submissions');
+      if (admin) add('Writing', 'library', 'Writing library', '/write/#drafts');
+    } else {
+      add('Account', 'application', 'My application', '/contribute/#profile');
+    }
+    if (admin) {
+      dashboard('Perspectives', 'overview', 'Editorial dashboard', 'Overview');
+      add('Perspectives', 'applications', 'Profile requests', '/contribute/#applications');
+      add('Perspectives', 'inbox', 'Review inbox', '/contribute/#review');
+      dashboard('Perspectives', 'guest-articles', 'Guest articles');
+      dashboard('Perspectives', 'authors', 'Authors');
+      dashboard('Administration', 'queue', owner ? 'Publishing queue' : 'My publishing queue', 'Publishing queue');
+      dashboard('Administration', 'accounts', 'User accounts');
+      if (owner) dashboard('Administration', 'admins', 'Administrators');
+      dashboard('Administration', 'activity', 'Activity log');
+      dashboard('Administration', 'settings', 'Settings');
+    }
+  }
+  // The owner's public profile doubles as the portfolio preview.
+  if (publicUrl) add('', 'public', 'View public profile', publicUrl);
+  return items;
 }
 
 export function publisherState(pulse) {
