@@ -1,0 +1,13 @@
+{%- comment -%}Only publicly listed articles belonging to this author may appear in their profile, counters, or featured writing.{%- endcomment -%}
+{%- assign journal = site.perspectives_url | default: '/perspectives' -%}
+{%- assign restricted = 'private,hidden,unlisted,draft,unpublished' | split: ',' -%}
+{%- assign articles = '' | split: ',' -%}
+{%- for article in site.posts -%}
+  {%- unless article.author_handle == author.handle -%}{%- continue -%}{%- endunless -%}
+  {%- if article.published == false or article.published == 'false' or article.date > site.time -%}{%- continue -%}{%- endif -%}
+  {%- if article.noindex or article.private or article.hidden or article.unlisted or article.draft or article.listed == false or article.public == false -%}{%- continue -%}{%- endif -%}
+  {%- assign visibility = article.visibility | strip | downcase -%}
+  {%- assign status = article.status | strip | downcase -%}
+  {%- if restricted contains visibility or restricted contains status -%}{%- continue -%}{%- endif -%}
+  {%- assign articles = articles | push: article -%}
+{%- endfor -%}

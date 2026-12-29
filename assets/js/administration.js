@@ -1,9 +1,10 @@
-import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=14';
-import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=6';
-import { publisherState, mayEditArticle } from './account-model.js?v=3';
-import { mountAccount } from './account-session.js?v=9';
-import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=7';
-import { articleTopics } from './article-topics.js?v=1';
+import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=profiles-1';
+import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=profiles-1';
+import { publisherState, mayEditArticle } from './account-model.js?v=profiles-1';
+import { mountAccount } from './account-session.js?v=profiles-1';
+import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=profiles-1';
+import { articleTopics } from './article-topics.js?v=profiles-1';
+import { createAuthorProfileEditor, publishedAuthorArticles } from './author-profile-editor.js?v=profiles-1';
 
 const $ = id => document.getElementById(id);
 const view = $('workspace');
@@ -24,7 +25,10 @@ const tabs = [
   ['activity','Activity log','M3 12h4l3-8 4 16 3-8h4'],
   ['settings','Settings','M3 6h7m4 0h7M3 12h2m4 0h12M3 18h12m4 0h2M10 4h4v4h-4zM5 10h4v4H5zM15 16h4v4h-4z']
 ];
-let desk, section, generation = 0;
+let desk, section, generation = 0, profileEditor, profileDirty = false;
+function discardProfileChanges() {
+  return !profileDirty || window.confirm('Discard your unsaved profile changes? Download a copy first if you need to keep them.');
+}
 function el(tag,text='',cls='') {
   const node = document.createElement(tag);
   node.className = cls;
@@ -192,14 +196,14 @@ function securitySettings() {
   if (desk.unified) {
     // A named permission indicates the rules version. Only a full comparison
     // can confirm that every rule and the owner ID match the template.
-    const status = el('p','Checking for article domain and independent review rules…');
+    const status = el('p','Checking profile, article domain and independent review rules…');
     status.setAttribute('role','status');
     box.append(status);
-    Promise.all(['independentReview','articleDomains'].map(key => read(desk,'deskCheck',key))).then(() => {
-      status.textContent = 'Article domain and independent review rules detected. Compare the full rules below to verify them.';
+    Promise.all(['independentReview','articleDomains','authorProfiles'].map(key => read(desk,'deskCheck',key))).then(() => {
+      status.textContent = 'Expanded author profile, article domain and independent review rules detected. Compare the full rules below to verify them.';
     }, error => {
       status.textContent = error.code === 'permission-denied'
-        ? 'Update Firestore for article domains and independent review. Back up your published rules, then open Check Firestore rules below and copy the owner rules into Firebase.'
+        ? 'Update Firestore for expanded author profiles, article domains and independent review. Back up your published rules, then open Check Firestore rules below and copy the owner rules into Firebase.'
         : 'Could not check the rules version. Compare your published rules below.';
     });
   }
@@ -281,10 +285,27 @@ function editFields(title,data,fields,save) {
   $('heading').focus();
 }
 function editProfile(account) {
+  if (!discardProfileChanges()) return;
   const {data,sha} = account.profile;
-  editFields('Edit public profile', data, {name:'Public name',headline:'Headline',bio:'Biography',location:'Location',
-    institution:'Affiliation',interests:'Interests',education:'Education',experience:'Experience',website:'Website',linkedin:'LinkedIn',orcid:'ORCID'},
-    fields => enqueue(desk,'profile',{uid:account.id,sha,data:validate('profile',fields,true)}));
+  profileEditor?.dispose();
+  const box = panel('Edit author profile');
+  box.append(el('p','Review the public preview before queuing these changes. The current profile remains online until publication.'));
+  profileEditor = createAuthorProfileEditor({data,autosave:false,requirePhoto:false,photoEditable:false,
+    publishedArticles:publishedAuthorArticles(account.profile.handle),onDirty(value) { profileDirty = value; }});
+  profileDirty = false;
+  const editor = profileEditor;
+  const controls = el('div','','ed-actions');
+  controls.append(button('Queue profile changes',async () => {
+    const fields = editor.collect(true);
+    await enqueue(desk,'profile',{uid:account.id,sha,data:validate('profile',fields,true)});
+    profileDirty = false;
+    editor.dispose();
+    profileEditor = null;
+    location.hash = 'queue';
+  },'btn'),button('Download copy',async () => editor.download()),button('Cancel',render));
+  box.append(editor.form,controls);
+  view.replaceChildren(box);
+  $('heading').focus();
 }
 async function removeProfile(account) {
   const {handle,sha} = account.profile;
@@ -479,6 +500,13 @@ async function pageContent() {
 
 async function render() {
   if (!desk?.user?.admin) return;
+  if (!discardProfileChanges()) {
+    history.replaceState(null,'',location.pathname + location.search + '#' + section);
+    return;
+  }
+  profileEditor?.dispose();
+  profileEditor = null;
+  profileDirty = false;
   const current = ++generation;
   const tab = tabs.find(([id,,,url])=>!url && id === location.hash.slice(1) && available(id)) || tabs[0];
   section = tab[0];
@@ -512,11 +540,19 @@ mountAccount({
     await render();
   },
   clear() {
+    profileEditor?.dispose();
+    profileEditor = null;
+    profileDirty = false;
     generation++;
     desk = null;
     $('dashboard').hidden = true;
     $('welcome').hidden = false;
     view.replaceChildren();
-  }
+  },
+  beforeSignOut: discardProfileChanges,
+  canRefresh: () => !profileDirty && !profileEditor?.saving
 });
 window.addEventListener('hashchange',()=>{ render(); $('heading').focus(); });
+window.addEventListener('beforeunload',event => {
+  if (profileDirty) { event.preventDefault(); event.returnValue = ''; }
+});

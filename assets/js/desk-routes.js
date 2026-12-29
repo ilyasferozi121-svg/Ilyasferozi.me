@@ -2,7 +2,7 @@
 const sections = {
   '/profile/': /^(drafts|published|feedback|submissions)$/,
   '/admin/': /^(overview|articles|guest-articles|authors|accounts|admins|queue|activity|settings)$/,
-  '/contribute/': /^(photo|profile|new|review|applications|submissions|authors|item-[a-f0-9-]{1,150})$/,
+  '/contribute/': /^(photo|profile(?:\/(?:basics|about|background|work|recognition|connect|review))?|new|review|applications|submissions|authors|item-[a-f0-9-]{1,150})$/,
   '/write/': /^(drafts|new)$/
 };
 

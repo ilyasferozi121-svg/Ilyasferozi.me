@@ -1,0 +1,13 @@
+{%- comment -%}Published titles only; authenticated profile data is never embedded in this index.{%- endcomment -%}
+{%- assign excluded_status = 'private,hidden,unlisted,draft,unpublished' | split: ',' -%}
+<template id="profile-article-index">
+{%- for article in site.posts -%}
+  {%- unless article.author_handle -%}{%- continue -%}{%- endunless -%}
+  {%- if article.published == false or article.published == 'false' or article.date > site.time -%}{%- continue -%}{%- endif -%}
+  {%- if article.noindex or article.private or article.hidden or article.unlisted or article.draft or article.listed == false or article.public == false -%}{%- continue -%}{%- endif -%}
+  {%- assign visibility = article.visibility | strip | downcase -%}
+  {%- assign status = article.status | strip | downcase -%}
+  {%- if excluded_status contains visibility or excluded_status contains status -%}{%- continue -%}{%- endif -%}
+  <a data-author="{{ article.author_handle | escape }}" data-url="{{ article.url | relative_url | escape }}">{{ article.title | escape }}</a>
+{%- endfor -%}
+</template>

@@ -1,5 +1,5 @@
-import { register, decide, configFromPage, queueMail, withMail } from './desk-access.js?v=6';
-import { digest, Problem, submissionData, validate } from './contributor-data.js?v=7';
+import { register, decide, configFromPage, queueMail, withMail } from './desk-access.js?v=profiles-1';
+import { digest, Problem, submissionData, validate } from './contributor-data.js?v=profiles-1';
 
 export function publicConfig(input) {
   if (/private_key|client_secret|service_account/i.test(input)) {
@@ -202,6 +202,9 @@ export class GoogleDesk {
         return batch.commit();
       });
     } catch (error) {
+      if (data.details && error.code === 'permission-denied' && !await this.supports('authorProfiles')) {
+        throw new Problem(403, 'Ask the owner to enable expanded author profiles in Settings → Account security. Your changes are still in this form; download a copy before leaving.');
+      }
       if (data.domain && error.code === 'permission-denied' && !await this.supports('articleDomains')) {
         throw new Problem(403, 'Ask the editor to enable article domains in Firestore. Your changes are still in this form.');
       }

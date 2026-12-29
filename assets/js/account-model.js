@@ -1,4 +1,4 @@
-import { validHandle, validPhoto } from './contributor-data.js?v=7';
+import { validHandle, validPhoto } from './contributor-data.js?v=profiles-1';
 
 export const labels = {
   draft:'Private draft', changes:'Changes requested', pending:'In review',

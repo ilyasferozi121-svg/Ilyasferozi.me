@@ -1,0 +1,905 @@
+{
+  "groups": [
+    {
+      "key": "identity",
+      "label": "Your introduction",
+      "section": "about",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Professional title",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "shortBio",
+          "label": "Short biography",
+          "limit": 500,
+          "type": "textarea"
+        },
+        {
+          "key": "byline",
+          "label": "Preferred byline",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "nativeName",
+          "label": "Name in another script",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "pronunciation",
+          "label": "Name pronunciation",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "currentRole",
+          "label": "Current role",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "additionalAffiliations",
+          "label": "Other affiliations",
+          "limit": 800,
+          "type": "textarea"
+        },
+        {
+          "key": "writingApproach",
+          "label": "Writing approach",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "highlights",
+          "label": "Selected highlights",
+          "limit": 600,
+          "type": "textarea"
+        },
+        {
+          "key": "photoCredit",
+          "label": "Photo credit",
+          "limit": 300,
+          "type": "text"
+        },
+        {
+          "key": "disclosures",
+          "label": "Interests and disclosures",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "funding",
+          "label": "Funding disclosure",
+          "limit": 800,
+          "type": "textarea"
+        },
+        {
+          "key": "corrections",
+          "label": "Corrections policy",
+          "limit": 800,
+          "type": "textarea"
+        },
+        {
+          "key": "searchDescription",
+          "label": "Search description",
+          "limit": 300,
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "key": "expertise",
+      "label": "Expertise & interests",
+      "section": "about",
+      "fields": [
+        {
+          "key": "domains",
+          "label": "Subject areas",
+          "limit": 600,
+          "type": "textarea"
+        },
+        {
+          "key": "topics",
+          "label": "Topics",
+          "limit": 800,
+          "type": "textarea"
+        },
+        {
+          "key": "regions",
+          "label": "Regions",
+          "limit": 500,
+          "type": "textarea"
+        },
+        {
+          "key": "methods",
+          "label": "Methods",
+          "limit": 600,
+          "type": "textarea"
+        },
+        {
+          "key": "skills",
+          "label": "Skills",
+          "limit": 800,
+          "type": "textarea"
+        },
+        {
+          "key": "languages",
+          "label": "Languages",
+          "limit": 500,
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "key": "contact",
+      "label": "Professional contact",
+      "section": "connect",
+      "fields": [
+        {
+          "key": "professionalEmail",
+          "label": "Public professional email",
+          "limit": 254,
+          "type": "email"
+        },
+        {
+          "key": "professionalPhone",
+          "label": "Professional phone",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "institutionContact",
+          "label": "Institution contact",
+          "limit": 500,
+          "type": "textarea"
+        },
+        {
+          "key": "availability",
+          "label": "Availability",
+          "limit": 600,
+          "type": "textarea"
+        },
+        {
+          "key": "collaboration",
+          "label": "Collaboration interests",
+          "limit": 800,
+          "type": "textarea"
+        },
+        {
+          "key": "timezone",
+          "label": "Time zone",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "preferredContact",
+          "label": "Preferred contact method",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "booking",
+          "label": "Booking link",
+          "limit": 500,
+          "type": "url"
+        },
+        {
+          "key": "pressKit",
+          "label": "Press kit",
+          "limit": 500,
+          "type": "url"
+        },
+        {
+          "key": "cv",
+          "label": "CV or résumé",
+          "limit": 500,
+          "type": "url"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "key": "education",
+      "label": "Education",
+      "section": "background",
+      "fields": [
+        {
+          "key": "degree",
+          "label": "Degree or qualification",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "institution",
+          "label": "Institution",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "field",
+          "label": "Field of study",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "specialization",
+          "label": "Specialization",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "thesis",
+          "label": "Thesis or dissertation",
+          "limit": 300,
+          "type": "text"
+        },
+        {
+          "key": "location",
+          "label": "Location",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "start",
+          "label": "Start",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "end",
+          "label": "End or present",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "experience",
+      "label": "Experience",
+      "section": "background",
+      "fields": [
+        {
+          "key": "role",
+          "label": "Role",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "organization",
+          "label": "Organization",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "type",
+          "label": "Type of experience",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "location",
+          "label": "Location",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "start",
+          "label": "Start",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "end",
+          "label": "End or present",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "projects",
+      "label": "Projects",
+      "section": "work",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Project",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "Your role",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "organization",
+          "label": "Organization",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "type",
+          "label": "Type",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "collaborators",
+          "label": "Collaborators",
+          "limit": 600,
+          "type": "text"
+        },
+        {
+          "key": "outcomes",
+          "label": "Outcomes",
+          "limit": 1000,
+          "type": "textarea"
+        },
+        {
+          "key": "start",
+          "label": "Start",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "end",
+          "label": "End or present",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        },
+        {
+          "key": "image",
+          "label": "Project image",
+          "limit": 500,
+          "type": "url"
+        },
+        {
+          "key": "imageAlt",
+          "label": "Image description",
+          "limit": 300,
+          "type": "text"
+        },
+        {
+          "key": "imageCredit",
+          "label": "Image credit",
+          "limit": 300,
+          "type": "text"
+        },
+        {
+          "key": "imageCaption",
+          "label": "Image caption",
+          "limit": 500,
+          "type": "text"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "publications",
+      "label": "Selected publications",
+      "section": "work",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "limit": 300,
+          "type": "text"
+        },
+        {
+          "key": "type",
+          "label": "Publication type",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "venue",
+          "label": "Journal or publisher",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "year",
+          "label": "Year",
+          "limit": 20,
+          "type": "text"
+        },
+        {
+          "key": "authors",
+          "label": "Authors",
+          "limit": 600,
+          "type": "text"
+        },
+        {
+          "key": "doi",
+          "label": "DOI",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 30
+    },
+    {
+      "key": "teaching",
+      "label": "Teaching & mentoring",
+      "section": "work",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Course or activity",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "institution",
+          "label": "Institution",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "audience",
+          "label": "Audience",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "start",
+          "label": "Start",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "end",
+          "label": "End or present",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "talks",
+      "label": "Talks & presentations",
+      "section": "work",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "limit": 300,
+          "type": "text"
+        },
+        {
+          "key": "event",
+          "label": "Event",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "location",
+          "label": "Location",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "date",
+          "label": "Date",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "type",
+          "label": "Type",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        },
+        {
+          "key": "recording",
+          "label": "Recording",
+          "limit": 500,
+          "type": "url"
+        },
+        {
+          "key": "slides",
+          "label": "Slides",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "media",
+      "label": "Media & interviews",
+      "section": "work",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Title",
+          "limit": 300,
+          "type": "text"
+        },
+        {
+          "key": "outlet",
+          "label": "Outlet",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "type",
+          "label": "Type",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "date",
+          "label": "Date",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "awards",
+      "label": "Awards & honours",
+      "section": "recognition",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Award",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "organization",
+          "label": "Awarding organization",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "year",
+          "label": "Year",
+          "limit": 20,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "certifications",
+      "label": "Certifications",
+      "section": "recognition",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Certification",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "organization",
+          "label": "Issuing organization",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "year",
+          "label": "Year",
+          "limit": 20,
+          "type": "text"
+        },
+        {
+          "key": "expires",
+          "label": "Expiry",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "credentialId",
+          "label": "Credential identifier",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "grants",
+      "label": "Grants & fellowships",
+      "section": "recognition",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Grant or fellowship",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "organization",
+          "label": "Organization",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "type",
+          "label": "Type",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "year",
+          "label": "Year",
+          "limit": 20,
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "label": "Amount",
+          "limit": 90,
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "Your role",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "memberships",
+      "label": "Memberships & editorial service",
+      "section": "recognition",
+      "fields": [
+        {
+          "key": "title",
+          "label": "Membership or service",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "organization",
+          "label": "Organization",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "role",
+          "label": "Your role",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "start",
+          "label": "Start",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "end",
+          "label": "End or present",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "volunteering",
+      "label": "Volunteering & community",
+      "section": "recognition",
+      "fields": [
+        {
+          "key": "role",
+          "label": "Role",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "organization",
+          "label": "Organization",
+          "limit": 180,
+          "type": "text"
+        },
+        {
+          "key": "start",
+          "label": "Start",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "end",
+          "label": "End or present",
+          "limit": 40,
+          "type": "text"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 1500,
+          "type": "textarea"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        }
+      ],
+      "max": 12
+    },
+    {
+      "key": "links",
+      "label": "Other professional links",
+      "section": "connect",
+      "fields": [
+        {
+          "key": "label",
+          "label": "Link label",
+          "limit": 120,
+          "type": "text"
+        },
+        {
+          "key": "url",
+          "label": "Related link",
+          "limit": 500,
+          "type": "url"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "limit": 400,
+          "type": "textarea"
+        }
+      ],
+      "max": 12
+    }
+  ]
+}

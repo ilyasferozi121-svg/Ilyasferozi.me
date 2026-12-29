@@ -6,15 +6,29 @@ page_id: blogs
 title: Authors
 heading: Meet the authors.
 eyebrow: People behind the writing
-description: Explore author profiles and the essays they have published.
+description: Meet the people behind Perspectives. Explore their interests, backgrounds, and published writing.
 ---
-<header class="intro"><p class="label">Perspectives</p><h1>Authors</h1></header>
-<div class="author-directory">
-  {% assign writers = site.authors | sort: 'title' %}
-  {% for writer in writers %}
-  <a class="person" href="{{ writer.url | relative_url }}">{% include author-photo.html author=writer size=76 lazy=true %}<span><strong>{{ writer.title | escape }}</strong>{{ writer.headline | escape }}</span></a>
-  {% else %}
-  <p>Author profiles will appear here after review.</p>
-  {% endfor %}
+<div data-author-directory>
+  <header class="intro"><p class="label">People behind the writing</p><h1>Meet the authors.</h1><p class="author-directory-intro">Different backgrounds. Shared curiosity. Meet our contributing authors and explore the ideas they bring to Perspectives.</p></header>
+  <form class="author-filters author-directory-filters" data-directory-filters hidden role="search" aria-label="Find an author">
+    <label>Find an author<input type="search" name="query" placeholder="Search name, interests, or affiliation" autocomplete="off"></label>
+    <label>Subject<select name="subject"><option value="">All subjects</option></select></label>
+    <button type="reset">Clear filters</button>
+  </form>
+  <p class="author-results" data-directory-results role="status"></p>
+  <div class="author-directory" data-directory-list>
+    {% assign writers = site.authors | sort: 'title' %}
+    {% for writer in writers %}
+      {% assign interests = writer.details.expertise.domains | default: writer.interests | newline_to_br | replace: '<br />', ',' | split: ',' %}
+      {% capture subjects %}[{% assign subject_count = 0 %}{% for topic in interests %}{% assign name = topic | strip %}{% if name != '' %}{% if subject_count > 0 %},{% endif %}{{ name | jsonify }}{% assign subject_count = subject_count | plus: 1 %}{% endif %}{% endfor %}]{% endcapture %}
+      <article class="author-directory-card" data-author-card data-search="{{ writer.title | escape }} {{ writer.headline | escape }} {{ writer.institution | escape }} {{ writer.interests | escape }} {{ writer.details.expertise.domains | escape }}" data-tags="{{ subjects | strip | escape }}">
+        <a class="person" href="{{ writer.url | relative_url }}">{% include author-photo.html author=writer size=76 lazy=true %}<span><strong>{{ writer.title | escape }}</strong><span class="person-headline">{{ writer.headline | escape }}</span></span></a>
+        {% if writer.institution and writer.institution != '' %}<p class="author-affiliation">{{ writer.institution | escape }}</p>{% endif %}
+        {% if subject_count > 0 %}<ul class="author-pills">{% for topic in interests limit: 3 %}{% assign name = topic | strip %}{% if name != '' %}<li>{{ name | escape }}</li>{% endif %}{% endfor %}</ul>{% endif %}
+      </article>
+    {% else %}<p class="author-empty">Author profiles will appear here after review.</p>{% endfor %}
+  </div>
+  <p class="author-empty" data-directory-empty hidden>No authors match your search. Try another name or clear the filters.</p>
+  <noscript><p class="author-results">All authors are listed alphabetically. Enable JavaScript to search by name or subject.</p></noscript>
 </div>
-<a class="action" href="{{ site.perspectives_url | default: '/perspectives' }}/publish/">{{ site.data.perspectives.publish_label }} {% include p-icon.html %}</a>
+<div class="author-directory-invitation"><a class="action" href="{{ site.perspectives_url | default: '/perspectives' }}/publish/">{{ site.data.perspectives.publish_label }} {% include p-icon.html %}</a></div>

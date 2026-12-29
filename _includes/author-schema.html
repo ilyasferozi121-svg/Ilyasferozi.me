@@ -1,0 +1,13 @@
+{%- if page.layout == 'author' -%}{%- assign schema_author = page -%}{%- else -%}{%- assign schema_author = site.authors | where: 'handle', page.author_handle | first -%}{%- endif -%}
+{%- if schema_author -%}
+{%- assign author_origin = site.perspectives_url | default: site.url -%}
+{%- assign author_address = schema_author.url | relative_url | prepend: author_origin -%}
+{%- capture author_json -%}
+{"@context":"https://schema.org","@type":"ProfilePage","url":{{ canonical | jsonify }},"name":{{ page.title | jsonify }},"mainEntity":{"@type":"Person","@id":{{ author_address | append: '#person' | jsonify }},"name":{{ schema_author.title | jsonify }},"url":{{ author_address | jsonify }},"description":{{ schema_author.details.identity.shortBio | default: schema_author.bio | jsonify }},"sameAs":[
+{%- assign separator = '' -%}
+{%- assign link_keys = 'website,linkedin,orcid' | split: ',' -%}
+{%- for key in link_keys -%}{%- assign address = schema_author[key] -%}{%- assign start = address | slice: 0, 8 -%}{%- if start == 'https://' -%}{{ separator }}{{ address | jsonify }}{%- assign separator = ',' -%}{%- endif -%}{%- endfor -%}
+]}}
+{%- endcapture -%}
+<script type="application/ld+json">{{ author_json | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }}</script>
+{%- endif -%}

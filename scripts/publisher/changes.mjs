@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import '../../assets/js/editor-content.js';
 import '../../assets/js/editor-media.js';
 import { digest, googlePublication, profileFile, submissionData, validHandle, validate, validateDomains } from '../../assets/js/contributor-data.js';
+import { publicProfileSections } from '../../assets/js/author-profile-data.js';
 import { Conflict } from './storage.mjs';
 
 const content = globalThis.IlyasEditorContent;
@@ -24,6 +25,34 @@ export const blobSHA = text => createHash('sha1').update('blob '+Buffer.byteLeng
 function expected(snapshot,path,sha) {
   check((sha === null || /^[0-9a-f]{40}$/.test(sha)) && (snapshot.files.get(path) || null) === sha,
     'The published file changed. Refresh and review the latest version.');
+}
+// Sibling routes are reserved generated stubs. A matching parent SHA alone
+// cannot authorize overwriting an unrelated file at one of these paths.
+async function profilePageChanges(snapshot, handle, pages) {
+  const allowed = new Set(['layout','page_id','author_handle','author_profile_page','profile_section','title','permalink']);
+  const changes = [];
+  for (const section of publicProfileSections) {
+    const path = 'author-pages/' + handle + '/' + section + '.html';
+    const page = pages?.find(page => page.path === path);
+    if (snapshot.files.has(path)) {
+      const original = await snapshot.text(path);
+      const header = /^---\r?\n([\s\S]*?)\r?\n---\s*$/.exec(original)?.[1];
+      const fields = {};
+      let managed = Boolean(header);
+      for (const line of header?.split(/\r?\n/) || []) {
+        const match = /^([a-z_]+): (.+)$/.exec(line);
+        if (!match || !allowed.has(match[1]) || Object.hasOwn(fields,match[1])) { managed = false; break; }
+        try { fields[match[1]] = JSON.parse(match[2]); }
+        catch { managed = false; break; }
+      }
+      check(managed && fields.author_profile_page === true && fields.layout === 'author-section'
+        && fields.author_handle === handle && fields.profile_section === section
+        && fields.permalink === '/authors/' + handle + '/' + section + '/',
+      'An author section page was customized. Ask the owner to review it before publishing.');
+    } else if (!page) continue;
+    changes.push(page || { path });
+  }
+  return changes;
 }
 export async function privileges(db, actor, ownerHash) {
   uid(actor);
@@ -154,7 +183,11 @@ export async function planChanges(db,snapshot,job,ownerHash) {
     check(['profile','post'].includes(row.kind));
     // An approval may correct the two classification fields only. Never use
     // an editor-supplied title, body, byline or author ID in the review job.
-    const source = edit ? p.data : row.data;
+    let source = edit ? p.data : row.data;
+    // Old clients and in-flight reviews predate the optional profile catalog.
+    // Retain the last approved details unless the reviewed snapshot supplies it.
+    if (row.kind === 'profile' && source?.details === undefined && profile?.data.data?.details)
+      source = { ...source, details: profile.data.data.details };
     const taxonomy = !edit && row.kind === 'post' && p.taxonomy;
     if (row.kind === 'post' && !taxonomy && !source?.domain) {
       throw new Conflict('Review this article again and choose a domain and tags before publishing.');
@@ -166,7 +199,7 @@ export async function planChanges(db,snapshot,job,ownerHash) {
         'Choose a current domain. Refresh the article and try again.');
     }
     const date = edit ? row.publicationDate || row.updated : row.updated;
-    const file = await googlePublication({ ...row,id:p.id,data,updated:{toDate:()=>date} },profile?.data);
+    const file = await googlePublication({ ...row,id:p.id,data,updated:{toDate:()=>date} },profile?.data, created);
     if (row.kind === 'post' && !editor.owner)
       check(file.handle !== editor.profile.handle, 'Another editor must review your work.');
     if (edit) check(typeof p.sha === 'string');
@@ -181,6 +214,7 @@ export async function planChanges(db,snapshot,job,ownerHash) {
         'Guest article and author no longer match.');
     }
     changes.push(file);
+    if (row.kind === 'profile') changes.push(...await profilePageChanges(snapshot,file.handle,file.pages));
     if (!edit) notice = {uid:target,kind:row.kind,submission:p.id,version:row.version+1};
     if (row.kind === 'profile') finish.push({
       path:'deskProfiles/'+target, time:profile?.time || null,
@@ -201,13 +235,16 @@ export async function planChanges(db,snapshot,job,ownerHash) {
     const path = '_authors/'+handle+'.html';
     expected(snapshot,path,sha);
     if (kind === 'profile') {
-      const data = validate('profile',p.data,true);
-      const file = profileFile({handle,sha},data);
-      changes.push(file);
+      const source = p.data?.details === undefined && record.data.data?.details
+        ? { ...p.data, details: record.data.data.details } : p.data;
+      const data = validate('profile',source,true);
+      const file = profileFile({handle,sha,updated:created},data);
+      changes.push(file, ...await profilePageChanges(snapshot,handle,file.pages));
       finish.push({...record,data:{...record.data,sha:blobSHA(file.text),data}});
     } else {
       check(p.confirm === handle && typeof p.removePosts === 'boolean');
       changes.push({path});
+      changes.push(...await profilePageChanges(snapshot,handle));
       for (const path of snapshot.files.keys()) {
         if (!post.test(path)) continue;
         const text = await snapshot.text(path);

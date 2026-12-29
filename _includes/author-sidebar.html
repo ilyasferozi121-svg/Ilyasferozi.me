@@ -1,0 +1,19 @@
+<aside class="author-side" aria-label="Author details">
+  {% assign interests = author.details.expertise.domains | default: author.interests %}
+  {% if interests and interests != '' %}
+  <section><h2>Areas of interest</h2>
+    <ul class="author-pills">{% assign topics = interests | newline_to_br | replace: '<br />', ',' | split: ',' %}{% for topic in topics limit: 8 %}{% assign name = topic | strip %}{% if name != '' %}<li>{{ name | escape }}</li>{% endif %}{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if author.details.expertise.languages and author.details.expertise.languages != '' %}
+  <section><h2>Languages</h2><p class="author-prose">{{ author.details.expertise.languages | escape | newline_to_br }}</p></section>
+  {% endif %}
+  {% if author.website != '' and author.website or author.linkedin != '' and author.linkedin or author.orcid != '' and author.orcid %}
+  <section><h2>Find me elsewhere</h2><ul class="author-links">
+    {% assign website_start = author.website | slice: 0, 8 %}{% if website_start == 'https://' %}<li><a href="{{ author.website | escape }}" rel="me nofollow noreferrer">Website {% include p-icon.html icon="external" %}</a></li>{% endif %}
+    {% assign linkedin_start = author.linkedin | slice: 0, 8 %}{% if linkedin_start == 'https://' %}<li><a href="{{ author.linkedin | escape }}" rel="me nofollow noreferrer">LinkedIn {% include p-icon.html icon="external" %}</a></li>{% endif %}
+    {% assign orcid_start = author.orcid | slice: 0, 8 %}{% if orcid_start == 'https://' %}<li><a href="{{ author.orcid | escape }}" rel="me nofollow noreferrer">ORCID {% include p-icon.html icon="external" %}</a></li>{% endif %}
+  </ul></section>
+  {% endif %}
+  {% if has_connect and section_pages.size > 0 %}<section><h2>Connect</h2><p class="author-prose">Professional links and collaboration interests.</p><a class="author-text-link" href="{{ author.url | relative_url }}connect/">Get in touch →</a></section>{% endif %}
+</aside>

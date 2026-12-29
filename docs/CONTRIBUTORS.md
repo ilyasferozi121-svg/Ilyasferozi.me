@@ -1,5 +1,7 @@
 # Contributor desk
 
+See the [author profile guide](AUTHOR-PROFILES.md) for the multi-section profile editor, professional background and work catalog, visibility controls and public author pages.
+
 Use [Contributor desk](https://perspectives.ilyasferozi.me/contribute/) over HTTPS. Sign in with Google for private drafts, profile requests and article submissions. Approved profiles have homepages at `/authors/<handle>/`. See [Google administration](ADMIN.md) for the owner setup and publisher.
 
 ### Write with Google

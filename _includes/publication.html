@@ -9,6 +9,9 @@
 {%- assign canonical = public_path | prepend: origin -%}
 {%- assign search_title = page.seo_title | strip | default: page.title -%}
 {%- assign search_description = page.seo_description | strip | default: page.description | default: pub.subtitle -%}
+{%- if page.layout == 'author' -%}
+  {%- assign search_description = page.details.identity.searchDescription | default: search_description -%}
+{%- endif -%}
 {%- assign social_image = page.cover_image | default: '/assets/perspectives/coast.webp' -%}
 {%- assign start = social_image | slice: 0 -%}
 {%- if start == '/' -%}{%- assign social_image = social_image | prepend: origin -%}{%- endif -%}
@@ -40,6 +43,11 @@
   <link rel="preload" href="/assets/perspectives/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/perspectives/journal.css?v={{ site.time | date: '%s' }}">
   <link rel="stylesheet" href="/assets/css/account.css?v={{ site.time | date: '%s' }}">
+  {% if page.section == 'authors' or page.collection == 'authors' or page.layout == 'author-section' %}
+  <link rel="stylesheet" href="/assets/perspectives/author.css?v={{ site.time | date: '%s' }}">
+  <script type="module" src="/assets/perspectives/authors.js?v={{ site.time | date: '%s' }}"></script>
+  {% if page.collection == 'authors' or page.layout == 'author-section' %}{% include author-schema.html %}{% endif %}
+  {% endif %}
   <script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
   <script src="/assets/perspectives/session-hint.js"></script>
   <script type="module" src="/assets/js/public-account.js?v={{ site.time | date: '%s' }}"></script>
@@ -48,6 +56,7 @@
   {% if page.section == 'articles' %}<script defer src="/assets/perspectives/archive.js?v={{ site.time | date: '%s' }}"></script>{% endif %}
   {% assign section = page.section %}
   {% if page.collection == 'authors' %}{% assign section = 'authors' %}{% endif %}
+  {% if page.layout == 'author-section' %}{% assign section = 'authors' %}{% endif %}
   {% if page.collection == 'posts' %}
     {% assign section = 'articles' %}
     {% include post-author.html post=page %}

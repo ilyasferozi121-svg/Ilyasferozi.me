@@ -1,4 +1,5 @@
 import { articleBody, validJpeg } from './writing/markdown.js?v=3';
+import { normalizeDetails, publicProfile, publicProfileSections } from './author-profile-data.js?v=profiles-1';
 
 // Only approved fields cross from the reviewed submission to Jekyll. The
 // renderer handles article formatting. Authors cannot set front matter, HTML,
@@ -74,9 +75,15 @@ export function validate(kind, input, submit) {
     if (!validPhoto(input.photo)) throw new Problem(400, 'Invalid profile picture. Choose a different image.');
     data.photo = input.photo;
   }
+  if (kind === 'profile' && input.details !== undefined) {
+    try { data.details = normalizeDetails(input.details); }
+    catch (error) { throw new Problem(400, error.message); }
+  }
   if (submit) {
     const required = kind === 'profile' ? ['name', 'headline', 'bio'] : ['title', 'summary', 'body'];
     for (const key of required) if (!data[key]) throw new Problem(400, 'Please complete ' + key + '.');
+    if (kind === 'profile' && data.details?.projects.some(project => project.image && !project.imageAlt))
+      throw new Problem(400, 'Add an image description for each project image before submitting.');
   }
   if (kind === 'post') {
     if (data.domain) data.domain = domainName(data.domain);
@@ -112,12 +119,20 @@ function frontMatter(fields) {
 
 export const validHandle = value => typeof value === 'string' && /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/.test(value);
 
-export function profileFile({ handle, sha }, fields) {
+export function profileFile({ handle, sha, updated }, fields) {
   if (!validHandle(handle)) throw new Problem(400, 'Invalid profile address.');
-  const data = validate('profile', fields, true);
+  const data = publicProfile(validate('profile', fields, true));
   return { handle, path: '_authors/' + handle + '.html', sha,
     text: frontMatter({ layout: 'author', page_id: 'blogs', title: data.name,
-      description: data.headline, handle, ...data }) };
+      ...(updated instanceof Date && Number.isFinite(updated.getTime()) && { last_modified_at: updated.toISOString() }),
+      description: data.details?.identity?.searchDescription || data.headline, handle, ...data }),
+    pages: publicProfileSections.map(section => ({
+      path: 'author-pages/' + handle + '/' + section + '.html',
+      text: frontMatter({ layout: 'author-section', page_id: 'blogs', author_handle: handle,
+        author_profile_page: true, profile_section: section,
+        title: section[0].toUpperCase() + section.slice(1) + ' · ' + data.name,
+        permalink: '/authors/' + handle + '/' + section + '/' })
+    })) };
 }
 
 const utf8 = new TextEncoder();
@@ -129,7 +144,7 @@ export async function digest(text) {
   return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function googlePublication(item, profile) {
+export async function googlePublication(item, profile, updated) {
   const data = validate(item.kind, item.data, true);
   let handle = profile?.handle;
   if (!profile && item.kind === 'profile') {
@@ -138,7 +153,7 @@ export async function googlePublication(item, profile) {
   }
   if (!validHandle(handle)) throw new Problem(403, 'An approved profile is required.');
   if (item.kind === 'profile') {
-    return profileFile({ handle, sha: profile?.sha }, data);
+    return profileFile({ handle, sha: profile?.sha, updated }, data);
   }
   if (!/^[a-f0-9-]{36}$/.test(item.id)) throw new Problem(400, 'Invalid article reference.');
   const date = item.updated.toDate().toISOString().slice(0, 10);

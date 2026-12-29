@@ -1,5 +1,5 @@
-import { documentRef, read } from './desk-access.js?v=6';
-import { Problem } from './contributor-data.js?v=7';
+import { documentRef, read } from './desk-access.js?v=profiles-1';
+import { Problem } from './contributor-data.js?v=profiles-1';
 
 const conflict = () => new Problem(409, 'A newer copy exists on another device. Your local library is saved separately. Download it, then reload to open the cloud copy.');
 const chunkSize = 360000;

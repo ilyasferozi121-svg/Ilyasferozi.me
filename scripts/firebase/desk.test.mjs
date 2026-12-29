@@ -119,6 +119,33 @@ test('Firestore rejects GitHub sessions even with an existing Google account ID'
   await assert.rejects(connect(owner,'github.com'),denied);
 });
 
+test('versioned author profiles save privately and keep schema bounds during review', async t => {
+  const connect = await emulator(t);
+  const author = await connect('catalog-author');
+  const other = await connect('catalog-other');
+  const editor = await connect(owner);
+  assert.equal(await author.supports('authorProfiles'),true);
+  const details = {schemaVersion:2,identity:{nativeName:'سارہ خان'},contact:{professionalEmail:'private@example.org'},
+    projects:[{title:'Private research',visibility:'private'}],visibility:{'contact.professionalEmail':'private'}};
+  const draft = await author.prepare({kind:'profile'},{...profile,details},false);
+  const ref = client => store.doc(client.db,'deskSubmissions',draft.id);
+  assert.equal((await store.getDoc(ref(author))).data().data.details.contact.professionalEmail,'private@example.org');
+  await assert.rejects(store.getDoc(ref(other)),denied);
+  const raw = async bad => store.updateDoc(ref(author),{
+    data:{...draft.data,details:bad},version:2,updated:store.serverTimestamp()
+  });
+  for (const bad of [{schemaVersion:3},{schemaVersion:2,privateAccount:'injected'},
+    {schemaVersion:2,identity:[]},
+    {schemaVersion:2,projects:Array.from({length:13},()=>({title:'Project'}))},
+    {schemaVersion:2,visibility:{contact:'hidden'}}]) await assert.rejects(raw(bad),denied);
+  const pending = await author.prepare(draft,{...profile,details},true);
+  await assert.rejects(author.prepare(pending,{...profile,details:{schemaVersion:2}},false),denied);
+  const reviewed = (await editor.items()).find(item=>item.id===draft.id);
+  assert.equal(reviewed.data.details.projects[0].visibility,'private');
+  await editor.review(reviewed,'changes','Clarify your affiliation.');
+  assert.equal((await author.items())[0].status,'changes');
+});
+
 test('approval waits for a configured publisher and never takes a browser credential', async t => {
   const connect = await emulator(t);
   const editor = await connect(owner);
