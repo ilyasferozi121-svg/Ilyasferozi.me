@@ -1,13 +1,13 @@
 import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=profiles-1';
 import { friendlyGoogleError } from './contributor-firebase.js?v=profiles-1';
 import { read } from './desk-access.js?v=profiles-1';
-import { mountAccount } from './account-session.js?v=navigation-1';
+import { mountAccount } from './account-session.js?v=universal-1';
 import { writingSteps } from './writing-steps.js?v=1';
 import { articleTopics } from './article-topics.js?v=profiles-1';
-import { labels } from './account-model.js?v=profiles-1';
+import { labels } from './account-model.js?v=universal-1';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=profiles-1';
 import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=3';
-import { createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles } from './author-profile-editor.js?v=navigation-1';
+import { createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles } from './author-profile-editor.js?v=universal-1';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -53,7 +53,7 @@ let state;
 let busy = false;
 let dirty = false;
 let closeRoom;
-let profileEditor;
+let profileEditor, navigation;
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -92,7 +92,7 @@ function clearDesk() {
   composing(false);
   session.classList.remove('desk-profile-settings');
   management.hidden = true;
-  signedInDesk = personalDesk = desk = state = null;
+  navigation = signedInDesk = personalDesk = desk = state = null;
   dirty = false;
   work.replaceChildren();
   list.replaceChildren();
@@ -317,7 +317,7 @@ function show(item) {
     !item.restricted && desk.canPublish;
   let activeProfileEditor;
   const form = profile ? editable ? (activeProfileEditor = profileEditor = createAuthorProfileEditor({
-    data:item.data,
+    data:item.data, navigation,
     publishedArticles:publishedAuthorArticles(state.profile?.handle),
     onBack() {
       if (!discard()) return;
@@ -708,12 +708,13 @@ window.addEventListener('hashchange', async () => {
   });
 });
 mountAccount({
-  async ready(current, account) {
+  async ready(current, account, menu) {
     if (!current.unified) {
       if (current.user.owner) { location.replace('/admin/'); return; }
       throw new Problem(503,'The site owner needs to finish Google setup before you can use the desk.');
     }
     if (account.admin && location.hash === '#authors') { location.replace('/admin/#authors'); return; }
+    navigation = menu;
     signedInDesk = current;
     personalDesk = account.admin && account.author ? current.authorView() : current;
     const target = location.hash;

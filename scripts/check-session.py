@@ -47,11 +47,22 @@ fixtures = {
         export const doc=(db,collection,id,subcollection,part)=>subcollection ? subcollection+'/'+part :
           (collection==='deskCheck' || collection==='deskSystem' ? id : collection);
         export const getCount=async()=>({data:()=>({count:0})});
-        export const getDocs=async()=>({docs:[]}), collection=()=>{}, query=()=>{}, where=()=>{}, limit=()=>{}, orderBy=()=>{};
+        export const collection=(db,name)=>name, query=name=>name, where=()=>{}, limit=()=>{}, orderBy=()=>{};
+        export async function getDocs(name) {
+          if (window.testPeer && ['deskAccounts','deskProfiles'].includes(name)) {
+            const data = name==='deskAccounts' ? {name:'Sara Khan',role:'member',blocked:false} :
+              {handle:'sara',sha:'a'.repeat(40),data:{name:'Sara Khan',headline:'Writer',bio:'Field notes'}};
+            return {docs:[{id:'peer',data:()=>data}]};
+          }
+          return {docs:[]};
+        }
         export const serverTimestamp=()=>0, Bytes={fromUint8Array:bytes=>bytes};
         export const Timestamp={now:()=>0};
         export async function setDoc(ref,value) {
           if (ref !== 'deskSubmissions') throw new Error('Unexpected test write');
+          if (window.testHoldSubmissionSave) await new Promise(resolve=>{
+            window.testResolveSubmissionSave=()=>{window.testHoldSubmissionSave=false;resolve();};
+          });
           window.testSubmissions ??= [];
           window.testSubmissions.push(value);
         }
@@ -103,15 +114,47 @@ def serve(route):
     route.abort()
 
 
+def open_account_menu(page):
+    panel = page.locator("#account-panel")
+    expect(panel).to_have_count(1)
+    expect(page.locator(".account-toggle")).to_have_count(1)
+    if panel.get_attribute("open") is None:
+        expect(panel).to_be_hidden()
+        page.locator(".account-toggle").click()
+    expect(panel).to_be_visible()
+    return panel
+
+
+def reveal_account_item(item):
+    # Expand groups through their visible controls before selecting an item.
+    groups = item.locator("xpath=ancestor::div[preceding-sibling::*[1][contains(@class, 'account-group-toggle')]]")
+    for group in groups.all():
+        toggle = group.locator("xpath=preceding-sibling::*[1]")
+        if toggle.get_attribute("aria-expanded") == "false":
+            toggle.click()
+
+
 def open_account_link(page, label):
-    page.locator(".account-toggle").click()
-    page.locator("#account-panel").get_by_role("link", name=label, exact=True).click()
+    panel = open_account_menu(page)
+    item = panel.get_by_role("link", name=label, exact=True, include_hidden=True)
+    reveal_account_item(item)
+    item.click()
+    expect(panel).to_be_hidden()
+
+
+def select_account_section(page, section):
+    panel = open_account_menu(page)
+    item = panel.locator('[data-settings-id="' + section + '"]')
+    expect(item).to_have_count(1)
+    reveal_account_item(item)
+    item.click()
+    expect(panel).to_be_hidden()
 
 
 def sign_out(page):
     expect(page.locator("main [data-sign-out]")).to_have_count(0)
-    page.locator(".account-toggle").click()
-    page.locator("#account-panel [data-sign-out]").click()
+    panel = open_account_menu(page)
+    panel.locator("[data-sign-out]").click()
 
 
 def check_owner_source(page, body):
@@ -491,6 +534,41 @@ def check_details(page, step, advance):
     print("Passed cover upload, selection, validation, search settings, article links, contents and export.")
 
 
+def check_peer_profile(page, signed_in_name):
+    # Editing another author's profile must keep the signed-in identity,
+    # dashboard destinations, draft values and discard guard in one menu.
+    page.evaluate("window.testPeer = true")
+    select_account_section(page, "authors")
+    edit = page.get_by_role("button", name="Edit", exact=True)
+    edit.click()
+    name = page.locator('.author-profile-editor input[name=name]')
+    name.fill("Private revision")
+    panel = open_account_menu(page)
+    expect(panel.locator(".account-menu-name")).to_have_text(signed_in_name)
+    expect(panel.locator(".account-group-toggle").first).to_have_text("Editing Sara Khan")
+    expect(panel.locator('[data-settings-id="basics"]')).to_have_attribute("aria-current", "page")
+    expect(panel.locator('[data-settings-id="authors"]')).to_have_count(0)
+    expect(panel.locator('[data-settings-id="inbox"]')).to_have_count(1)
+    select_account_section(page, "background")
+    expect(page.locator("#author-profile-background > h3")).to_be_focused()
+    select_account_section(page, "basics")
+    expect(name).to_have_value("Private revision")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    select_account_section(page, "settings")
+    expect(page).to_have_url(site + "/admin/#authors")
+    expect(name).to_have_value("Private revision")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    sign_out(page)
+    expect(panel).to_be_hidden()
+    expect(name).to_have_value("Private revision")
+    page.once("dialog", lambda dialog: dialog.accept())
+    select_account_section(page, "profile-back")
+    expect(edit).to_be_visible()
+    expect(panel.locator('[data-settings-id="basics"]')).to_have_count(0)
+    expect(panel.locator('[data-settings-id="authors"]')).to_have_count(1)
+    print("Passed peer profile identity, sections, cancelled navigation and sign-out for", signed_in_name)
+
+
 def check_owner(browser):
     # Model the owner locally with a separate browser session and test UID.
     context = browser.new_context(viewport={"width": 360, "height": 710}, reduced_motion="reduce")
@@ -511,13 +589,13 @@ def check_owner(browser):
     expect(page.locator("#private-profile")).to_be_visible()
     open_account_link(page, "Editorial dashboard")
     expect(page.locator("#workspace .metrics")).to_be_visible()
-    menu = page.locator("#editorial-nav .settings-nav-trigger")
-    expect(menu).to_be_visible()
-    menu.click()
-    drawer = page.locator(".settings-nav-dialog")
-    expect(drawer).to_be_visible()
-    drawer.get_by_role("link", name="Settings", exact=True).click()
-    expect(drawer).to_be_hidden()
+    panel = open_account_menu(page)
+    assert panel.evaluate('element => element.matches(":modal")')
+    expect(page.locator(".settings-nav-trigger, .settings-nav-dialog, #editorial-nav")).to_have_count(0)
+    expect(panel.locator('[data-settings-id="admins"]')).to_have_count(1)
+    expect(panel.locator('[data-settings-id="articles"]')).to_have_count(1)
+    check_peer_profile(page, "Mohammad Ilyas")
+    select_account_section(page, "settings")
     expect(page.locator("#heading")).to_be_focused()
     expect(page).to_have_url(site + "/admin/#settings")
     library_link = page.locator("#workspace").get_by_role("link", name="Library", exact=True)
@@ -526,6 +604,16 @@ def check_owner(browser):
         page.set_viewport_size({"width": width, "height": 710})
         expect(library_link).to_be_in_viewport()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    panel = open_account_menu(page)
+    assert not panel.evaluate('element => element.matches(":modal")')
+    content_box = page.locator("#workspace").bounding_box()
+    panel.get_by_role("button", name="Collapse sidebar", exact=True).click()
+    expect(panel).to_have_class(re.compile(r"\bis-settings-collapsed\b"))
+    assert page.locator("#workspace").bounding_box() == content_box
+    panel.get_by_role("button", name="Expand sidebar", exact=True).click()
+    expect(panel).not_to_have_class(re.compile(r"\bis-settings-collapsed\b"))
+    panel.get_by_role("button", name="Close account menu", exact=True).click()
+    expect(page.locator(".account-toggle")).to_be_focused()
     library_link.press("Enter")
     expect(page).to_have_url(site + "/write/#drafts")
     expect(page.locator("#library-title")).to_be_focused()
@@ -885,8 +973,11 @@ with sync_playwright() as playwright:
     page.locator(".account-toggle").click()
     expect(page.locator(".pub-subjects")).to_be_hidden()
     expect(page.locator("#account-panel")).to_be_in_viewport()
-    topics.click()
+    page.keyboard.press("Escape")
     expect(page.locator("#account-panel")).to_be_hidden()
+    expect(page.locator(".account-toggle")).to_be_focused()
+    topics.click()
+    expect(page.locator(".pub-subjects")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator(".pub-write")).to_have_attribute("href", "/contribute/#new")
     page.locator(".pub-write").click()
@@ -973,12 +1064,12 @@ with sync_playwright() as playwright:
     expect(page.locator(".pub-write")).to_have_attribute("href", "/contribute/#new")
     expect(page.locator('#account-panel [href="/profile/#drafts"]')).to_have_count(1)
     expect(page.locator('#account-panel [href="/contribute/#review"]')).to_have_count(1)
-    page.locator("#editorial-nav .settings-nav-trigger").click()
-    drawer = page.locator(".settings-nav-dialog")
-    expect(drawer.get_by_role("link", name="Administrators", exact=True)).to_have_count(0)
-    expect(drawer.get_by_role("link", name="My Writing", exact=True)).to_have_count(0)
-    drawer.get_by_role("link", name="Settings", exact=True).click()
-    expect(drawer).to_be_hidden()
+    panel = open_account_menu(page)
+    expect(panel.locator('[data-settings-id="admins"]')).to_have_count(0)
+    expect(panel.locator('[data-settings-id="articles"]')).to_have_count(0)
+    expect(panel.locator('[data-settings-id="authors"]')).to_have_count(1)
+    check_peer_profile(page, "A. Writer")
+    select_account_section(page, "settings")
     editor_library = page.locator("#workspace").get_by_role("link", name="Library", exact=True)
     expect(editor_library).to_have_attribute("href", "/write/#drafts")
     editor_library.click()
@@ -1043,6 +1134,24 @@ with sync_playwright() as playwright:
     page.locator('#account-panel a[href="/contribute/#profile"]').click()
     expect(page.locator("#desk-work input[name=name]")).to_be_visible()
     assert page.evaluate("window.originalDesk && !window.flashed")
+    page.evaluate("window.sameProfileForm=document.querySelector('.author-profile-editor')")
+    select_account_section(page, "about")
+    expect(page.locator('#author-profile-about > h3')).to_be_focused()
+    assert page.evaluate("window.sameProfileForm === document.querySelector('.author-profile-editor')")
+    expect(page.locator('#account-panel [data-settings-id="admins"], #account-panel [data-settings-id="accounts"]')).to_have_count(0)
+    page.evaluate("window.testHoldSubmissionSave=true")
+    page.locator('#desk-work textarea[name=bio]').fill("A profile draft retained while using the universal menu.")
+    page.wait_for_function("() => typeof window.testResolveSubmissionSave === 'function'")
+    sign_out(page)
+    expect(page.locator('.account-toggle')).to_be_visible()
+    expect(page.locator('#desk-status')).to_contain_text(re.compile(r"Wait.*profile save", re.I))
+    expect(page.locator('#desk-work textarea[name=bio]')).to_have_value("A profile draft retained while using the universal menu.")
+    page.evaluate("window.testResolveSubmissionSave()")
+    expect(page.locator('.author-profile-save-status')).to_contain_text("Saved to your account")
+    select_account_section(page, "basics")
+    assert page.evaluate("window.sameProfileForm === document.querySelector('.author-profile-editor')")
+    expect(page.locator('#desk-work input[name=name]')).to_have_value("A. Writer")
+    print("Passed universal-menu author sections, role restrictions, form preservation and in-flight-save sign-out guard.")
 
     page.evaluate("localStorage.offline='yes'")
     page.goto(site + "/profile/#drafts")

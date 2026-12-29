@@ -1,7 +1,7 @@
 import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=profiles-1';
 import { watchAccess } from './desk-access.js?v=profiles-1';
-import { accountFor, quickLinks } from './account-model.js?v=profiles-1';
-
+import { accountFor } from './account-model.js?v=universal-1';
+import { createAccountNavigation } from './settings-navigation.js?v=universal-1';
 import { deskPath, afterSignIn } from './desk-routes.js?v=navigation-1';
 
 const marker = 'ilyas.account.active';
@@ -40,47 +40,31 @@ function showMenu(account) {
   const panel = nav.querySelector('#account-panel');
   avatar(toggle.querySelector('.account-avatar'),account);
   toggle.setAttribute('aria-label', 'Account menu for ' + account.name);
-  const identity = document.createElement('div');
-  const name = document.createElement('strong');
-  name.textContent = account.name;
-  identity.append(name,account.role);
-  panel.replaceChildren(identity);
-  const links = quickLinks(account);
-  // Promote the editor destination already authorized for this account.
-  const compose = links.find(([, href]) => href.endsWith('/#new'));
+  const navigation = createAccountNavigation({toggle, panel, account, avatar});
+  // Promote the same authorized destination in the publication header.
+  const compose = navigation.destinations.find(item => item.id === 'new');
   const publish = document.querySelector('.pub-write');
   let shortcut;
   if (publish && compose) {
     shortcut = publish.cloneNode(true);
-    shortcut.href = compose[1];
+    shortcut.href = compose.href;
     shortcut.removeAttribute('aria-current');
     shortcut.querySelector('.pub-long').textContent = 'New article';
     shortcut.querySelector('.pub-short').textContent = 'Write';
     publish.replaceWith(shortcut);
   }
-  for (const [label,href] of links) {
-    const link = document.createElement('a');
-    link.href = href;
-    link.textContent = label;
-    panel.append(link);
-  }
-  const out = document.createElement('button');
-  out.type = 'button';
-  out.dataset.signOut = '';
-  out.textContent = 'Sign out';
-  panel.append(out);
   enter.hidden = true;
   toggle.hidden = false;
-  return () => {
+  function dispose() {
+    navigation.dispose();
     shortcut?.replaceWith(publish);
     toggle.hidden = true;
     toggle.setAttribute('aria-expanded','false');
     toggle.setAttribute('aria-label','Account menu');
     toggle.querySelector('.account-avatar').replaceChildren();
-    panel.hidden = true;
-    panel.replaceChildren();
     enter.hidden = false;
-  };
+  }
+  return {navigation, dispose};
 }
 
 const root = document.documentElement;
@@ -137,7 +121,7 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
   }
   // Respect existing tab-only sessions. New sign-ins remember the device by default.
   let local = !hasHint(false);
-  let desk, stopAccess, stopAuth, hideMenu;
+  let desk, stopAccess, stopAuth, menu;
   let busy = false, leaving = false;
   function disable(value) {
     if (login) login.disabled = remember.disabled = value;
@@ -146,8 +130,8 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
   function resetView() {
     stopAccess?.();
     stopAuth?.();
-    hideMenu?.();
-    hideMenu = null;
+    menu?.dispose();
+    menu = null;
     clear?.();
   }
 
@@ -218,13 +202,13 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
         if (target) { leaving = true; location.replace(target); return; }
         if (location.search) history.replaceState(null, '', location.pathname + location.hash);
       }
-      hideMenu = showMenu(account);
+      menu = showMenu(account);
       if (profileRemember) {
         profileRemember.checked = local;
         profileRemember.disabled = false;
       }
       report('');
-      await ready?.(desk,account);
+      await ready?.(desk, account, menu.navigation);
     } catch (error) {
       if (leaving) return;
       resetView();
@@ -248,20 +232,20 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       busy = false;
       if (!leaving) {
         if (root.dataset.accountPending !== 'retry') finishRestore();
-        if (!hideMenu) disable(false);
+        if (!menu) disable(false);
       }
     }
   }
 
   document.addEventListener('click', event => {
-    if (hideMenu && event.target.closest('[data-sign-out]')) leave('manual');
+    if (menu && event.target.closest('[data-sign-out]')) leave('manual');
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted && ready) location.reload();
   });
   if (login) {
     window.addEventListener('storage', event => {
-      if (event.key === marker && event.newValue && !busy && !leaving && !hideMenu) location.reload();
+      if (event.key === marker && event.newValue && !busy && !leaving && !menu) location.reload();
     });
     remember.checked = true;
     async function changeDuration(event) {

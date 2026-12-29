@@ -1,173 +1,297 @@
-// A single section menu serves both desktop sidebar and native mobile drawer.
-// Callers retain ownership of content, forms, routing and unsaved-change guards.
-let sequence = 0;
-const activeDrawers = new WeakMap();
-const paths = {menu:'M4 6h16M4 12h16M4 18h16',close:'m6 6 12 12M18 6 6 18',collapse:'m14 5-7 7 7 7',expand:'m10 5 7 7-7 7',section:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'};
+import { accountDestinations } from './account-model.js?v=universal-1';
+import { bindAccountGestures } from './account-gestures.js?v=universal-1';
 
-/**
- * Items: {id,label,icon?,group?,href?,onSelect?}. The global callback receives
- * (id,item,event); per-item callbacks receive (event,item). Selection closes
- * the drawer BEFORE invoking callbacks; callers can then focus their heading.
- * Links without callbacks and modified link clicks use ordinary navigation.
- */
-export function createSettingsNavigation({host,shell,title='Settings',storageKey='settings-navigation',items=[],activeId,onSelect}={}) {
-  if (!host?.ownerDocument || !shell?.classList) throw new TypeError('Provide a settings navigation host and shell.');
-  const doc=host.ownerDocument,win=doc.defaultView,media=win.matchMedia('(max-width: 1023px)');
-  const prefix='settings-navigation-'+(++sequence),originalChildren=[...host.childNodes];
-  const originalAvailableHeight=host.style.getPropertyValue('--settings-nav-available-height');
-  const hadShellClass=shell.classList.contains('settings-shell'),hadHostClass=host.classList.contains('settings-nav-host');
-  let disposed=false,openState=false,collapsed=false,current=activeId,entries=[],titleText='';
-  let returnFocus,scrollState,inertState=[],revealFrame=0;
-  const nodes=new Map();
-  try {collapsed=win.localStorage.getItem(storageKey)==='collapsed';} catch {}
-  function node(tag,cls,text='') {const result=doc.createElement(tag);result.className=cls;if(text)result.textContent=text;return result;}
-  function icon(path) {
-    const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg'),shape=doc.createElementNS('http://www.w3.org/2000/svg','path');
-    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');shape.setAttribute('d',path);svg.append(shape);return svg;
-  }
-  function button(cls,label,path) {const result=node('button',cls);result.type='button';result.setAttribute('aria-label',label);result.title=label;result.append(icon(path));return result;}
-  const mobileBar=node('div','settings-mobile-bar');
-  const mobileToggle=button('settings-mobile-toggle settings-nav-trigger','',paths.menu);
-  mobileToggle.append(node('span','settings-mobile-menu-label','Menu'));
-  mobileToggle.setAttribute('aria-haspopup','dialog');mobileToggle.setAttribute('aria-controls',prefix+'-drawer');mobileToggle.setAttribute('aria-expanded','false');
-  const mobileCurrent=node('span','settings-mobile-current');mobileBar.append(mobileToggle,mobileCurrent);
-  const desktopHeader=node('div','settings-desktop-header'),desktopTitle=node('span','settings-nav-title');
-  const desktopToggle=button('settings-desktop-toggle','Collapse sidebar',paths.collapse);
-  desktopToggle.setAttribute('aria-controls',prefix+'-menu');desktopHeader.append(desktopTitle,desktopToggle);
-  const menu=node('nav','settings-nav-content');menu.id=prefix+'-menu';
-  const dialog=node('dialog','settings-drawer settings-nav-dialog');dialog.id=prefix+'-drawer';dialog.setAttribute('aria-labelledby',prefix+'-title');
-  const drawerHeader=node('div','settings-drawer-header'),drawerTitle=node('h2','settings-drawer-title');drawerTitle.id=prefix+'-title';
-  const closeButton=button('settings-drawer-close','Close navigation',paths.close);drawerHeader.append(drawerTitle,closeButton);dialog.append(drawerHeader);
-  host.replaceChildren(mobileBar,desktopHeader,menu);host.classList.add('settings-nav-host');shell.classList.add('settings-shell');doc.body.append(dialog);
-  function setTitle(value) {
-    titleText=String(value||'Settings');desktopTitle.textContent=drawerTitle.textContent=titleText;menu.setAttribute('aria-label',titleText);
-    mobileToggle.setAttribute('aria-label','Open '+titleText+' navigation');mobileToggle.title='Open '+titleText+' navigation';
-    closeButton.setAttribute('aria-label','Close '+titleText+' navigation');closeButton.title='Close navigation';
-    mobileCurrent.textContent=entries.find(item=>item.id===current)?.label||titleText;
-  }
-  function applyCollapse() {
-    const desktopCollapsed=!media.matches&&collapsed;
-    shell.classList.toggle('is-settings-collapsed',desktopCollapsed);host.classList.toggle('is-settings-collapsed',desktopCollapsed);
-    desktopToggle.setAttribute('aria-expanded',String(!collapsed));const label=collapsed?'Expand sidebar':'Collapse sidebar';
-    desktopToggle.setAttribute('aria-label',label);desktopToggle.title=label;desktopToggle.replaceChildren(icon(collapsed?paths.expand:paths.collapse));
-  }
-  function setActive(id) {
-    current=id;for(const[key,element]of nodes){if(key===id)element.setAttribute('aria-current','page');else element.removeAttribute('aria-current');}
-    mobileCurrent.textContent=entries.find(item=>item.id===id)?.label||titleText;
-    scheduleReveal();
-  }
-  function selected(event,item) {
-    if(item.href&&(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button>0))return;
-    if(item.disabled){event.preventDefault();return;}
-    const callback=typeof item.onSelect==='function'?()=>item.onSelect(event,item):typeof onSelect==='function'?()=>onSelect(item.id,item,event):null;
-    if(callback)event.preventDefault();close({restoreFocus:false});if(callback)callback();else setActive(item.id);
-  }
-  function setItems(values,selectedId=current) {
-    if(disposed)return;entries=Array.isArray(values)?values.filter(item=>item&&typeof item.id==='string'&&typeof item.label==='string'):[];
-    const focusedId=openState?doc.activeElement?.dataset?.settingsId:'';nodes.clear();menu.replaceChildren();let lastGroup='';
-    for(const item of entries){
-      if(nodes.has(item.id))continue;
-      if(item.group&&item.group!==lastGroup){menu.append(node('div','settings-nav-group',String(item.group)));lastGroup=item.group;}
-      const element=node(item.href?'a':'button','settings-nav-item');element.dataset.settingsId=item.id;element.setAttribute('aria-label',item.label);element.title=item.label;
-      if(item.href)element.href=item.href;else element.type='button';
-      if(item.disabled){if(item.href)element.setAttribute('aria-disabled','true');else element.disabled=true;}
-      element.append(icon(item.icon||paths.section),node('span','settings-nav-label',item.label));
-      const tooltip=node('span','settings-nav-tooltip',item.label);tooltip.setAttribute('aria-hidden','true');element.append(tooltip);
-      element.addEventListener('click',event=>selected(event,item));
-      element.addEventListener('pointerenter',()=>positionTooltip(element));
-      element.addEventListener('focus',()=>positionTooltip(element));
-      menu.append(element);nodes.set(item.id,element);
-    }
-    mobileToggle.disabled=nodes.size===0;setActive(selectedId);
-    if(openState){const target=nodes.get(focusedId)||nodes.get(current)||closeButton;target.focus({preventScroll:true});scheduleReveal(target.dataset.settingsId);}
-  }
-  function lockBackground() {
-    const body=doc.body;
-    scrollState={x:win.scrollX,y:win.scrollY,htmlOverflow:doc.documentElement.style.overflow,overflow:body.style.overflow,position:body.style.position,top:body.style.top,left:body.style.left,width:body.style.width};
-    doc.documentElement.style.overflow='hidden';Object.assign(body.style,{overflow:'hidden',position:'fixed',top:-scrollState.y+'px',left:-scrollState.x+'px',width:'100%'});
-    inertState=[...body.children].filter(element=>element!==dialog).map(element=>({element,inert:element.inert}));
-    for(const{element}of inertState)element.inert=true;
-  }
-  function unlockBackground() {
-    for(const{element,inert}of inertState)element.inert=inert;inertState=[];
-    if(!scrollState)return;const state=scrollState;scrollState=null;doc.documentElement.style.overflow=state.htmlOverflow;
-    Object.assign(doc.body.style,{overflow:state.overflow,position:state.position,top:state.top,left:state.left,width:state.width});win.scrollTo(state.x,state.y);
-  }
-  function open() {
-    if(disposed||openState||!media.matches||!nodes.size)return;
-    activeDrawers.get(doc)?.close({restoreFocus:false});
-    returnFocus=doc.activeElement instanceof win.HTMLElement&&doc.activeElement!==doc.body?doc.activeElement:mobileToggle;
-    dialog.append(menu);try{dialog.showModal();}catch{host.append(menu);return;}
-    openState=true;activeDrawers.set(doc,api);mobileToggle.setAttribute('aria-expanded','true');lockBackground();
-    const target=nodes.get(current)||nodes.values().next().value||closeButton;target.focus({preventScroll:true});revealItem(target,dialog);scheduleReveal(target.dataset.settingsId);
-  }
-  function close({restoreFocus=true}={}) {
-    if(!openState)return;openState=false;if(dialog.open)dialog.close();host.append(menu);mobileToggle.setAttribute('aria-expanded','false');unlockBackground();
-    if(activeDrawers.get(doc)===api)activeDrawers.delete(doc);
-    if(restoreFocus){const target=returnFocus?.isConnected&&!returnFocus.inert?returnFocus:mobileToggle;target.focus({preventScroll:true});}
-    returnFocus=null;
-  }
-  // Scroll only the menu container. Global scrollIntoView would also move the
-  // editor/background and can place the active item under the sticky header.
-  function revealItem(element,container){
-    if(!element||!container.clientHeight)return;
-    const box=element.getBoundingClientRect(),bounds=container.getBoundingClientRect();
-    const header=container===dialog?drawerHeader:desktopHeader;
-    const top=Math.max(bounds.top+container.clientTop,header.getBoundingClientRect().bottom)+8;
-    const bottom=bounds.top+container.clientTop+container.clientHeight-8;
-    if(box.top<top)container.scrollTop+=box.top-top;
-    else if(box.bottom>bottom)container.scrollTop+=box.bottom-bottom;
-  }
-  function fitSidebar(){
-    if(media.matches){host.style.removeProperty('--settings-nav-available-height');return;}
-    const top=host.getBoundingClientRect().top;
-    const stickyTop=Number.parseFloat(win.getComputedStyle(host).top)||20;
-    const available=Math.max(0,win.innerHeight-Math.max(0,top,stickyTop)-20);
-    host.style.setProperty('--settings-nav-available-height',available+'px');
-  }
-  function pageLayoutChanged(){scheduleReveal();}
-  function scheduleReveal(id=current){
-    if(revealFrame)win.cancelAnimationFrame(revealFrame);
-    revealFrame=win.requestAnimationFrame(()=>{
-      revealFrame=0;if(disposed)return;fitSidebar();
-      if(openState)revealItem(nodes.get(id)||nodes.get(current),dialog);
-      else if(!media.matches)revealItem(nodes.get(id)||nodes.get(current),host);
-      repositionTooltips();
+const preference = 'ilyas.account.menu.collapsed';
+const paths = {
+  close:'M6 6l12 12M6 18 18 6', collapse:'M9 6l6 6-6 6M19 4v16', expand:'M15 6l-6 6 6 6M5 4v16',
+  chevron:'m6 9 6 6 6-6', public:'M6 18 18 6M7 6h11v11',
+  profile:'M12 3a4 4 0 1 0 .01 0M4 21a8 7 0 0 1 16 0',
+  'edit-profile':'M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M10 15l1-4 9-9 3 3-9 9z',
+  new:'M5 12h14M12 5v14', application:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+  submissions:'M3 4l18 8-18 8 3-8zM6 12h15',
+  drafts:'M3 5h7l3 3h8v12H3zM3 11h18', library:'M4 4h4v16H4zM11 4v16M15 5l5-1 3 15-5 1z',
+  out:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+  'overview':'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  'write':'M5 15 17 3l4 4L9 19l-6 2zM14 6l4 4',
+  'articles':'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  'applications':'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M3 20a7 7 0 0 1 14 0M16 8h6m-3-3v6',
+  'guest-articles':'M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4',
+  'authors':'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M3 20a7 7 0 0 1 14 0M15 10l2 2 5-5',
+  'queue':'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',
+  'accounts':'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-2q0-4 7-4t7 4v2m1-15q6 3 0 6m1 4q4 1 4 5',
+  'admins':'M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6',
+  'activity':'M3 12h4l3-8 4 16 3-8h4',
+  'settings':'M3 6h7m4 0h7M3 12h2m4 0h12M3 18h12m4 0h2M10 4h4v4h-4zM5 10h4v4H5zM15 16h4v4h-4z',
+  'inbox':'M3 14l3-10h12l3 10v6H3zM3 14h5l2 3h4l2-3h5',
+};
+
+function node(tag, className, text = '') {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  if (tag === 'button') element.type = 'button';
+  return element;
+}
+
+function icon(path) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const shape = document.createElementNS(svg.namespaceURI, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  shape.setAttribute('d', path);
+  svg.append(shape);
+  return svg;
+}
+
+function control(button, label, path) {
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.replaceChildren(icon(path));
+}
+
+// The session owns this dialog. Profile editors add temporary sections without
+// copying form values or creating another navigation surface.
+export function createAccountNavigation({toggle, panel, account, avatar}) {
+  const destinations = accountDestinations(account);
+  const media = matchMedia('(max-width: 1023px)');
+  const lifetime = new AbortController();
+  const {signal} = lifetime;
+  const home = panel.parentNode;
+  const folded = new Set(['Administration']);
+  const items = new Map();
+  let collapsed = false, contextActive = false, current;
+  try { collapsed = localStorage.getItem(preference) === 'collapsed'; } catch {}
+
+  // Keep the panel out of the sticky masthead's stacking context.
+  document.body.append(panel);
+  const header = node('div', 'account-menu-header');
+  const picture = node('span', 'account-avatar');
+  picture.setAttribute('aria-hidden', 'true');
+  avatar?.(picture, account);
+  const identity = node('div', 'account-menu-identity');
+  identity.append(node('strong', 'account-menu-name', account.name), node('span', 'account-menu-role', account.role));
+  const minimize = node('button', 'account-menu-size');
+  const dismiss = node('button', 'account-menu-close');
+  control(dismiss, 'Close account menu', paths.close);
+  header.append(picture, identity, minimize, dismiss);
+
+  const scroll = node('nav', 'account-menu-scroll');
+  scroll.setAttribute('aria-label', 'Account and workspace');
+  const footer = node('div', 'account-menu-footer');
+  panel.replaceChildren(header, scroll, footer);
+
+  function row(item) {
+    const link = node(item.href ? 'a' : 'button', 'settings-nav-item');
+    link.dataset.settingsId = item.id;
+    link.setAttribute('aria-label', item.label);
+    if (item.href) link.href = item.href;
+    const label = node('span', 'settings-nav-label', item.label);
+    if (item.id === 'drafts' && account.owner) label.append(node('small', '', 'Writing library'));
+    const tip = node('span', 'settings-nav-tooltip', item.label);
+    tip.setAttribute('aria-hidden', 'true');
+    link.append(icon(item.icon || paths[item.id] || paths.overview), label, tip);
+    link.addEventListener('click', event => {
+      if (item.href && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+      close({restoreFocus:!item.onSelect});
+      if (item.onSelect) {
+        event.preventDefault();
+        item.onSelect();
+      }
     });
+    items.set(item.id, link);
+    return link;
   }
-  function positionTooltip(element){
-    if(media.matches||!collapsed)return;
-    const tooltip=element.querySelector('.settings-nav-tooltip'),box=element.getBoundingClientRect(),bounds=host.getBoundingClientRect();
-    tooltip.style.left=Math.min(bounds.right+10,win.innerWidth-100)+'px';tooltip.style.top=(box.top+box.height/2)+'px';
-    tooltip.style.maxWidth=Math.max(80,win.innerWidth-bounds.right-24)+'px';
-    tooltip.style.visibility=box.bottom<bounds.top||box.top>bounds.bottom?'hidden':'';
+
+  const profile = destinations.find(item => item.id === 'public');
+  if (profile) identity.append(row(profile));
+  const settings = destinations.find(item => item.id === 'settings');
+  if (settings) footer.append(row(settings));
+  const signOut = row({id:'out', label:'Sign out'});
+  signOut.dataset.signOut = '';
+  footer.append(signOut);
+
+  function setExpanded(group, expanded) {
+    const button = group.firstElementChild;
+    button.setAttribute('aria-expanded', String(expanded));
+    button.nextElementSibling.hidden = !expanded && !panel.classList.contains('is-settings-collapsed');
   }
-  function repositionTooltips(){for(const element of nodes.values())if(element===doc.activeElement||element.matches(':hover'))positionTooltip(element);}
-  function viewportChanged(){
-    const focusedNavigation=host.contains(doc.activeElement)||dialog.contains(doc.activeElement);
-    if(openState)close({restoreFocus:false});applyCollapse();
-    if(focusedNavigation)(media.matches?mobileToggle:nodes.get(current)||desktopToggle).focus({preventScroll:true});scheduleReveal();
+
+  function addGroup(title, entries) {
+    const group = node('section', 'account-menu-group');
+    group.dataset.group = title;
+    const button = node('button', 'account-group-toggle', title);
+    const list = node('div', 'account-group-items');
+    list.id = 'account-group-' + entries[0].id;
+    button.setAttribute('aria-controls', list.id);
+    button.append(icon(paths.chevron));
+    button.addEventListener('click', () => {
+      if (folded.has(title)) folded.delete(title);
+      else folded.add(title);
+      setExpanded(group, !folded.has(title));
+    });
+    for (const entry of entries) list.append(row(entry));
+    group.append(button, list);
+    scroll.append(group);
+    setExpanded(group, !folded.has(title));
   }
-  function cancel(event){event.preventDefault();close();}
-  function nativeClose(){if(openState&&!dialog.open)close();}
-  function backdrop(event){if(event.target!==dialog)return;const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)close();}
-  function trapFocus(event){
-    if(event.key!=='Tab'||!openState)return;
-    const controls=[...dialog.querySelectorAll('a[href]:not([aria-disabled="true"]),button:not([disabled]),[tabindex="0"]')].filter(element=>element.getClientRects().length);
-    const first=controls[0],last=controls.at(-1);
-    if(event.shiftKey&&(doc.activeElement===first||!dialog.contains(doc.activeElement))){event.preventDefault();last?.focus();}
-    else if(!event.shiftKey&&(doc.activeElement===last||!dialog.contains(doc.activeElement))){event.preventDefault();first?.focus();}
+
+  // A profile editor can replace shortcuts that would reopen the same form
+  // or duplicate its Back action. The signed-in identity never changes.
+  function setItems(sections, activeId, {title = 'Profile settings', omit = []} = {}) {
+    if (signal.aborted) return;
+    const focused = document.activeElement?.dataset.settingsId;
+    for (const link of scroll.querySelectorAll('[data-settings-id]')) items.delete(link.dataset.settingsId);
+    scroll.replaceChildren();
+    if (sections.length) addGroup(title, sections);
+    const groups = new Map();
+    for (const item of destinations) {
+      if (item === profile || item === settings || omit.includes(item.id)) continue;
+      if (item.id === 'new') {
+        scroll.append(row(item));
+        continue;
+      }
+      if (!groups.has(item.group)) groups.set(item.group, []);
+      groups.get(item.group).push(item);
+    }
+    for (const [title, entries] of groups) addGroup(title, entries);
+    contextActive = sections.length > 0;
+    setActive(activeId || routeId());
+    if (panel.open) (items.get(focused) || dismiss).focus({preventScroll:true});
   }
-  function toggleDesktop(){if(media.matches)return;collapsed=!collapsed;try{win.localStorage.setItem(storageKey,collapsed?'collapsed':'expanded');}catch{}applyCollapse();}
-  function dispose(){
-    if(disposed)return;close({restoreFocus:false});disposed=true;if(revealFrame)win.cancelAnimationFrame(revealFrame);media.removeEventListener('change',viewportChanged);win.removeEventListener('resize',pageLayoutChanged);win.removeEventListener('scroll',pageLayoutChanged);host.removeEventListener('scroll',repositionTooltips);
-    dialog.removeEventListener('cancel',cancel);dialog.removeEventListener('close',nativeClose);dialog.removeEventListener('click',backdrop);dialog.removeEventListener('keydown',trapFocus);
-    mobileToggle.removeEventListener('click',open);closeButton.removeEventListener('click',closeClick);desktopToggle.removeEventListener('click',toggleDesktop);dialog.remove();menu.replaceChildren();nodes.clear();entries=[];host.replaceChildren(...originalChildren);
-    host.classList.remove('is-settings-collapsed');shell.classList.remove('is-settings-collapsed');if(originalAvailableHeight)host.style.setProperty('--settings-nav-available-height',originalAvailableHeight);else host.style.removeProperty('--settings-nav-available-height');if(!hadHostClass)host.classList.remove('settings-nav-host');if(!hadShellClass)shell.classList.remove('settings-shell');
+
+  function routeId() {
+    const {pathname, hash} = location;
+    const match = path => destinations.find(item => item.href === path)?.id;
+    return match(pathname + hash) || match(pathname);
   }
-  const closeClick=()=>close();
-  const api={setItems,setActive,setTitle,open,close,dispose,get isOpen(){return openState;},get isCollapsed(){return collapsed;}};
-  mobileToggle.addEventListener('click',open);desktopToggle.addEventListener('click',toggleDesktop);closeButton.addEventListener('click',closeClick);
-  dialog.addEventListener('cancel',cancel);dialog.addEventListener('close',nativeClose);dialog.addEventListener('click',backdrop);dialog.addEventListener('keydown',trapFocus);media.addEventListener('change',viewportChanged);win.addEventListener('resize',pageLayoutChanged);win.addEventListener('scroll',pageLayoutChanged,{passive:true});host.addEventListener('scroll',repositionTooltips);
-  setTitle(title);setItems(items,activeId);applyCollapse();return api;
+
+  function setActive(id) {
+    items.get(current)?.removeAttribute('aria-current');
+    current = id;
+    const selected = items.get(id);
+    if (!selected) return;
+    selected.setAttribute('aria-current', 'page');
+    const group = selected.closest('.account-menu-group');
+    if (group) {
+      folded.delete(group.dataset.group);
+      setExpanded(group, true);
+    }
+    reveal();
+  }
+
+  // Do not scroll the underlying writing surface when showing the current row.
+  function reveal() {
+    const selected = items.get(current);
+    if (!panel.open || !selected || !scroll.contains(selected) || !selected.offsetHeight) return;
+    const row = selected.getBoundingClientRect();
+    const box = scroll.getBoundingClientRect();
+    if (row.top < box.top) scroll.scrollTop += row.top - box.top - 4;
+    if (row.bottom > box.bottom) scroll.scrollTop += row.bottom - box.bottom + 4;
+  }
+
+  function applySize() {
+    const compact = collapsed && !media.matches;
+    panel.classList.toggle('is-settings-collapsed', compact);
+    minimize.setAttribute('aria-expanded', String(!compact));
+    control(minimize, compact ? 'Expand sidebar' : 'Collapse sidebar', compact ? paths.expand : paths.collapse);
+    for (const group of scroll.querySelectorAll('.account-menu-group')) {
+      setExpanded(group, !folded.has(group.dataset.group));
+    }
+    reveal();
+  }
+
+  function open() {
+    if (signal.aborted || panel.open) return;
+    if (media.matches) panel.showModal();
+    else panel.show();
+    toggle.setAttribute('aria-expanded', 'true');
+    dismiss.focus({preventScroll:true});
+    scroll.scrollTop = 0;
+    setActive(contextActive ? current : routeId());
+  }
+
+  function close({restoreFocus = true} = {}) {
+    if (toggle.getAttribute('aria-expanded') !== 'true') return;
+    toggle.setAttribute('aria-expanded', 'false');
+    if (panel.open) panel.close();
+    resetGestures();
+    if (restoreFocus) toggle.focus({preventScroll:true});
+  }
+
+  const resetGestures = bindAccountGestures({toggle, header, panel, media, open, close, signal});
+  toggle.addEventListener('click', () => panel.open ? close() : open(), {signal});
+  dismiss.addEventListener('click', () => close(), {signal});
+  minimize.addEventListener('click', () => {
+    collapsed = !collapsed;
+    try { localStorage.setItem(preference, collapsed ? 'collapsed' : 'expanded'); } catch {}
+    applySize();
+  }, {signal});
+
+  panel.addEventListener('cancel', event => {
+    event.preventDefault();
+    close();
+  }, {signal});
+  // A native close event can arrive after a new open.
+  panel.addEventListener('close', () => { if (!panel.open) close(); }, {signal});
+  panel.addEventListener('click', event => {
+    if (event.target === panel && event.clientX < panel.getBoundingClientRect().left) close();
+  }, {signal});
+  // The resize button replaces its SVG during a click. Check the original
+  // path because its target may no longer be a child of the dialog.
+  function outside(event) {
+    if (media.matches || !panel.open) return;
+    const path = event.composedPath();
+    if (!path.includes(panel) && !path.includes(toggle)) close({restoreFocus:false});
+  }
+  document.addEventListener('click', outside, {signal});
+  document.addEventListener('focusin', outside, {signal});
+  document.addEventListener('keydown', event => {
+    if (!panel.open) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+    } else if (media.matches && event.key === 'Tab') {
+      const controls = [...panel.querySelectorAll('button,a[href]')].filter(el => el.getClientRects().length);
+      const first = controls[0], last = controls.at(-1);
+      if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
+  }, {signal});
+
+  function positionTip(link) {
+    if (!link || !collapsed || media.matches) return;
+    const tip = link.querySelector('.settings-nav-tooltip');
+    const box = link.getBoundingClientRect();
+    const bounds = scroll.contains(link) ? scroll.getBoundingClientRect() : panel.getBoundingClientRect();
+    tip.style.visibility = box.bottom < bounds.top || box.top > bounds.bottom ? 'hidden' : '';
+    tip.style.top = box.top + box.height / 2 + 'px';
+    tip.style.right = innerWidth - panel.getBoundingClientRect().left + 10 + 'px';
+  }
+  for (const event of ['mouseover', 'focusin']) {
+    panel.addEventListener(event, e => positionTip(e.target.closest('.settings-nav-item')), {signal});
+  }
+  function updateTips() {
+    for (const link of panel.querySelectorAll('.settings-nav-item:is(:hover,:focus)')) positionTip(link);
+  }
+  scroll.addEventListener('scroll', updateTips, {signal});
+  window.addEventListener('resize', () => { reveal(); updateTips(); }, {signal});
+  media.addEventListener('change', () => { close(); applySize(); }, {signal});
+  function dispose() {
+    close({restoreFocus:false});
+    lifetime.abort();
+    items.clear();
+    panel.replaceChildren();
+    panel.classList.remove('is-settings-collapsed');
+    home.append(panel);
+  }
+
+  applySize();
+  setItems([]);
+  return {
+    open, close, dispose, destinations, setActive, setItems,
+    get isOpen() { return panel.open; },
+    get isCollapsed() { return collapsed && !media.matches; }
+  };
 }

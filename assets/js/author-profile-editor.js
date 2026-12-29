@@ -1,7 +1,6 @@
 import { validate } from './contributor-data.js?v=profiles-1';
 import { pictureField, portrait } from './contributor-photo.js?v=profiles-1';
 import { profileSections, scalarGroups, collectionSpecs, normalizeDetails, publicProfile, isProfileFieldPublic } from './author-profile-data.js?v=profiles-1';
-import { createSettingsNavigation } from './settings-navigation.js?v=navigation-1';
 
 const legacyFields = [
   { key:'name', label:'Public name', limit:90, section:'basics', required:true },
@@ -207,7 +206,7 @@ export function publishedAuthorArticles(handle) {
 }
 
 export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSave, onSection = () => {}, photoEditable = true,
-  autosave = true, requirePhoto = true, publishedArticles = [], navigation:sharedNavigation, onBack }) {
+  autosave = true, requirePhoto = true, publishedArticles = [], navigation, editingAuthor, onBack }) {
   const form = element('form', '', 'desk-form author-profile-editor');
   form.method = 'post';
   form.noValidate = true;
@@ -227,11 +226,8 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   previewToggle.setAttribute('aria-controls', 'author-live-preview');
   previewToggle.setAttribute('aria-expanded', 'false');
   heading.append(saveStatus, previewToggle);
-  const shell = element('div', '', 'author-profile-editor-shell');
-  const navigationHost = sharedNavigation ? null : element('div');
   const body = element('div', '', 'author-profile-editor-body');
   const panels = new Map();
-  let navigation;
   const preview = element('aside', '', 'author-profile-preview');
   preview.id = 'author-live-preview';
   preview.hidden = true;
@@ -279,7 +275,9 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     feedback.hidden = true;
     if (!blocked) {
       status(autosave && onSave ? 'Unsaved changes — saving shortly…' : 'Unsaved profile changes.');
-      if (autosave && onSave) timer = setTimeout(() => save(false), 1400);
+      // A save already in flight schedules its own follow-up for a newer
+      // revision. A second timer could fire after submission or a conflict.
+      if (autosave && onSave && !inFlight) timer = setTimeout(() => save(false), 1400);
     } else status('Autosave is paused. Download your changes before refreshing.', true);
     updatePreview();
   }
@@ -447,9 +445,7 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   const review = panels.get('review');
   review.append(element('h4', 'What readers will see'), reviewPreview, consent);
   footer.append(back, saveButton, next);
-  if (navigationHost) shell.append(navigationHost);
-  shell.append(body);
-  form.append(heading, shell, preview, feedback, recovery, footer);
+  form.append(heading, body, preview, feedback, recovery, footer);
   form.addEventListener('input', event => {
     if (event.target === confirmation) return;
     changed();
@@ -465,7 +461,7 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     if (!panels.has(id)) id = 'basics';
     active = id;
     for (const [key, panel] of panels) panel.hidden = key !== id;
-    navigation?.setActive(id);
+    navigation.setActive(id);
     back.disabled = id === profileSections[0].id;
     next.hidden = id === 'review';
     if (id === 'review') updatePreview();
@@ -575,9 +571,9 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     }
   }
   saveButton.hidden = !onSave;
-  const items = profileSections.map(spec => ({id:spec.id,label:spec.label,icon:sectionIcons[spec.id],group:'Profile settings',
+  const items = profileSections.map(spec => ({id:spec.id,label:spec.label,icon:sectionIcons[spec.id],
     onSelect:() => setSection(spec.id, true)}));
-  if (onBack) items.unshift({id:'profile-back',label:sharedNavigation ? 'Back to Authors' : 'Back to writing desk',
+  if (onBack) items.unshift({id:'profile-back',label:editingAuthor ? 'Back to Authors' : 'Back to writing desk',
     icon:'m12 19-7-7 7-7M5 12h15',onSelect:() => {
       onBack();
       if (!disposed && form.isConnected) {
@@ -586,16 +582,13 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
         title.focus({preventScroll:true});
       }
     }});
-  if (sharedNavigation) {
-    navigation = sharedNavigation;
-    navigation.setTitle?.('Profile settings');
-    navigation.setItems(items, active);
-    form.classList.add('author-profile-editor-embedded');
-  } else navigation = createSettingsNavigation({host:navigationHost,shell,title:'Profile settings',
-    storageKey:'profile-settings-navigation',items,activeId:active});
+  navigation.setItems(items, active, {
+    title:editingAuthor ? 'Editing ' + editingAuthor : 'Profile settings',
+    omit:editingAuthor ? ['authors'] : ['edit-profile', 'application', 'write']
+  });
   setSection(active);
   return {form, collect, save, setSection, navigation, download:downloadProfile,
-    dispose() { disposed = true; clearTimeout(timer); pictureObserver.disconnect(); if (!sharedNavigation) navigation.dispose(); },
+    dispose() { disposed = true; clearTimeout(timer); pictureObserver.disconnect(); navigation.setItems([]); },
     get saving() { return !!inFlight; }
   };
 }

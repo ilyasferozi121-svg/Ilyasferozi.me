@@ -4,9 +4,6 @@
 .author-profile-editor-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; border-block:1px solid var(--line); padding:14px 0; margin:18px 0 22px; }
 .desk .author-profile-save-status { margin:0; font-size:.84rem; color:var(--muted); }
 .author-profile-editor-heading .btn { flex:none; padding:9px 13px; font-size:.8rem; }
-.author-profile-editor-shell { min-width:0; align-items:start; }
-.author-profile-editor-shell:not(.settings-shell) { display:block; }
-.author-profile-editor-embedded .author-profile-editor-body { width:100%; }
 .desk .author-profile-section > h3 { margin:0 0 8px; font:600 1.65rem/1.2 var(--serif); color:var(--ink); scroll-margin-top:24px; }
 .desk .author-profile-section > .desk-note { margin:0 0 22px; }
 .author-profile-section, .author-profile-editor-body { min-width:0; }

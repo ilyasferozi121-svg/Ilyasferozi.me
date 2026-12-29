@@ -1,33 +1,17 @@
 import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=profiles-1';
 import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=profiles-1';
-import { publisherState, mayEditArticle } from './account-model.js?v=profiles-1';
-import { mountAccount } from './account-session.js?v=navigation-1';
+import { publisherState, mayEditArticle } from './account-model.js?v=universal-1';
+import { mountAccount } from './account-session.js?v=universal-1';
 import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=profiles-1';
 import { articleTopics } from './article-topics.js?v=profiles-1';
-import { createAuthorProfileEditor, publishedAuthorArticles } from './author-profile-editor.js?v=navigation-1';
-import { createSettingsNavigation } from './settings-navigation.js?v=navigation-1';
+import { createAuthorProfileEditor, publishedAuthorArticles } from './author-profile-editor.js?v=universal-1';
 
 const $ = id => document.getElementById(id);
 const view = $('workspace');
 const repo = 'https://github.com/ilyasferozi121-svg/Ilyasferozi.me';
 const folder = 'M3 5h7l3 3h8v12H3zM3 11h18';
-const tabs = [
-  ['overview','Overview','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
-  ['write','Writing desk','M5 15 17 3l4 4L9 19l-6 2zM14 6l4 4','/write/'],
-  ['articles','My Writing','M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4'],
-  ['drafts','Drafts',folder,'/write/#drafts'],
-  ['portfolio','Preview portfolio','M3 10l9-7 9 7v11H3zM9 21V12h6v9','https://ilyasferozi.me/'],
-  ['applications','Profile requests','M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 20a8 6 0 0 1 16 0M18 8h5m-2.5-2.5v5','/contribute/#applications'],
-  ['review','Review inbox','M3 14l3-10h12l3 10v6H3zM3 14h5l2 3h4l2-3h5','/contribute/#review'],
-  ['guest-articles','Guest articles','M4 3h16v18H4zM8 8h8m-8 4h8m-8 4h4'],
-  ['authors','Authors','M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 20a8 6 0 0 1 16 0M18 12l2 2 3-4'],
-  ['queue','Publishing queue','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2'],
-  ['accounts','User accounts','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-2q0-4 7-4t7 4v2m1-15q6 3 0 6m1 4q4 1 4 5'],
-  ['admins','Administrators','M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6'],
-  ['activity','Activity log','M3 12h4l3-8 4 16 3-8h4'],
-  ['settings','Settings','M3 6h7m4 0h7M3 12h2m4 0h12M3 18h12m4 0h2M10 4h4v4h-4zM5 10h4v4H5zM15 16h4v4h-4z']
-];
-let desk, section, generation = 0, profileEditor, profileDirty = false, settingsNavigation;
+let tabs, navigation;
+let desk, section, generation = 0, profileEditor, profileDirty = false;
 function discardProfileChanges() {
   return !profileDirty || window.confirm('Discard your unsaved profile changes? Download a copy first if you need to keep them.');
 }
@@ -91,9 +75,6 @@ function searchable(title,items,placeholder) {
   return box;
 }
 
-function available(key) {
-  return desk.user.owner || !['articles','admins','portfolio'].includes(key);
-}
 function icon(path) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
   const shape = document.createElementNS(svg.namespaceURI,'path');
@@ -103,42 +84,6 @@ function icon(path) {
   svg.append(shape);
   return svg;
 }
-function dashboardNavigation() {
-  settingsNavigation ||= createSettingsNavigation({
-    host:$('editorial-nav'),shell:$('dashboard'),title:'Dashboard',storageKey:'ilyas.settings.dashboard.collapsed'
-  });
-  return settingsNavigation;
-}
-function navigation() {
-  const navigation = dashboardNavigation();
-  const items = [];
-  let group = 'Workspace';
-  const headings = desk.user.owner
-    ? {write:'My Portfolio',applications:'Perspectives',queue:'Administration'}
-    : {write:'Perspectives',queue:'Administration'};
-  for (const [key,label,path,url] of tabs) {
-    if (!available(key)) continue;
-    if (!desk.unified && !['overview','review','write'].includes(key)) continue;
-    const authorLinks = {
-      write:['New submission','/contribute/#new'],
-      drafts:['My drafts','/profile/#drafts'],
-      queue:['My publishing queue','#queue']
-    };
-    const [title,href] = (!desk.user.owner && authorLinks[key]) || [label,url || '#'+key];
-    if (headings[key]) group = headings[key];
-    items.push({id:key,label:title,href,icon:path,group,onSelect() {
-      if (!discardProfileChanges()) return false;
-      if (href.startsWith('#')) {
-        if (location.hash === href) render().then(() => $('heading').focus());
-        else location.hash = href;
-      } else location.assign(href);
-      return false;
-    }});
-  }
-  navigation.setTitle('Dashboard');
-  navigation.setItems(items,section);
-}
-
 async function ownerRules() {
   if (!desk.user.owner) throw new Problem(403,'Owner access required.');
   const uid = desk.user.id;
@@ -300,7 +245,7 @@ function editProfile(account) {
   box.append(el('p','Review the public preview before queuing these changes. The current profile remains online until publication.'));
   profileEditor = createAuthorProfileEditor({data,autosave:false,requirePhoto:false,photoEditable:false,
     publishedArticles:publishedAuthorArticles(account.profile.handle),onDirty(value) { profileDirty = value; },
-    navigation:dashboardNavigation(),onBack:() => render()});
+    navigation, editingAuthor:data.name || account.profile.handle, onBack:() => render()});
   profileDirty = false;
   const editor = profileEditor;
   const controls = el('div','','ed-actions');
@@ -525,17 +470,17 @@ async function render() {
   }
   profileEditor?.dispose();
   profileEditor = null;
-  settingsNavigation?.close({restoreFocus:false});
+  navigation.close({restoreFocus:false});
   profileDirty = false;
   const current = ++generation;
-  const tab = tabs.find(([id,,,url])=>!url && id === location.hash.slice(1) && available(id)) || tabs[0];
-  section = tab[0];
-  $('heading').textContent = desk.unified ? tab[1] : 'Owner setup';
+  const tab = tabs.find(item => item.id === location.hash.slice(1)) || tabs.find(item => item.id === 'overview');
+  section = tab.id;
+  $('heading').textContent = tab.heading;
   const newArticle = document.querySelector('.editorial-heading a');
   newArticle.hidden = false;
   newArticle.textContent = desk.user.owner ? '+ Personal article' : '+ New submission';
   newArticle.href = desk.user.owner ? '/write/#new' : '/contribute/#new';
-  navigation();
+  navigation.setActive(section);
   status('');
   view.replaceChildren(el('p','Loading…'));
   try {
@@ -553,9 +498,11 @@ async function render() {
   }
 }
 mountAccount({
-  async ready(current, account) {
+  async ready(current, account, menu) {
     if (!account.admin) { location.replace('/contribute/'); return; }
     desk = current;
+    navigation = menu;
+    tabs = menu.destinations.filter(item => item.heading);
     $('welcome').hidden = true;
     $('dashboard').hidden = false;
     await render();
@@ -563,8 +510,7 @@ mountAccount({
   clear() {
     profileEditor?.dispose();
     profileEditor = null;
-    settingsNavigation?.dispose();
-    settingsNavigation = null;
+    navigation = tabs = null;
     profileDirty = false;
     generation++;
     desk = null;
