@@ -431,7 +431,7 @@ import { writingSteps } from './writing-steps.js?v=1';
       previewBody.replaceChildren(placeholder);
     }
     if (fields.toc.checked) {
-      const headings = [...previewBody.querySelectorAll('h2, h3')];
+      const headings = [...previewBody.querySelectorAll('h2, h3')].filter(item => !item.closest('.footnotes'));
       if (headings.length > 1) {
         const nav = document.createElement('nav'); nav.className = 'preview-toc'; nav.setAttribute('aria-label', 'Article contents');
         const heading = document.createElement('strong'); heading.textContent = 'In this article'; nav.append(heading);
@@ -1191,10 +1191,29 @@ import { writingSteps } from './writing-steps.js?v=1';
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=7');
+      const { openWritingRoom } = await import('./writing-room.js?v=8');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
-        fields: { ...fields, topics: fields.tags }, status, initialDirty: unsavedChanges,
+        fields: { ...fields, topics: fields.tags }, status, syncStatus, initialDirty: unsavedChanges,
+        searchPreview() {
+          const title = fields.seo_title.value.trim() || fields.title.value.trim() || 'Your article title';
+          const description = fields.seo_description.value.trim() || content.articleSummary(draftValues());
+          const record = publicPosts.get(currentSource?.path);
+          const guest = record ? record.publication === 'Perspectives' :
+            currentSource ? currentSource.frontmatterLines.some(line => /^author_(handle|credit):/.test(line)) : !desk.user.owner;
+          return { title, description, site: record?.url || (guest ? journal : portfolio) + (currentSource?.url || articleUrl(null,[],draftValues())) };
+        },
+        checkArticle: runPublishChecks,
+        history: {
+          list: () => activeDraft().revisions,
+          save: () => safeToLeaveDraft() && saveVersion(activeDraft()),
+          restore(values) {
+            if (!safeToLeaveDraft()) return;
+            closeRoom?.();
+            closeRoom = null;
+            copyDraft(values,'restored');
+          }
+        },
         savedLabel: 'Saved in this browser', safeImageUrl, queuedPictures, publishedImage,
         async uploadImage(file, check, progress) {
           const result = await uploadPicture({ file, progress, responsive: false, plan: image => check(image.src) });
@@ -1208,6 +1227,10 @@ import { writingSteps } from './writing-steps.js?v=1';
           closeRoom = null;
           renderPreview();
           if (next) flow.go(1);
+          if (next === 'cover') {
+            document.querySelector('#cover-settings').open = true;
+            document.querySelector('#cover-settings summary').focus();
+          }
         }
       });
     } catch {

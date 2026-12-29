@@ -279,7 +279,7 @@
   }
 
   function cells(line) { return line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(value => value.trim().replace(/\\\|/g, '|')); }
-  const tableDivider = line => /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  const tableDivider = line => line.includes('|') && cells(line).every(value => /^:?-{3,}:?$/.test(value));
   const isBlock = line => /^\s*$|^ {0,3}(?:#{1,6}\s|>|[-+*]\s|\d+[.)]\s|```|~~~)|^ {0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line);
 
   function imageAttributes(line, image) {
@@ -332,11 +332,23 @@
       } else if (index + 1 < lines.length && line.includes('|') && tableDivider(lines[index + 1])) {
         const table = document.createElement('table'), thead = document.createElement('thead'), headRow = document.createElement('tr'), tbody = document.createElement('tbody');
         const headers = cells(line).slice(0, 30);
-        for (const value of headers) { const cell = document.createElement('th'); cell.scope = 'col'; appendInline(cell, value, state); headRow.append(cell); }
+        const alignments = cells(lines[index + 1]).map(value => value.endsWith(':')
+          ? value.startsWith(':') ? 'center' : 'right'
+          : value.startsWith(':') ? 'left' : '');
+        const appendRow = (row, values, tag) => {
+          for (let i = 0; i < headers.length; i++) {
+            const cell = document.createElement(tag);
+            if (tag === 'th') cell.scope = 'col';
+            if (alignments[i]) cell.style.textAlign = alignments[i];
+            appendInline(cell, values[i] || '', state);
+            row.append(cell);
+          }
+        };
+        appendRow(headRow, headers, 'th');
         thead.append(headRow); table.append(thead, tbody); index += 2;
         while (index < lines.length && lines[index].includes('|') && lines[index].trim()) {
           const row = document.createElement('tr'), values = cells(lines[index++]);
-          for (let i = 0; i < headers.length; i++) { const cell = document.createElement('td'); appendInline(cell, values[i] || '', state); row.append(cell); }
+          appendRow(row, values, 'td');
           tbody.append(row);
         }
         fragment.append(table);

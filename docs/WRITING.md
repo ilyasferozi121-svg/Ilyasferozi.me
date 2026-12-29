@@ -15,15 +15,21 @@ Choose **New draft** or open a draft from **Library**. Use **Next** and **Back**
 
 ## Write in full screen
 
-Choose **Full-screen editor** on **Write** to work on the current draft. The editor fills the window on phones and computers. Type the title, then press Enter to begin your article.
+On **Write**, choose **Full-screen editor**. The title, text, images and article details belong to the draft already open in the desk. Press Enter in the title to begin writing.
 
-- Select text and tap **Bold**, **Italic** or **Link**. Use the paragraph menu for headings and subheadings. On phones, **More tools** (•••) also holds lists and quotations.
-- Choose **Insert image** beside **Link**. Pick a file or enter an HTTPS image address or site path. Describe the image for readers who use a screen reader. **Upload & insert** queues the image for public release. Tap the image in the visual editor to edit the description, replace the image or remove it from your draft.
-- Use **Article details** for the introduction, primary domain, tags and publication date. **Preview** shows the article. Select the pen icon to return to writing.
-- The writing desk saves a local copy as you write and syncs it to your private account. **Save draft** or Ctrl/Command+S saves immediately. The footer shows the save status, word count and reading time.
-- **Done** returns to **Write**. **Article details → Continue to details** opens the second page on the desk.
+On a computer, the top row handles saving and preview. The second row formats text and inserts content. The left panel switches between **Outline** and **Insert**. The right panel switches between **Article** and **Block**. Toggle either panel with the buttons at the ends of the toolbar, or choose **Focus** to hide both.
 
-**More tools** includes **Edit Markdown** and, where supported, **Browser full screen** to hide the browser controls. Advanced drafts with footnotes, responsive image attributes, tables or custom markup open in Markdown view so the source stays intact. Select **Done** to use the citation, media and search tools on the main desk.
+On a phone, the top bar keeps **Done**, Undo, Redo, save status, Preview and **Save** in reach. Tap **Format**, **Insert**, **Sources**, **Outline** or **Article** along the bottom. Tap a second tool to switch panels or use the arrow to return from a submenu.
+
+- Select words for **Bold**, **Italic** or **Link**. Use the paragraph menu or **Format** for headings, lists, quotes and code. Select a heading in **Outline** to jump there.
+- Type `/` in an empty paragraph to search for a block. Use the handle beside a block or **Article → Block** on a phone to move, duplicate or remove it. Undo reverses the change.
+- Use **Insert → Image** to upload a file, or enter an HTTPS address or site path. Add a description and optional caption and credit. Select a picture in the visual editor to change or remove it. **Owner uploads can become public before you publish the article.**
+- Use **Cite** or **Sources** for a footnote at the cursor, a reference at the end of the article or an internal link. **Insert → Table** builds a table from headings and rows. Edit simple tables and footnote definitions as Markdown blocks. **Preview** shows the formatted result. The pen returns to editing.
+- Open **Article** to edit the introduction, primary domain and tags. Press Enter or use commas to add tags. Select a tag to remove it. Choose an article image for the cover or open **Details** to upload one. Check the search preview, publication date and table of contents. Existing published URLs and dates stay locked. **Article checks** links to fields or sections needing attention.
+- Under **Outline**, use **Find & replace**, **Version history** and **Shortcuts**. In visual mode, Find skips code, links, tables and footnote definitions. Review replacements carefully in Markdown mode. Restoring an earlier version creates a separate draft.
+- **Save draft** or Ctrl/Command+S saves immediately. The owner desk also saves locally and syncs to your account. Check the status at the top. The left panel shows word count and reading time. **Done** returns to **Write**. **Article → Continue to details** goes to the next step.
+
+Use **More tools → Edit Markdown** on desktop or **Article → Writing options** on mobile. Drafts with unsupported formatting, such as responsive image attributes or complex footnotes, stay in Markdown so you can edit the original source. Use Ctrl/Command+Shift+F for Find and Escape to leave a tool.
 
 ## Article library and drafts
 
@@ -83,7 +89,7 @@ The published page builds an optional contents list from at least two section he
 
 ### Pictures, captions, and covers
 
-Use **Write → Full-screen editor → Insert image** to upload a PNG, JPEG, GIF or WebP file up to 3 MB. Describe the image and choose **Upload & insert**. The file can take a moment to appear while GitHub Pages deploys it.
+Use **Write → Full-screen editor → Insert → Image** to upload a PNG, JPEG, GIF or WebP file up to 3 MB. Describe the image and choose **Upload & insert**. The file can take a moment to appear while GitHub Pages deploys it.
 
 **Images can become public before the article.** Removing an image from the draft leaves its uploaded file in place. Never upload confidential images.
 

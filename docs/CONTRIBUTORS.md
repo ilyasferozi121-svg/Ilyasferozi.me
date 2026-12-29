@@ -18,19 +18,22 @@ Choose **New article** or open an editable draft under **Drafts & profile**. Use
 
 ### Write in full screen
 
-On **Write**, tap **Full-screen editor**.
+On **Write**, open **Full-screen editor**. On a computer, use the top two rows to save, preview and format. Open **Outline** or **Insert** on the left and **Article** or **Block** on the right. Choose **Focus** to hide both panels. On a phone, use the following five buttons above the keyboard.
 
-1. Enter the article title and start writing. Highlight words to make them bold or italic, or add a link. Choose **Heading** or **Subheading** from the paragraph menu. On a phone, open **More tools** (•••) for lists and quotations.
-2. Open **Article details** to add your summary, domain and tags. Choose **Preview** to read the formatted article. The pen icon returns to editing.
-3. Choose **Save draft** or press Ctrl/Command+S. Check the status at the bottom. Google saves to your account.
-4. **Done** returns to **Write**. Choose **Article details → Continue to details** to check your summary and topics on the desk, then **Next** to review the article.
+- **Format** changes text, headings, lists and quotes. Select words to see Bold, Italic and Link. Use **Block** to move, duplicate or remove a paragraph. Undo reverses the edit.
+- **Insert** adds images, links, tables, dividers and code. Type `/` in a blank paragraph to search for a block.
+- **Sources** adds a reference, a numbered footnote or a link to another article. Use **Preview** to see formatted tables and footnotes. Their rows and definitions are editable Markdown blocks.
+- **Outline** jumps to a heading and shows word count, reading time, shortcuts and **Find & replace**.
+- **Article** holds the short introduction, primary domain, tags, search preview and **Article checks**. Tap an issue to go to the relevant field or section.
 
-You can also edit Markdown directly in the article field. Pasting into the visual editor inserts plain text. The review and published page use the same formatting rules. External images, raw HTML and Liquid directives cannot run in guest articles.
+Use the eye icon to preview and the pen to keep writing. **Save** or Ctrl/Command+S saves privately. Wait for **Saved to your account** at the top before leaving. **Done** returns to the same form. **Article → Continue to details** continues the guided submission. Only the final **Submit** step sends your article for review.
+
+Open **More tools → Edit Markdown** on desktop or **Article → Writing options** on mobile. Drafts with complex formatting may open directly in Markdown to preserve the source. Pasting into the visual editor inserts plain text. External images, raw HTML and Liquid directives cannot run in guest articles.
 
 ### Add an image to an article
 
-1. Place the cursor where the image belongs. Tap the picture icon beside **Link** in the full-screen toolbar.
-2. Choose a JPG, PNG or WebP file up to 12 MB. Check the preview and write a short image description for screen readers.
+1. Place the cursor where the image belongs. Choose **Insert → Image** in the full-screen editor.
+2. Choose a JPG, PNG or WebP file up to 12 MB. Check the preview and write a short image description for screen readers. Add a caption and credit if needed.
 3. Choose **Insert image** and **Save draft**. Tap a picture in the visual editor to change the description, replace it or remove it. Use **Undo** to restore a picture you just removed.
 
 The browser compresses a copy to JPEG and strips the original file metadata. Transparent areas become white. The copy shares the article’s 40,000-character limit with your text. If you run out of space, remove an image or shorten the article. In Markdown view, keep each image reference intact. Reviewers can see the image once you submit the article. It becomes public with the approved post.

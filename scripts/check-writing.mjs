@@ -26,14 +26,29 @@ test('the visual editor reopens formatted articles and single line breaks', () =
   assert.equal(visualDocument('First line\nNext line').firstChild.child(1).type.name, 'hard_break');
 });
 
+test('tables and footnotes reopen with editable Markdown and their original labels', () => {
+  const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const definition = '[^source-1]: Citation with a [link](https://example.com).';
+  const doc = visualDocument(['A note[^source-1].', table, definition].join('\n\n'));
+  assert.equal(doc.firstChild.child(1).type.name, 'footnote_ref');
+  assert.equal(doc.firstChild.child(1).attrs.label, 'source-1');
+  assert.equal(doc.child(1).type.name, 'table');
+  assert.equal(doc.child(1).textContent, table);
+  assert.equal(doc.lastChild.type.name, 'footnote');
+  assert.equal(doc.lastChild.textContent, definition);
+  assert.equal(visualDocument('#### Heading').firstChild.attrs.level, 4);
+  assert.equal(visualDocument('~~~\ncode\n~~~').firstChild.type.name, 'code_block');
+});
+
 test('existing advanced articles stay in source view to retain their original syntax', () => {
   for (const source of [
-    '![Picture](/img.jpg){: width="240"}', 'A note[^1]\n\n[^1]: Citation',
-    '| A | B |\n| --- | --- |\n| 1 | 2 |', 'Heading\n{: .custom}',
+    '![Picture](/img.jpg){: width="240"}', 'A note[^1]\n\n[^1]: Citation\n    extended',
+    'A note[^1] without a definition.', 'A note[^1]\n\n[^1]: Citation\n\n[^1]: Other citation',
+    '> | A | B |\n> | --- | --- |\n> | 1 | 2 |', 'Heading\n{: .custom}',
     '[Email](mailto:name@example.org)', '[Neighbour](../article/)',
     '<figure>Caption</figure>', '[Text][ref]\n\n[ref]: https://example.org',
     '{% include note.html %}', '{{ site.title }}'
-  ]) assert.equal(visualDocument(source), null, source);
+  ]) assert.ok(visualDocument(source) === null, source);
 });
 
 test('the Google review preview matches published formatting', async () => {

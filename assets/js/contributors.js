@@ -6,7 +6,7 @@ import { writingSteps } from './writing-steps.js?v=1';
 import { articleTopics } from './article-topics.js?v=1';
 import { labels } from './account-model.js?v=3';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=6';
-import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=2';
+import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=3';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -135,7 +135,7 @@ function download(filename, data) {
 function articlePreview(body) {
   const preview = node('div', '', 'room-prose guest-reading');
   preview.innerHTML = articleBody(body);
-  for (const a of preview.querySelectorAll('a')) { a.rel = 'noopener noreferrer'; a.target = '_blank'; }
+  for (const a of preview.querySelectorAll('a:not([href^="#"])')) { a.rel = 'noopener noreferrer'; a.target = '_blank'; }
   return preview;
 }
 
@@ -335,12 +335,16 @@ function show(item) {
         if (busy || !desk) return;
         const current = desk;
         try {
-          const { openWritingRoom } = await import('./writing-room.js?v=7');
+          const { openWritingRoom } = await import('./writing-room.js?v=8');
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = 'Saved to your account';
           let saved = false;
           closeRoom = openWritingRoom({
             fields: Object.fromEntries(postFields.map(([name]) => [name, form.elements.namedItem(name)])),
+            checkArticle() {
+              try { validate('post',formData(),true); return []; }
+              catch (error) { return [{severity:'error',message:error.message}]; }
+            },
             savedLabel, initialDirty: dirty, pictures: article.pictures, articlePicture,
             async save() {
               try { await saveItem(false); }

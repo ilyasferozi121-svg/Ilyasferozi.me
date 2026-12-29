@@ -18,7 +18,7 @@ CSS = ("article", "account", "account-profile", "administration", "contributors"
 JS = ("article", "article-topics", "account-model", "account-profile", "account-session", "administration",
       "contributor-data", "contributor-firebase", "contributor-photo", "contributors",
       "desk-access", "desk-routes", "draft-cloud", "editor", "editor-content", "editor-media",
-      "interactions", "library-index", "navigation", "public-account", "writing-details", "writing-library", "writing-room", "writing-steps")
+      "interactions", "library-index", "navigation", "public-account", "writing-details", "writing-library", "writing-room", "writing-controls", "writing-tools", "writing-steps")
 
 
 class Page(HTMLParser):

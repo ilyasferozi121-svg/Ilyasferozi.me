@@ -1,4 +1,4 @@
-import { articleBody, validJpeg } from './writing/markdown.js?v=2';
+import { articleBody, validJpeg } from './writing/markdown.js?v=3';
 
 // Only approved fields cross from the reviewed submission to Jekyll. The
 // renderer handles article formatting. Authors cannot set front matter, HTML,
