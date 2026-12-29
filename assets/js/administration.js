@@ -1,10 +1,11 @@
 import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=profiles-1';
 import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=profiles-1';
 import { publisherState, mayEditArticle } from './account-model.js?v=profiles-1';
-import { mountAccount } from './account-session.js?v=profiles-1';
+import { mountAccount } from './account-session.js?v=navigation-1';
 import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=profiles-1';
 import { articleTopics } from './article-topics.js?v=profiles-1';
-import { createAuthorProfileEditor, publishedAuthorArticles } from './author-profile-editor.js?v=profiles-1';
+import { createAuthorProfileEditor, publishedAuthorArticles } from './author-profile-editor.js?v=navigation-1';
+import { createSettingsNavigation } from './settings-navigation.js?v=navigation-1';
 
 const $ = id => document.getElementById(id);
 const view = $('workspace');
@@ -26,7 +27,7 @@ const tabs = [
   ['activity','Activity log','M3 12h4l3-8 4 16 3-8h4'],
   ['settings','Settings','M3 6h7m4 0h7M3 12h2m4 0h12M3 18h12m4 0h2M10 4h4v4h-4zM5 10h4v4H5zM15 16h4v4h-4z']
 ];
-let desk, section, generation = 0, profileEditor, profileDirty = false;
+let desk, section, generation = 0, profileEditor, profileDirty = false, settingsNavigation;
 function discardProfileChanges() {
   return !profileDirty || window.confirm('Discard your unsaved profile changes? Download a copy first if you need to keep them.');
 }
@@ -102,12 +103,16 @@ function icon(path) {
   svg.append(shape);
   return svg;
 }
+function dashboardNavigation() {
+  settingsNavigation ||= createSettingsNavigation({
+    host:$('editorial-nav'),shell:$('dashboard'),title:'Dashboard',storageKey:'ilyas.settings.dashboard.collapsed'
+  });
+  return settingsNavigation;
+}
 function navigation() {
-  const nav = $('editorial-nav');
-  const select = el('select');
-  select.setAttribute('aria-label','Dashboard sections');
-  nav.replaceChildren(select);
-  let group = select;
+  const navigation = dashboardNavigation();
+  const items = [];
+  let group = 'Workspace';
   const headings = desk.user.owner
     ? {write:'My Portfolio',applications:'Perspectives',queue:'Administration'}
     : {write:'Perspectives',queue:'Administration'};
@@ -120,19 +125,18 @@ function navigation() {
       queue:['My publishing queue','#queue']
     };
     const [title,href] = (!desk.user.owner && authorLinks[key]) || [label,url || '#'+key];
-    const a = link(title,href);
-    a.prepend(icon(path));
-    if (key === section) a.setAttribute('aria-current','page');
-    if (headings[key]) {
-      nav.append(el('div',headings[key],'ed-group'));
-      group = el('optgroup');
-      group.label = headings[key];
-      select.append(group);
-    }
-    nav.append(a);
-    group.append(new Option(title,href,false,key === section));
+    if (headings[key]) group = headings[key];
+    items.push({id:key,label:title,href,icon:path,group,onSelect() {
+      if (!discardProfileChanges()) return false;
+      if (href.startsWith('#')) {
+        if (location.hash === href) render().then(() => $('heading').focus());
+        else location.hash = href;
+      } else location.assign(href);
+      return false;
+    }});
   }
-  select.onchange = () => location.assign(select.value);
+  navigation.setTitle('Dashboard');
+  navigation.setItems(items,section);
 }
 
 async function ownerRules() {
@@ -295,7 +299,8 @@ function editProfile(account) {
   const box = panel('Edit author profile');
   box.append(el('p','Review the public preview before queuing these changes. The current profile remains online until publication.'));
   profileEditor = createAuthorProfileEditor({data,autosave:false,requirePhoto:false,photoEditable:false,
-    publishedArticles:publishedAuthorArticles(account.profile.handle),onDirty(value) { profileDirty = value; }});
+    publishedArticles:publishedAuthorArticles(account.profile.handle),onDirty(value) { profileDirty = value; },
+    navigation:dashboardNavigation(),onBack:() => render()});
   profileDirty = false;
   const editor = profileEditor;
   const controls = el('div','','ed-actions');
@@ -309,6 +314,8 @@ function editProfile(account) {
   },'btn'),button('Download copy',async () => editor.download()),button('Cancel',render));
   box.append(editor.form,controls);
   view.replaceChildren(box);
+  $('heading').textContent = 'Edit author profile';
+  document.querySelector('.editorial-heading a').hidden = true;
   $('heading').focus();
 }
 async function removeProfile(account) {
@@ -518,12 +525,14 @@ async function render() {
   }
   profileEditor?.dispose();
   profileEditor = null;
+  settingsNavigation?.close({restoreFocus:false});
   profileDirty = false;
   const current = ++generation;
   const tab = tabs.find(([id,,,url])=>!url && id === location.hash.slice(1) && available(id)) || tabs[0];
   section = tab[0];
   $('heading').textContent = desk.unified ? tab[1] : 'Owner setup';
   const newArticle = document.querySelector('.editorial-heading a');
+  newArticle.hidden = false;
   newArticle.textContent = desk.user.owner ? '+ Personal article' : '+ New submission';
   newArticle.href = desk.user.owner ? '/write/#new' : '/contribute/#new';
   navigation();
@@ -554,6 +563,8 @@ mountAccount({
   clear() {
     profileEditor?.dispose();
     profileEditor = null;
+    settingsNavigation?.dispose();
+    settingsNavigation = null;
     profileDirty = false;
     generation++;
     desk = null;
@@ -562,7 +573,7 @@ mountAccount({
     view.replaceChildren();
   },
   beforeSignOut: discardProfileChanges,
-  canRefresh: () => !profileDirty && !profileEditor?.saving
+  canRefresh: () => !profileEditor
 });
 window.addEventListener('hashchange',()=>{ render(); $('heading').focus(); });
 window.addEventListener('beforeunload',event => {

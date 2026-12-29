@@ -10,17 +10,12 @@
 .access-card > * + *, .access-card #exports button { margin-top:18px; }
 .access-card p, .editorial-main p { color:var(--muted); line-height:1.6; font-size:.91rem; }
 .access-card p:last-child { font-size:.84rem; }
-.editorial-shell { display:grid; grid-template-columns:212px minmax(0,1fr); column-gap:36px; }
+.editorial-shell { min-width:0; }
 .editorial-heading, .ed-row, .ed-line { display:flex; align-items:center; gap:12px; justify-content:space-between; }
 .editorial .quiet { color:var(--teal); background:none; border:0; padding:9px 0; font:600 .84rem var(--sans); }
 .quiet:hover { text-decoration:underline; }
-#editorial-nav { align-self:start; display:grid; gap:3px; }
-#editorial-nav a { display:flex; align-items:center; gap:11px; padding:11px 14px; color:var(--ink); text-decoration:none; font-weight:550; font-size:.88rem; border-radius:7px; }
-#editorial-nav a:hover { background:#eef1ed; }
-#editorial-nav a[aria-current] { color:#145d58; background:#dcece6; font-weight:700; }
-#editorial-nav svg, .settings-library svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7; }
-#editorial-nav .ed-group { border-top:1px solid var(--line); margin-top:8px; padding:12px 14px 4px; color:var(--muted); font-size:.75rem; letter-spacing:.05em; text-transform:uppercase; font-weight:650; }
-#editorial-nav select { display:none; }
+#editorial-nav { align-self:start; min-width:0; }
+.settings-library svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.7; }
 .editorial-main { min-width:0; }
 .editorial-heading { margin:0 0 24px; }
 .editorial-heading .btn { background:var(--teal); border-color:var(--teal); white-space:nowrap; }
@@ -69,11 +64,6 @@
 #admin-status:not(:empty) { position:sticky; bottom:16px; background:#143935; color:white; margin:18px auto 0; max-width:640px; padding:12px 16px; border-radius:9px; font-size:.88rem; overflow-wrap:anywhere; }
 #admin-status.error:not(:empty) { background:#823f30; }
 .page-editorial [data-back-to-top] { display:none; }
-@media(max-width:960px) {
-  .editorial-shell { grid-template-columns:minmax(0,1fr); }
-  #editorial-nav > :not(select) { display:none; }
-  #editorial-nav select { display:block; margin-bottom:22px; }
-}
 @media(max-width:620px) {
   .editorial { padding-top:14px; }
   .editorial-heading { flex-wrap:wrap; gap:8px; margin-bottom:16px; }

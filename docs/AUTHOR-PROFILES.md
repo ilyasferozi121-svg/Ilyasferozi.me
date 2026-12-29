@@ -8,6 +8,10 @@ Sign in with Google and choose **My profile → Edit profile**. Existing **Compl
 
 The editor has seven sections. You may visit them in any order:
 
+On a phone or tablet, choose **Menu** in Profile settings to open the slide-out navigation. Selecting a section closes the drawer and focuses the section heading. Use the close button, tap outside or press Escape to dismiss it without changing the draft. On desktop, use **Collapse sidebar** or **Expand sidebar** to choose full labels or a compact icon rail. The desktop preference is remembered on that browser; the mobile drawer starts closed.
+
+When an administrator edits an author, the existing dashboard navigation becomes the profile section menu. **Back to Authors** returns to the directory. Authors can use **Back to writing desk** to return to their tools. Section navigation keeps the current form and its values; leaving the editor still checks unsaved changes.
+
 1. **The basics:** public name, headline, portrait and a short introduction.
 2. **About you:** professional introduction, preferred byline, subjects, methods, skills, languages and disclosures.
 3. **Background:** education, experience and the original free-text background fields, when present.
@@ -64,6 +68,6 @@ python3 -B scripts/perspectives/check.py
 python3 -B scripts/perspectives/check-authors.py
 ```
 
-The browser runner uses Playwright and a local Chromium installation. Run `node scripts/check-profile-editor.mjs`; set `PLAYWRIGHT_MODULE` to the installed module entry path and `CHROMIUM_PATH` to an existing compatible executable when they are outside the default resolution paths. Browser checks cover a minimal legacy profile, a detailed profile, a narrow mobile viewport, repeated entries, visibility, failed saves and pending saves. Public rendering tests cover every profile page, independently linked writing, search metadata and export. `AUTHOR_PROFILE_CHECK_DIR` can preserve the rendered public fixture for further inspection.
+The browser runners use Playwright and a local Chromium installation. Run `node --test scripts/check-settings-navigation.mjs` to check mobile drawers, desktop collapse, focus, role-specific dashboard navigation and the shared author editor. Run `node scripts/check-profile-editor.mjs`; set `PLAYWRIGHT_MODULE` to the installed module entry path and `CHROMIUM_PATH` to an existing compatible executable when they are outside the default resolution paths. Browser checks cover a minimal legacy profile, a detailed profile, a narrow mobile viewport, repeated entries, visibility, failed saves and pending saves. Public rendering tests cover every profile page, independently linked writing, search metadata and export. `AUTHOR_PROFILE_CHECK_DIR` can preserve the rendered public fixture for further inspection.
 
 Tests use local or simulated services and must not send real publication requests or editorial emails. See [CONTRIBUTORS.md](CONTRIBUTORS.md), [ADMIN.md](ADMIN.md) and [PERSPECTIVES.md](PERSPECTIVES.md) for the existing commands and deployment setup.

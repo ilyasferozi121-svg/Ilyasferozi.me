@@ -1522,7 +1522,7 @@ import { writingSteps } from './writing-steps.js?v=1';
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=profiles-1').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=navigation-1').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
   })).catch(()=>{

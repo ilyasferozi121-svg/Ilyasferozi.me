@@ -2,7 +2,7 @@ import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=pro
 import { watchAccess } from './desk-access.js?v=profiles-1';
 import { accountFor, quickLinks } from './account-model.js?v=profiles-1';
 
-import { deskPath, afterSignIn } from './desk-routes.js?v=profiles-1';
+import { deskPath, afterSignIn } from './desk-routes.js?v=navigation-1';
 
 const marker = 'ilyas.account.active';
 function hasHint(local) {
