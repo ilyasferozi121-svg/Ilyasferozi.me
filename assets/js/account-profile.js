@@ -97,7 +97,7 @@ function staffCards(owner) {
     card('Administration', [
       ['Dashboard','/admin/','dashboard'],[owner ? 'Publishing queue' : 'My publishing queue','/admin/#queue','queue'],
       ['User accounts','/admin/#accounts','team'],owner && ['Administrators','/admin/#admins','shield'],
-      ['Submission settings','/admin/#settings','settings'],['Activity log','/admin/#activity','log'],
+      ['Settings','/admin/#settings','settings'],['Activity log','/admin/#activity','log'],
       ['Account security','/admin/?security#settings','shield']
     ])
   ].filter(Boolean);
