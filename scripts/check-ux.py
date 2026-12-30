@@ -1,4 +1,4 @@
-"""Exercise the built portfolio offline with Playwright and Chromium."""
+"""Exercise the built portfolio offline with Playwright in Chromium or WebKit."""
 import argparse
 import runpy
 import shutil
@@ -186,9 +186,13 @@ def check_contact(page, origin):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('portfolio', type=Path)
+    parser.add_argument('--browser', choices=['chromium', 'webkit'], default='chromium')
     args = parser.parse_args()
     with sync_playwright() as pw, serve(args.portfolio) as origin:
-        browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
+        if args.browser == 'webkit':
+            browser = pw.webkit.launch(executable_path=pw.webkit.executable_path)
+        else:
+            browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
         errors = []
         for scripting in (True, False):
             page = browser.new_page(viewport={'width': 320, 'height': 568}, has_touch=True,

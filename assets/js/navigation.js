@@ -6,7 +6,7 @@
   if (!window.isSecureContext && location.protocol === 'http:') {
     for (const link of document.querySelectorAll('a[href="/profile/"]')) link.protocol = 'https:';
   }
-  if (!toggle || !navigation) return;
+  if (!toggle || !navigation || !scrim) return;
   let compact = toggle.getClientRects().length > 0;
   const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
 
@@ -17,21 +17,22 @@
     scrim.hidden = !open;
   }
 
+  function dismiss() {
+    show(false);
+    toggle.focus({preventScroll:true});
+  }
+
   toggle.addEventListener('click', () => show(!isOpen()));
+  // WebKit needs a listener on the backdrop itself to emit a click after a tap.
+  scrim.addEventListener('click', dismiss);
   document.addEventListener('click', event => {
-    if (isOpen() && !toggle.contains(event.target)) {
-      show(false);
-      if (event.target === scrim) toggle.focus({preventScroll:true});
-    }
+    if (isOpen() && !toggle.contains(event.target)) show(false);
   });
   document.addEventListener('focusin', event => {
     if (isOpen() && !toggle.contains(event.target) && !navigation.contains(event.target)) show(false);
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && isOpen()) {
-      show(false);
-      toggle.focus({preventScroll:true});
-    }
+    if (event.key === 'Escape' && isOpen()) dismiss();
   });
   function syncLayout() {
     const next = toggle.getClientRects().length > 0;

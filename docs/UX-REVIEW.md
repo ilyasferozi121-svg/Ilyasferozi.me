@@ -22,6 +22,7 @@ Start with the paths people use to find content, write, sign in and get in touch
 ### 3. Recheck at boundaries
 
 - [x] Check enlarged text at 125% and 150%. The first pass exposed overflowing navigation, so the menu now responds to the available row width and text size.
+- [x] Reproduce outside taps in WebKit. WebKit left the menu open when the backdrop relied on a document-level click handler. Bind dismissal directly to the backdrop and return focus to the menu button.
 - [x] Check contrast and keyboard focus. Darken the Training group numbers and keep focus rings visible inside scrolling controls.
 - [x] Retest the compact verification widget with a delayed render. Reserve its space so the Send button stays in place.
 
@@ -42,7 +43,7 @@ The two desktop views below use a simulated account with administrator and autho
 
 ## Repeat the checks
 
-Run from the repository root with the bundle installed, Chromium, Python Playwright and Node Playwright. Use a fresh output directory for each build.
+Run from the repository root with the bundle installed, Chromium, Python Playwright and Node Playwright. The WebKit pass needs the matching browser installed by Python Playwright and its system libraries. Use a fresh output directory for each build.
 
 ```sh
 set -e
@@ -51,6 +52,7 @@ bundle exec jekyll build --destination "$out/portfolio"
 bundle exec jekyll build --config _config.yml,scripts/perspectives/standalone.yml --destination "$out/site"
 python3 -B scripts/perspectives/export.py "$out/site" "$out/public"
 python3 -B scripts/check-ux.py "$out/portfolio"
+python3 -B scripts/check-ux.py "$out/portfolio" --browser webkit
 python3 -B scripts/check-session.py "$out/public" "$out/portfolio"
 node --test scripts/check-settings-navigation.mjs scripts/check-portfolio-runtime.mjs
 export AUTHOR_PROFILE_CHECK_DIR="$out/authors"
@@ -59,6 +61,8 @@ node scripts/check-author-public-browser.mjs
 python3 -B scripts/check-performance.py "$out/portfolio" "$out/public" --runs 2
 ```
 
-The portfolio checks cover ten widths from 320px to 1440px. The author fixture covers nine widths, including 801px and 900px where a filter can overlap an adjacent column without widening the page. The session suite uses simulated users and exercises the writing desk, menus, draft recovery and sign-out.
+The portfolio checks passed in Chromium and WebKit at ten widths from 320px to 1440px. A separate WebKit check verified that the mobile account menu closes and reopens. At 1440px the desktop panel collapsed from 380px to 68px and stayed aligned with the avatar.
 
-A separate axe-core 4.10.3 scan covered ten portfolio routes and eight public Perspectives routes at 390px and 1440px. It reported no remaining violations for the automated WCAG A and AA rules tested. These checks use Chromium emulation. Physical devices, screen readers, live sign-in and email delivery remain outside the test coverage.
+The author fixture covers nine widths, including 801px and 900px where a filter can overlap an adjacent column without widening the page. The session suite uses simulated users and exercises the writing desk, menus, draft recovery and sign-out.
+
+A separate axe-core 4.10.3 scan covered ten portfolio routes and eight public Perspectives routes at 390px and 1440px. It reported no remaining violations for the automated WCAG A and AA rules tested. The scan used Chromium emulation. Firefox could not start a test page in the cloud environment. Physical devices, screen readers, live sign-in and email delivery remain outside the test coverage.
