@@ -14,8 +14,8 @@ PORTFOLIO = "https://ilyasferozi.me"
 # after authentication and is never embedded in these files or the sitemap.
 DESKS = ("profile", "contribute", "write", "admin")
 CSS = ("article", "account", "account-profile", "administration", "contributors",
-       "editor", "interactions", "site", "writing-room", "writing-steps", "author-profile-editor")
-JS = ("article", "article-topics", "account-model", "account-profile", "account-session", "administration",
+       "editor", "base", "writing-room", "writing-steps", "author-profile-editor")
+JS = ("article", "article-topics", "account-data", "account-model", "account-profile", "account-session", "administration",
       "contributor-data", "contributor-firebase", "contributor-photo", "contributors",
       "desk-access", "desk-routes", "draft-cloud", "editor", "editor-content", "editor-media",
       "interactions", "library-index", "navigation", "public-account", "writing-details", "writing-library", "writing-room", "writing-controls", "writing-tools", "writing-steps")

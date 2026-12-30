@@ -1,5 +1,5 @@
 import { node, button, group, formatGroups } from './writing-controls.js?v=1';
-import { safeLink } from './writing/markdown.js?v=3';
+import { safeLink } from './writing/markdown.js?v=4';
 import { publishedIndex } from './library-index.js?v=1';
 
 const action = (label, fn) => {

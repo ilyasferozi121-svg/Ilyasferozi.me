@@ -1,6 +1,6 @@
 @font-face { font-family:Newsreader; src:url(newsreader.woff2) format("woff2"); font-weight:200 800; font-display:swap; }
 @font-face { font-family:"DM Sans"; src:url(dm-sans.woff2) format("woff2"); font-weight:100 1000; font-display:swap; }
 :root { --serif:Newsreader,Georgia,serif; --sans:"DM Sans",sans-serif; --ink:#142d36; --paper:#fbf9f2; }
-html .profile-landscape { background:#e1ebe5 url(coast.webp) center / cover no-repeat; }
-html .profile-identity::before { background:linear-gradient(95deg,#f4efe3 30%,#f4efe3de 56%,#f4efe322),url(coast.webp) right 46% / 60% auto no-repeat; }
+html .profile-landscape { background:#e1ebe5 url(coast-768.webp) center / cover no-repeat; }
+html .profile-identity::before { background:linear-gradient(95deg,#f4efe3 30%,#f4efe3de 56%,#f4efe322),url(coast-768.webp) right 46% / 60% auto no-repeat; }
 .profile-page .profile-invitation .eyebrow,.editorial .ed-group { color:#a43c24; }

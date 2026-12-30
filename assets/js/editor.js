@@ -1190,7 +1190,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=8');
+      const { openWritingRoom } = await import('./writing-room.js?v=9');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, syncStatus, initialDirty: unsavedChanges,
@@ -1440,9 +1440,9 @@ import { writingSteps } from './writing-steps.js?v=1';
       location.replace('/contribute/#new');
       return;
     }
-    ({mayEditArticle} = await import('./account-model.js?v=universal-1'));
-    access = await import('./desk-access.js?v=profiles-1');
-    const { DraftCloud } = await import('./draft-cloud.js?v=profiles-1');
+    ({mayEditArticle} = await import('./account-model.js?v=universal-2'));
+    access = await import('./desk-access.js?v=profiles-2');
+    const { DraftCloud } = await import('./draft-cloud.js?v=profiles-2');
     const library = new DraftCloud(candidate,(message,error=false)=>{
       syncStatus.textContent = message;
       syncStatus.classList.toggle('sync-error',error);
@@ -1522,7 +1522,7 @@ import { writingSteps } from './writing-steps.js?v=1';
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=universal-1').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=universal-2').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
     canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
   })).catch(()=>{

@@ -1,16 +1,10 @@
-import { articleBody, validJpeg } from './writing/markdown.js?v=3';
+import { Problem, validPhoto, validHandle, digest } from './account-data.js?v=auth-1';
+export { Problem, photoLimit, validPhoto, validHandle, digest } from './account-data.js?v=auth-1';
 import { normalizeDetails, publicProfile, publicProfileSections } from './author-profile-data.js?v=profiles-1';
 
 // Only approved fields cross from the reviewed submission to Jekyll. The
 // renderer handles article formatting. Authors cannot set front matter, HTML,
 // Git paths or author IDs.
-export class Problem extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
 const fields = {
   profile: { name: 90, headline: 140, location: 90, institution: 150, bio: 3000,
     education: 1500, experience: 1500, interests: 600, website: 300, linkedin: 300, orcid: 300 },
@@ -44,12 +38,6 @@ export function validateDomains(values) {
   if (new Set(domains.map(name => name.toLowerCase())).size !== domains.length)
     throw new Problem(400, 'Each domain must have a different name.');
   return domains;
-}
-
-// Only inline, square photos are accepted.
-export const photoLimit = 20000;
-export function validPhoto(value) {
-  return validJpeg(value, photoLimit, true);
 }
 
 // Existing approved profiles and unfinished drafts may predate photos.
@@ -117,8 +105,6 @@ function frontMatter(fields) {
   return ['---', ...lines, '---', ''].join('\n');
 }
 
-export const validHandle = value => typeof value === 'string' && /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/.test(value);
-
 export function profileFile({ handle, sha, updated }, fields) {
   if (!validHandle(handle)) throw new Problem(400, 'Invalid profile address.');
   const data = publicProfile(validate('profile', fields, true));
@@ -135,15 +121,6 @@ export function profileFile({ handle, sha, updated }, fields) {
     })) };
 }
 
-const utf8 = new TextEncoder();
-
-// Only the public pen name, approved profile fields and byline go into GitHub.
-// Firebase account identifiers and email addresses stay out of the site.
-export async function digest(text) {
-  const hash = await crypto.subtle.digest('SHA-256', utf8.encode(text));
-  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
-}
-
 export async function googlePublication(item, profile, updated) {
   const data = validate(item.kind, item.data, true);
   let handle = profile?.handle;
@@ -156,6 +133,7 @@ export async function googlePublication(item, profile, updated) {
     return profileFile({ handle, sha: profile?.sha, updated }, data);
   }
   if (!/^[a-f0-9-]{36}$/.test(item.id)) throw new Problem(400, 'Invalid article reference.');
+  const { articleBody } = await import('./writing/markdown.js?v=4');
   const date = item.updated.toDate().toISOString().slice(0, 10);
   return { handle, path: '_posts/' + date + '-essay-' + item.id + '.html',
     text: frontMatter({ layout: 'post', title: data.title, description: data.summary,

@@ -1,5 +1,5 @@
-import { validate } from './contributor-data.js?v=profiles-1';
-import { pictureField, portrait } from './contributor-photo.js?v=profiles-1';
+import { validate } from './contributor-data.js?v=profiles-2';
+import { pictureField, portrait } from './contributor-photo.js?v=profiles-2';
 import { profileSections, scalarGroups, collectionSpecs, normalizeDetails, publicProfile, isProfileFieldPublic } from './author-profile-data.js?v=profiles-1';
 
 const legacyFields = [

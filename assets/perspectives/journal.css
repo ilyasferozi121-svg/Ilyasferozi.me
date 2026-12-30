@@ -189,3 +189,7 @@ footer { margin-top:72px; border-top:1px solid var(--line); }
   .subject { gap:6px; }
   .foot nav { font-size:.85rem; gap:10px 16px; }
 }
+/* Keep the four-line introduction stable during the mobile font swap. */
+@media(max-width:34em) {
+  .lead-phrase { display:block; }
+}

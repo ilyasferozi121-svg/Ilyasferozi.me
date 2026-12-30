@@ -1,7 +1,7 @@
 import { icons, node, buildControls, blockControls, tagInput } from './writing-controls.js?v=1';
-import { toolPanel, internalLinks, escapeText } from './writing-tools.js?v=1';
-import { createEditor, visualDocument } from './writing/engine.js?v=3';
-import { addPicture, articleBody, articleLength, packPictures, safeLink } from './writing/markdown.js?v=3';
+import { toolPanel, internalLinks, escapeText } from './writing-tools.js?v=2';
+import { createEditor, visualDocument } from './writing/engine.js?v=4';
+import { addPicture, articleBody, articleLength, packPictures, safeLink } from './writing/markdown.js?v=4';
 
 function selection(source) {
   return { from:source.selectionStart, to:source.selectionEnd, text:source.value.slice(source.selectionStart, source.selectionEnd) };

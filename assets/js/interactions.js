@@ -6,6 +6,7 @@
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 701px)');
   const revealItems = [...document.querySelectorAll('.page-card, .panel, .interest, .item, .training-card, .blog-card, .section-heading, .page-hero, .post-header, .interest-explorer')];
   let observer;
+  let portraitBounds;
 
   root.classList.add('interactions-ready');
 
@@ -121,7 +122,7 @@
             if (visible) { count++; reveal(card); }
           });
           if (status) status.textContent = `${count} ${count === 1 ? 'section' : 'sections'} shown.`;
-          scheduleScrollUpdate();
+          invalidateScrollMetrics();
         });
       });
     }
@@ -131,26 +132,65 @@
   const header = document.querySelector('.topbar');
   const backToTop = document.querySelector('[data-back-to-top]');
   let scrollFrame;
+  let scrollMetricsDirty = true;
+  let scrollAvailable = 0;
+  let previousAmount = -1;
+  let previousScrolled;
+  let previousBackToTop;
 
   function updateScroll() {
     scrollFrame = null;
     const distance = Math.max(0, window.scrollY);
-    const available = document.documentElement.scrollHeight - window.innerHeight;
-    const amount = available > 0 ? Math.min(1, distance / available) : 0;
-    if (progress) progress.style.transform = `scaleX(${amount})`;
-    if (header) header.classList.toggle('is-scrolled', distance > 24);
-    if (backToTop) backToTop.hidden = distance < 500;
+    // Document height changes on resize/filter/image/font layout, not on an
+    // ordinary scroll. Avoid a layout-dependent read in every scroll frame.
+    if (scrollMetricsDirty) {
+      scrollAvailable = document.documentElement.scrollHeight - window.innerHeight;
+      scrollMetricsDirty = false;
+    }
+    const amount = scrollAvailable > 0 ? Math.min(1, distance / scrollAvailable) : 0;
+    const scrolled = distance > 24;
+    const hideBackToTop = distance < 500;
+    if (progress && amount !== previousAmount) {
+      progress.style.transform = `scaleX(${amount})`;
+      previousAmount = amount;
+    }
+    if (header && scrolled !== previousScrolled) {
+      header.classList.toggle('is-scrolled', scrolled);
+      previousScrolled = scrolled;
+    }
+    if (backToTop && hideBackToTop !== previousBackToTop) {
+      backToTop.hidden = hideBackToTop;
+      previousBackToTop = hideBackToTop;
+    }
   }
 
   function scheduleScrollUpdate() {
     if (!scrollFrame) scrollFrame = window.requestAnimationFrame(updateScroll);
   }
 
-  window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
-  window.addEventListener('resize', scheduleScrollUpdate, { passive: true });
-  window.addEventListener('load', scheduleScrollUpdate);
-  window.addEventListener('pageshow', scheduleScrollUpdate);
-  updateScroll();
+  function invalidateScrollMetrics() {
+    scrollMetricsDirty = true;
+    portraitBounds = null;
+    scheduleScrollUpdate();
+  }
+
+  if (progress || header || backToTop) {
+    window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
+    window.addEventListener('resize', invalidateScrollMetrics, { passive: true });
+    window.addEventListener('load', invalidateScrollMetrics);
+    window.addEventListener('pageshow', invalidateScrollMetrics);
+    if ('ResizeObserver' in window) {
+      const sizeObserver = new ResizeObserver(invalidateScrollMetrics);
+      sizeObserver.observe(document.body);
+      sizeObserver.observe(document.documentElement);
+    } else {
+      // Keep older browsers correct when a picture or embedded resource loads.
+      document.addEventListener('load', invalidateScrollMetrics, true);
+      document.addEventListener('toggle', invalidateScrollMetrics, true);
+      document.fonts?.ready.then(invalidateScrollMetrics);
+    }
+    updateScroll();
+  }
   if (backToTop) {
     backToTop.addEventListener('click', () => {
       window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
@@ -166,19 +206,28 @@
   function resetPortrait() {
     if (portraitFrame) window.cancelAnimationFrame(portraitFrame);
     portraitFrame = null;
+    portraitBounds = null;
     if (portrait) {
       portrait.style.removeProperty('--portrait-rotate-x');
       portrait.style.removeProperty('--portrait-rotate-y');
     }
   }
   if (portrait) {
+    // Keep the hover surface stable while its transform changes. Measuring the
+    // transformed frame on every move both flushes styles and feeds the tilt
+    // back into its own geometry.
+    const invalidatePortraitBounds = () => { portraitBounds = null; };
+    portrait.addEventListener('pointerenter', invalidatePortraitBounds);
+    window.addEventListener('scroll', invalidatePortraitBounds, { passive: true });
+    window.addEventListener('resize', invalidatePortraitBounds, { passive: true });
+    if ('ResizeObserver' in window) new ResizeObserver(invalidatePortraitBounds).observe(portrait);
     portrait.addEventListener('pointermove', event => {
       if (!finePointer.matches || reducedMotion.matches || event.pointerType === 'touch') return;
       pointerX = event.clientX;
       pointerY = event.clientY;
       if (!portraitFrame) portraitFrame = window.requestAnimationFrame(() => {
         portraitFrame = null;
-        const bounds = portrait.getBoundingClientRect();
+        const bounds = portraitBounds ||= portrait.getBoundingClientRect();
         if (!bounds.width || !bounds.height) return;
         const relativeX = Math.max(-1, Math.min(1, (pointerX - bounds.left) / bounds.width * 2 - 1));
         const relativeY = Math.max(-1, Math.min(1, (pointerY - bounds.top) / bounds.height * 2 - 1));

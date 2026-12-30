@@ -1,5 +1,5 @@
-import { register, decide, configFromPage, queueMail, withMail } from './desk-access.js?v=profiles-1';
-import { digest, Problem, submissionData, validate } from './contributor-data.js?v=profiles-1';
+import { register, decide, configFromPage, queueMail, withMail } from './desk-access.js?v=profiles-2';
+import { digest, Problem } from './account-data.js?v=auth-1';
 
 export function publicConfig(input) {
   if (/private_key|client_secret|service_account/i.test(input)) {
@@ -28,19 +28,33 @@ export function rulesForOwner(template, uid) {
 // Load the pinned browser SDK only for Google sign-in or owner setup.
 async function connectGoogle(config, remember) {
   const base = 'https://www.gstatic.com/firebasejs/13.5.1/';
-  const [core, authSDK, store] = await Promise.all([
-    import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore-lite.js')
+  let storePromise;
+  const storeSDK = () => storePromise ||= import(base + 'firebase-firestore-lite.js').catch(error => {
+    storePromise = null;
+    throw error;
+  });
+  // A hint can start a code download early; it never establishes identity.
+  // With no hint we still restore Firebase Auth, including sessions whose
+  // application marker was removed, but do not initialize an unused database.
+  try {
+    if ((remember ? localStorage : sessionStorage).getItem('ilyas.account.active')) storeSDK().catch(() => {});
+  } catch { /* Firebase reports unsupported persistence separately. */ }
+  const [core, authSDK] = await Promise.all([
+    import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')
   ]);
   const app = core.initializeApp(publicConfig(JSON.stringify(config)), 'editorial');
   const persistence = local => local ? authSDK.browserLocalPersistence : authSDK.browserSessionPersistence;
-  const auth = authSDK.initializeAuth(app, {
-    persistence: persistence(remember), popupRedirectResolver: authSDK.browserPopupRedirectResolver
-  });
+  const auth = authSDK.initializeAuth(app, { persistence: persistence(remember) });
   const provider = new authSDK.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   await auth.authStateReady();
-  return {
-    store, db: store.getFirestore(app),
+  const connection = {
+    async loadStore() {
+      if (connection.store) return;
+      const store = await storeSDK();
+      connection.store = store;
+      connection.db = store.getFirestore(app);
+    },
     hasSession: () => Boolean(auth.currentUser),
     currentId: () => auth.currentUser?.uid,
     observe: callback => authSDK.onAuthStateChanged(auth, user => callback(user?.uid)),
@@ -49,13 +63,13 @@ async function connectGoogle(config, remember) {
       const user = auth.currentUser;
       const { claims } = await user.getIdTokenResult();
       if (Date.now() - claims.auth_time * 1000 > 240000) {
-        await authSDK.reauthenticateWithPopup(user, provider);
+        await authSDK.reauthenticateWithPopup(user, provider, authSDK.browserPopupRedirectResolver);
         await user.getIdToken(true);
       }
     },
     async signIn(interactive = true) {
       if (!interactive && !auth.currentUser) return null;
-      const user = auth.currentUser || (await authSDK.signInWithPopup(auth, provider)).user;
+      const user = auth.currentUser || (await authSDK.signInWithPopup(auth, provider, authSDK.browserPopupRedirectResolver)).user;
       // Verify the provider of this session, even for linked accounts and restored tabs.
       const { signInProvider } = await user.getIdTokenResult();
       if (signInProvider !== 'google.com' || !user.emailVerified) {
@@ -66,6 +80,8 @@ async function connectGoogle(config, remember) {
     },
     close: () => authSDK.signOut(auth)
   };
+  if (auth.currentUser) connection.loadStore().catch(() => {});
+  return connection;
 }
 
 export async function verifyRules({ store, db }) {
@@ -110,8 +126,17 @@ export class GoogleDesk {
   }
 
   async signIn({interactive = true, readOnly = false} = {}) {
-    const identity = await this.connection.signIn(interactive);
+    // A rejected database download must not release the sign-in button while
+    // its Google popup is still active. Let both independent operations settle.
+    const [identityResult, databaseResult] = await Promise.allSettled([
+      this.connection.signIn(interactive), this.connection.loadStore?.()
+    ]);
+    if (identityResult.status === 'rejected') throw identityResult.reason;
+    if (databaseResult.status === 'rejected') throw databaseResult.reason;
+    const identity = identityResult.value;
     if (!identity) throw new Problem(401, 'Sign in with Google.');
+    this.store = this.connection.store;
+    this.db = this.connection.db;
     if (readOnly) return register(this, identity, true);
     const admin = await digest('reviewer/' + identity.uid) === this.config.reviewerHash;
     // Check independent rules in parallel. Do not grant access until all succeed.
@@ -182,7 +207,9 @@ export class GoogleDesk {
 
   async prepare(item, fields, submit) {
     if (this.user.admin || this.#closed) throw new Problem(403, 'Only signed-in contributors can submit work.');
-    const account = await this.profile();
+    const [{ submissionData, validate }, account] = await Promise.all([
+      import('./contributor-data.js?v=profiles-2'), this.profile()
+    ]);
     if (account?.status) throw new Problem(403, 'This account cannot submit work. Contact the editor.');
     if (item.kind === 'post' && !account) throw new Problem(403, 'An approved profile is required.');
     const s = this.store;
