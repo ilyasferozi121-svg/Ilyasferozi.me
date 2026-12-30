@@ -3,47 +3,52 @@ layout: perspectives
 permalink: /perspectives/articles/
 section: articles
 title: Articles
-description: Browse essays and commentary by contributing authors. Choose a domain and combine tags to explore Perspectives.
+description: Browse essays and commentary by contributing authors. Find an article by subject, title, author or tag.
 ---
 {% include discovery.html %}
 <header class="intro">
   <p class="label">Perspectives</p>
   <div class="row"><h1>Articles</h1><a href="{{ journal }}/topics/">Browse topics {% include p-icon.html %}</a></div>
+  <p class="journal-intro">{% if guest_posts.size > 0 %}{{ guest_posts.size }} {% if guest_posts.size == 1 %}article{% else %}articles{% endif %} from independent contributing authors.{% else %}A place for thoughtful essays, commentary and ideas grounded in evidence.{% endif %}</p>
+  <a class="journal-text-link" href="{{ journal }}/reading-list/">Your reading list →</a>
 </header>
-<div id="archive-filters" role="group" aria-label="Filter articles" hidden>
+{% if guest_posts.size > 0 %}
+<div id="archive-filters" role="search" aria-label="Find articles" hidden>
   <div class="archive-fields">
-    <label for="archive-domain">Domain
-      <select id="archive-domain" aria-controls="archive-list">
-        <option value="">All domains</option>
-        {% for domain in reader_domains %}<option value="{{ domain | escape }}">{{ domain | escape }}</option>{% endfor %}
-      </select>
-    </label>
-    <label for="archive-tag">Tags
-      <select id="archive-tag" aria-controls="archive-list" aria-describedby="archive-help">
-        <option value="">All tags</option>
-        {% for tag in published_tags %}<option value="{{ tag | escape }}">{{ tag | escape }}</option>{% endfor %}
-      </select>
-    </label>
+    <label for="archive-query">Search articles<input id="archive-query" type="search" maxlength="200" placeholder="Title, author or keyword" aria-controls="archive-list" autocomplete="off"></label>
+    <label for="archive-domain">Domain<select id="archive-domain" aria-controls="archive-list"><option value="">All domains</option>{% for domain in reader_domains %}<option value="{{ domain | escape }}">{{ domain | escape }}</option>{% endfor %}</select></label>
+    <label for="archive-tag">Tags<select id="archive-tag" aria-controls="archive-list" aria-describedby="archive-help"><option value="">All tags</option>{% for tag in published_tags %}<option value="{{ tag | escape }}">{{ tag | escape }}</option>{% endfor %}</select></label>
   </div>
-  <p id="archive-help">Choose a domain, add tags or use both. Articles must match every selected tag.</p>
+  <p id="archive-help">Search by title, author or keyword. Add a domain and tags to narrow your reading. Articles must match every selected tag.</p>
   <div id="archive-active"></div>
-  <div class="archive-results">
-    <span id="archive-count" role="status" aria-live="polite" aria-atomic="true"></span>
-    <button type="button" id="archive-clear">Clear filters</button>
-  </div>
+  <div class="archive-results"><span id="archive-count" role="status" aria-live="polite" aria-atomic="true"></span><button type="button" id="archive-clear">Clear filters</button></div>
 </div>
 <noscript><p>Showing all articles. <a href="{{ journal }}/topics/">Browse by domain or tag</a> on the Topics page.</p></noscript>
+{% endif %}
 <div id="archive-list">
-  {% for entry in guest_posts %}{% include story.html post=entry %}{% endfor %}
+  {% assign previous_month = '' %}
+  {% for entry in guest_posts %}
+    {% assign month = entry.date | date: '%Y-%m' %}
+    {% if month != previous_month %}
+      {% unless forloop.first %}</section>{% endunless %}
+      <section class="archive-month" data-archive-month aria-labelledby="month-{{ month }}"><h2 class="archive-month-heading" id="month-{{ month }}">{{ entry.date | date: '%B %Y' }}</h2>
+      {% assign previous_month = month %}
+    {% endif %}
+    {% include story.html post=entry %}
+    {% if forloop.last %}</section>{% endif %}
+  {% endfor %}
 </div>
 <div id="archive-empty" hidden>
   <h2>No articles match these filters</h2>
-  <p>Remove a tag or choose a different domain to see more articles.</p>
+  <p>Try a broader search, remove a tag or choose a different domain.</p>
+  <p>Have an idea on this subject? <a href="https://ilyasferozi.me/contact/?topic=pitch">Send a pitch to the editor</a>.</p>
 </div>
 {% if guest_posts.size == 0 %}
-<div class="archive-invitation">
-  <h2>Publish on Perspectives</h2>
-  <p>The first articles will appear here after editorial review. Have an idea for an essay on politics, society or international affairs?</p>
-  <a class="action" href="{{ journal }}/publish/">Read the guidelines {% include p-icon.html %}</a>
-</div>
+<section class="archive-invitation journal-empty">
+  <p class="label">An open invitation</p><h2>What changes when a port expands?</h2>
+  <p>No articles have been published on Perspectives yet. For our first collection, we welcome pitches on ports and coastal livelihoods. Choose one place, tell us whose experience you want to explore and name a source you would use. Other subjects are welcome too.</p>
+  <div class="journal-actions"><a class="action" href="https://ilyasferozi.me/contact/?topic=pitch">Send a pitch {% include p-icon.html %}</a><a class="journal-secondary" href="{{ journal }}/publish/">Read the guidelines {% include p-icon.html %}</a></div>
+  <p class="journal-note">You can discuss an outline before creating an author profile.</p>
+</section>
 {% endif %}
+{% include publication-follow.html %}

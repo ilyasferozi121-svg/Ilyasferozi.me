@@ -1,0 +1,25 @@
+- section: sec-02
+  path: about
+  title: About me
+  category: academic
+  detail: From Winder to Lahore, via international relations at LUAWMS in Uthal.
+- section: sec-04
+  path: education
+  title: Education
+  category: academic
+  detail: MPhil in International Relations at the University of Management and Technology, Lahore.
+- section: sec-05
+  path: experience
+  title: Experience
+  category: professional
+  detail: Marketing and communications at Skillroid, mathematics teaching and public service.
+- section: sec-06
+  path: training
+  title: Training
+  category: academic
+  detail: Research methods, academic writing and data analysis, with course certificates.
+- section: sec-07
+  path: skills
+  title: Skills
+  category: professional
+  detail: Literature review, communication, coordination and languages.

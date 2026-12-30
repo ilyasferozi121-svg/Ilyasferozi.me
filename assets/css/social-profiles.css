@@ -1,4 +1,4 @@
-/* A small profile directory shared by the homepage and Contact page. */
+/* Profile directory for the Contact page. */
 .social-profiles {
   --profiles-ink: var(--ink, #172b3a);
   --profiles-muted: var(--muted, #52636f);

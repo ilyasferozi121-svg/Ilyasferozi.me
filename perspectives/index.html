@@ -5,7 +5,8 @@ section: home
 title: Perspectives
 ---
 {% include discovery.html %}
-{% assign lead = guest_posts.first %}
+{% assign requested_feature = site.data.perspectives.featured_article | default: '' %}
+{% assign lead = guest_posts | where: 'url', requested_feature | first | default: guest_posts.first %}
 <section class="lead">
   <div>
     {% if lead %}
@@ -20,7 +21,8 @@ title: Perspectives
       <p class="label">From the editor</p>
       <h1>Independent <em>voices</em> <span class="lead-phrase">on international</span> affairs, politics and society.</h1>
       <p class="credit">Founded and edited by <a href="{{ site.url }}/about/">Mohammad Ilyas</a></p>
-      <a class="action" href="{{ journal }}/publish/">{{ site.data.perspectives.publish_label }} {% include p-icon.html %}</a>
+      <p class="lead-introduction">We’re inviting pitches for our first collection on ports and coastal livelihoods. What changes for the people who live and work beside a port as it grows?</p>
+      <div class="journal-actions"><a class="action" href="https://ilyasferozi.me/contact/?topic=pitch">Send a pitch {% include p-icon.html %}</a><a class="journal-text-link" href="{{ journal }}/publish/">Writing guidelines →</a></div>
     {% endif %}
   </div>
   {% assign lead_sizes = '(max-width: 740px) 90vw, (max-width: 1348px) 45.24vw, 610px' %}
@@ -35,29 +37,52 @@ title: Perspectives
       alt="Illustration of a sailing boat off the Makran coast at sunset" width="1500" height="1080" fetchpriority="high">
   {% endif %}
 </section>
-{% if guest_posts.size > 1 %}
-<section class="block">
-  <div class="row"><h2>Latest articles</h2><a href="{{ journal }}/articles/">All articles {% include p-icon.html %}</a></div>
-  {% for entry in guest_posts offset:1 limit:4 %}{% include story.html post=entry %}{% endfor %}
-</section>
+{% assign selected_count = 0 %}
+{% assign selected_urls = '|' %}
+{% capture selected_stories %}
+  {% for address in site.data.perspectives.editor_selections %}
+    {% assign selected = guest_posts | where: 'url', address | first %}
+    {% assign marker = address | prepend: '|' | append: '|' %}
+    {% if selected and selected.url != lead.url and selected_count < 3 %}
+      {% unless selected_urls contains marker %}
+        {% include story.html post=selected %}
+        {% assign selected_count = selected_count | plus: 1 %}
+        {% assign selected_urls = selected_urls | append: address | append: '|' %}
+      {% endunless %}
+    {% endif %}
+  {% endfor %}
+{% endcapture %}
+{% if selected_count > 0 %}
+<section class="block"><div class="row"><h2>Editor’s selections</h2><a href="{{ journal }}/articles/">All articles {% include p-icon.html %}</a></div>{{ selected_stories }}</section>
+{% endif %}
+{% assign latest_count = 0 %}
+{% capture latest_stories %}
+  {% for entry in guest_posts %}
+    {% assign entry_marker = entry.url | prepend: '|' | append: '|' %}
+    {% if entry.url != lead.url and latest_count < 4 %}{% unless selected_urls contains entry_marker %}{% include story.html post=entry %}{% assign latest_count = latest_count | plus: 1 %}{% endunless %}{% endif %}
+  {% endfor %}
+{% endcapture %}
+{% if latest_count > 0 %}
+<section class="block"><div class="row"><h2>Latest articles</h2><a href="{{ journal }}/articles/">All articles {% include p-icon.html %}</a></div>{{ latest_stories }}</section>
 {% endif %}
 <section class="block">
-  <div class="row"><h2>Explore domains</h2><a href="{{ journal }}/topics/">All topics {% include p-icon.html %}</a></div>
+  <div class="row"><h2>{% if guest_posts.size > 0 %}Explore domains{% else %}Questions worth exploring{% endif %}</h2><a href="{{ journal }}/topics/">All topics {% include p-icon.html %}</a></div>
+  {% if guest_posts.size == 0 %}<p class="journal-note">These are the subjects we welcome ideas about. Explore a domain to find an angle for your own writing.</p>{% endif %}
   <div class="topics">
     {% for domain in site.data.domains %}
       {% assign key = domain | slugify %}
       {% assign detail = site.data.perspectives.domain_details[key] %}
-      <a href="{{ journal }}/articles/?domain={{ domain | url_encode | escape }}">{% include p-icon.html icon=detail.icon %}{{ domain | escape }}</a>
+      {% assign domain_articles = guest_posts | where: 'domain', domain %}
+      <a href="{% if domain_articles.size > 0 %}{{ journal }}/articles/?domain={{ domain | url_encode | escape }}{% else %}{{ journal }}/topics/#domain-{{ key | escape }}{% endif %}">{% include p-icon.html icon=detail.icon %}{{ domain | escape }}</a>
     {% endfor %}
   </div>
 </section>
 {% if published_tags.size > 0 %}
-<section class="block">
-  <div class="row"><h2>Explore tags</h2><a href="{{ journal }}/topics/#browse-tags">All tags {% include p-icon.html %}</a></div>
-  <div class="tags">
-    {% for tag in published_tags limit:12 %}
-      <a class="story-tag" href="{{ journal }}/articles/?tag={{ tag | url_encode | escape }}">{{ tag | escape }}</a>
-    {% endfor %}
-  </div>
-</section>
+<section class="block"><div class="row"><h2>Explore tags</h2><a href="{{ journal }}/topics/#browse-tags">All tags {% include p-icon.html %}</a></div><div class="tags">{% for tag in published_tags limit:12 %}<a class="story-tag" href="{{ journal }}/articles/?tag={{ tag | url_encode | escape }}">{{ tag | escape }}</a>{% endfor %}</div></section>
 {% endif %}
+{% assign contributors = site.authors | sort: 'title' %}
+{% if contributors.size > 0 %}
+<section class="block journal-contributors"><div class="row"><h2>The people behind the writing</h2><a href="/authors/">Meet the authors {% include p-icon.html %}</a></div><div class="journal-people">{% for writer in contributors limit:3 %}<a class="person" href="{{ writer.url }}">{% include author-photo.html author=writer size=64 lazy=true %}<span><strong>{{ writer.title | escape }}</strong><span>{{ writer.headline | escape }}</span></span></a>{% endfor %}</div></section>
+{% endif %}
+{% include publication-pitch.html %}
+{% include publication-follow.html %}

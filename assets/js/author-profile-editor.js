@@ -444,7 +444,14 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     panels.get(spec.section)?.append(section);
   }
   const review = panels.get('review');
-  review.append(element('h4', 'What readers will see'), reviewPreview, consent);
+  const accuracy = element('ul', '', 'author-profile-review-checklist');
+  for (const text of [
+    'Check that your public name, headline and biography accurately describe you and your work.',
+    'Use a current photograph and check that your professional links open the right profiles.',
+    'Review which details are public and leave out information you want to keep private.',
+    'Confirm your affiliations, qualifications and disclosures are accurate.'
+  ]) accuracy.append(element('li',text));
+  review.append(element('h4', 'Before you submit'), accuracy, element('h4', 'What readers will see'), reviewPreview, consent);
   footer.append(back, saveButton, next);
   form.append(heading, body, preview, feedback, recovery, footer);
   form.addEventListener('input', event => {

@@ -1,0 +1,6 @@
+<div class="share-link wrap" hidden>
+  <button type="button" class="btn secondary">Share <span aria-hidden="true">↗</span></button>
+  <button type="button" class="btn secondary" data-copy>Copy link</button>
+  {% if page.shareable %}{% include theme-button.html %}{% endif %}
+  <span role="status"></span>
+</div>

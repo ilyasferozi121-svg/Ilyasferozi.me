@@ -1,0 +1,11 @@
+{%- comment -%}Shared discovery filter: drafts, private work and future articles never become discovery cards or feed entries.{%- endcomment -%}
+{%- assign visible_posts = '' | split: ',' -%}
+{%- assign excluded_status = 'private,hidden,unlisted,draft,unpublished' | split: ',' -%}
+{%- for article in include.posts -%}
+  {%- if article.published == false or article.published == 'false' or article.date > site.time -%}{%- continue -%}{%- endif -%}
+  {%- if article.noindex or article.private or article.hidden or article.unlisted or article.draft or article.listed == false or article.public == false -%}{%- continue -%}{%- endif -%}
+  {%- assign visibility = article.visibility | strip | downcase -%}
+  {%- assign status = article.status | strip | downcase -%}
+  {%- if excluded_status contains visibility or excluded_status contains status -%}{%- continue -%}{%- endif -%}
+  {%- assign visible_posts = visible_posts | push: article -%}
+{%- endfor -%}

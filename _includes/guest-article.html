@@ -6,17 +6,39 @@
   {% include byline.html post=page %}
   {% if page.last_modified_at %}<small>Updated <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{{ page.last_modified_at | date: '%-d %B %Y' }}</time></small>{% endif %}
   {% include story-tags.html post=page %}
+  <div data-reader-article data-reader-url="{{ page.url | relative_url | escape }}" data-reader-title="{{ page.title | escape }}" data-reader-handle="{{ page.author_handle | escape }}" data-reader-name="{{ author_name | escape }}" data-reader-date="{{ page.date | date_to_xmlschema }}" hidden></div>
 </header>
 {% include post-body.html %}
 <div class="prose closing">
   <p><strong>© {{ page.date | date: '%Y' }} {{ author_name | escape }}</strong><br>The author retains all rights to this article. The views expressed are the author’s own.</p>
 <a href="{{ journal }}/articles/">← All articles</a></div>
-{% assign others = 0 %}
-{% for entry in guest_posts %}
-  {% if entry.url != page.url and entry.noindex != true %}
-    {% if others == 0 %}<h2>More from Perspectives</h2>{% endif %}
-    {% include story.html post=entry %}
-    {% assign others = others | plus: 1 %}
-    {% if others == 3 %}{% break %}{% endif %}
-  {% endif %}
+{% include post-author.html post=page %}
+{% if contributor %}
+<section class="reader-author-cta" aria-label="Follow the author">
+  <p>Keep up with {{ author_name | escape }}’s writing.</p>
+  <div data-reader-follow data-reader-handle="{{ contributor.handle | escape }}" data-reader-name="{{ contributor.title | escape }}" data-reader-url="{{ contributor.url | relative_url | escape }}" hidden></div>
+  <a href="{{ contributor.url | relative_url }}">Explore the author’s profile →</a>
+</section>
+{% endif %}
+{% include publication-posts.html %}
+{% assign others = 0 %}{% assign related_urls = '|' %}
+{% capture related_markup %}
+{% for priority in (1..3) %}
+  {% for entry in guest_posts %}
+    {% assign marker = entry.url | prepend: '|' | append: '|' %}
+    {% if entry.url == page.url or related_urls contains marker %}{% continue %}{% endif %}
+    {% assign relevant = false %}
+    {% if priority == 1 and entry.domain == page.domain and page.domain != '' and page.domain %}{% assign relevant = true %}{% endif %}
+    {% if priority == 2 %}{% for tag in page.tags %}{% if entry.tags contains tag %}{% assign relevant = true %}{% endif %}{% endfor %}{% endif %}
+    {% if priority == 3 %}{% assign relevant = true %}{% endif %}
+    {% if relevant %}
+      {% include story.html post=entry %}
+      {% assign related_urls = related_urls | append: entry.url | append: '|' %}
+      {% assign others = others | plus: 1 %}
+      {% if others == 3 %}{% break %}{% endif %}
+    {% endif %}
+  {% endfor %}
+  {% if others == 3 %}{% break %}{% endif %}
 {% endfor %}
+{% endcapture %}
+{% if others > 0 %}<section class="article-related" aria-labelledby="related-heading"><h2 id="related-heading">Related reading</h2>{{ related_markup }}</section>{% endif %}

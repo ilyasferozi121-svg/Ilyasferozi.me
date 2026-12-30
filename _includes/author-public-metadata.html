@@ -1,0 +1,47 @@
+{%- assign author_search_description = nil -%}
+{%- assign author_section_noindex = false -%}
+{%- assign profile_page = include.profile | default: page -%}
+{%- if profile_page.layout == 'author' or profile_page.collection == 'authors' -%}
+  {%- assign author = profile_page -%}
+{%- elsif profile_page.layout == 'author-section' -%}
+  {%- assign author = site.authors | where: 'handle', profile_page.author_handle | first -%}
+{%- else -%}
+  {%- assign author = nil -%}
+{%- endif -%}
+{%- if author -%}
+  {%- include author-posts.html -%}
+  {%- assign has_background = false -%}
+  {%- assign background_keys = 'bio,education,experience,interests' | split: ',' -%}
+  {%- for key in background_keys -%}{%- assign value = author[key] | strip -%}{%- if value != '' -%}{%- assign has_background = true -%}{%- endif -%}{%- endfor -%}
+  {%- assign identity_keys = 'title,byline,pronunciation,currentRole,additionalAffiliations,writingApproach,photoCredit' | split: ',' -%}
+  {%- for key in identity_keys -%}{%- assign value = author.details.identity[key] | strip -%}{%- if value != '' -%}{%- assign has_background = true -%}{%- endif -%}{%- endfor -%}
+  {%- for field in site.data.author_profile.groups[1].fields -%}{%- assign value = author.details.expertise[field.key] | strip -%}{%- if value != '' -%}{%- assign has_background = true -%}{%- endif -%}{%- endfor -%}
+  {%- if author.details.education.size > 0 or author.details.experience.size > 0 -%}{%- assign has_background = true -%}{%- endif -%}
+  {%- assign has_work = false -%}
+  {%- for spec in site.data.author_profile.collections -%}{%- if spec.section == 'work' or spec.section == 'recognition' -%}{%- if author.details[spec.key].size > 0 -%}{%- assign has_work = true -%}{%- endif -%}{%- endif -%}{%- endfor -%}
+  {%- assign disclosure_keys = 'disclosures,funding,corrections' | split: ',' -%}
+  {%- for key in disclosure_keys -%}{%- assign value = author.details.identity[key] | strip -%}{%- if value != '' -%}{%- assign has_work = true -%}{%- endif -%}{%- endfor -%}
+  {%- assign has_connect = false -%}
+  {%- assign link_keys = 'website,linkedin,orcid' | split: ',' -%}
+  {%- for key in link_keys -%}{%- assign start = author[key] | slice: 0, 8 -%}{%- if start == 'https://' -%}{%- assign has_connect = true -%}{%- endif -%}{%- endfor -%}
+  {%- for field in site.data.author_profile.groups[2].fields -%}{%- assign value = author.details.contact[field.key] | strip -%}{%- if value != '' -%}{%- assign has_connect = true -%}{%- endif -%}{%- endfor -%}
+  {%- if author.details.links.size > 0 -%}{%- assign has_connect = true -%}{%- endif -%}
+  {%- assign author_headline = author.headline | strip -%}
+  {%- assign profile_tab = profile_page.profile_section | default: 'overview' -%}
+  {%- capture author_search_description -%}
+    {%- case profile_tab -%}
+      {%- when 'writing' -%}Articles and essays by {{ author.title }} on Perspectives.{% if author_headline != '' %} {{ author_headline }}.{% endif %}
+      {%- when 'background' -%}Explore {{ author.title }}’s background, experience and research interests.{% if author_headline != '' %} {{ author_headline }}.{% endif %}
+      {%- when 'work' -%}Publications, projects and professional activities shared by {{ author.title }}.{% if author_headline != '' %} {{ author_headline }}.{% endif %}
+      {%- when 'connect' -%}Professional links and collaboration interests shared by {{ author.title }}.{% if author_headline != '' %} {{ author_headline }}.{% endif %}
+      {%- else -%}{{ author.details.identity.searchDescription | default: author.headline | default: author.title }}
+    {%- endcase -%}
+  {%- endcapture -%}
+  {%- assign author_search_description = author_search_description | strip | strip_newlines | truncate: 240 -%}
+  {%- if profile_tab == 'writing' and articles.size == 0 -%}{%- assign author_section_noindex = true -%}{%- endif -%}
+  {%- if profile_tab == 'background' and has_background == false -%}{%- assign author_section_noindex = true -%}{%- endif -%}
+  {%- if profile_tab == 'work' and has_work == false -%}{%- assign author_section_noindex = true -%}{%- endif -%}
+  {%- if profile_tab == 'connect' and has_connect == false -%}{%- assign author_section_noindex = true -%}{%- endif -%}
+{%- elsif profile_page.layout == 'author-section' -%}
+  {%- assign author_section_noindex = true -%}
+{%- endif -%}

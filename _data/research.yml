@@ -1,0 +1,45 @@
+- id: diplomacy
+  tags: [diplomacy,foreign policy]
+  title: Diplomacy
+  label: Foreign policy and diplomacy
+  question: How do states find common ground?
+  focus: When two states disagree, how do they choose between a direct negotiation and asking a third party to mediate?
+  source: UN Charter, Chapter VI, Article 33
+  url: https://legal.un.org/repertory/art33.shtml
+  guide: diplomacy
+- id: climate
+  tags: [climate,climate change,climate security,environmental security,water security]
+  title: Climate & security
+  label: Climate and environmental security
+  question: When does a climate plan protect a household?
+  focus: A national adaptation plan can look convincing on paper. What would count as evidence that it helped a family through the next flood?
+  source: IPCC, Climate Change 2022, Chapter 10 on Asia
+  url: https://www.ipcc.ch/report/ar6/wg2/chapter/chapter-10/
+  guide: climate
+- id: ocean
+  tags: [indian ocean,maritime security,gwadar]
+  title: The Indian Ocean
+  label: Indian Ocean security
+  question: Who gets access to the sea?
+  focus: A new road can help goods reach a port. What happens to the routes fishing communities use to reach the water?
+  source: UN Sustainable Development Goal 14, target 14.b
+  url: https://sdgs.un.org/goals/goal14
+  guide: coast
+- id: minerals
+  tags: [mineral diplomacy,minerals,critical minerals]
+  title: Mineral diplomacy
+  label: Pakistan’s mineral diplomacy
+  question: How can we evaluate a mineral deal?
+  focus: Investment announcements describe the size of a project. A clearer picture begins with who bears the costs and who receives the benefits.
+  source: EITI Standard, requirement 2.4 on contracts
+  url: https://eiti.org/eiti-requirements
+  guide: minerals
+- id: balochistan
+  tags: [balochistan,gwadar]
+  title: Balochistan security
+  label: Security and governance in Balochistan
+  question: How does port development affect livelihoods in Gwadar?
+  focus: What can a project record reveal about the daily lives of people who rely on the coast? Whose experience is missing?
+  source: CPEC Secretariat, Gwadar Eastbay Expressway
+  url: https://cpec.gov.pk/project-details/32
+  guide: coast

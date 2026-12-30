@@ -1,8 +1,9 @@
 {% assign story = include.post %}
-<article class="author-publication"{% if include.filterable %} data-author-article data-title="{{ story.title | escape }}" data-date="{{ story.date | date_to_xmlschema }}" data-domain="{{ story.domain | escape }}" data-tags="{{ story.tags | jsonify | escape }}"{% endif %}>
+<article class="author-publication"{% if include.filterable %} data-author-article data-title="{{ story.title | escape }}" data-search="{{ story.title | append: ' ' | append: story.description | append: ' ' | append: story.domain | escape }}" data-date="{{ story.date | date_to_xmlschema }}" data-domain="{{ story.domain | escape }}" data-tags="{{ story.tags | jsonify | escape }}"{% endif %}>
   {% include story-domain.html post=story %}
   <time datetime="{{ story.date | date_to_xmlschema }}">{{ story.date | date: '%d %B %Y' }}</time>
   <h3><a href="{{ story.url | relative_url }}">{{ story.title | escape }}</a></h3>
   {% if story.description and story.description != '' %}<p>{{ story.description | escape }}</p>{% endif %}
   {% include story-tags.html post=story %}
+  <div data-reader-save data-reader-url="{{ story.url | relative_url | escape }}" data-reader-title="{{ story.title | escape }}" data-reader-handle="{{ author.handle | escape }}" data-reader-name="{{ author.title | escape }}" data-reader-date="{{ story.date | date_to_xmlschema }}" hidden></div>
 </article>

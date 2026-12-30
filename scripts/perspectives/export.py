@@ -13,9 +13,9 @@ PORTFOLIO = "https://ilyasferozi.me"
 # Static sign-in shells are public. Private data is fetched through Firebase
 # after authentication and is never embedded in these files or the sitemap.
 DESKS = ("profile", "contribute", "write", "admin")
-CSS = ("article", "account", "account-profile", "administration", "contributors",
+CSS = ("theme", "article", "account", "account-profile", "administration", "contributors",
        "editor", "base", "writing-room", "writing-steps", "author-profile-editor")
-JS = ("article", "article-topics", "account-data", "account-model", "account-profile", "account-session", "administration",
+JS = ("theme", "article", "article-topics", "account-data", "account-model", "account-profile", "account-session", "administration",
       "contributor-data", "contributor-firebase", "contributor-photo", "contributors",
       "desk-access", "desk-routes", "draft-cloud", "editor", "editor-content", "editor-media",
       "interactions", "library-index", "navigation", "public-account", "writing-details", "writing-library", "writing-room", "writing-controls", "writing-tools", "writing-steps")
@@ -104,6 +104,16 @@ def export(root, dest):
             raise ValueError(f"Invalid desk route {name}")
         (dest / name).mkdir()
         (dest / path).write_text(html)
+
+    feed = root / "perspectives/feed.xml"
+    channel = ET.parse(feed).find("channel")
+    if channel is None or channel.findtext("link") != ORIGIN + "/":
+        raise ValueError("Expected the standalone publication feed")
+    for item in channel.findall("item"):
+        link = item.findtext("link", "")
+        if not link.startswith(ORIGIN + "/blogs/") or link.removeprefix(ORIGIN) not in pages:
+            raise ValueError(f"Unexpected article in feed: {link}")
+    shutil.copyfile(feed, dest / "feed.xml")
 
     files = [f"assets/css/{name}.css" for name in CSS]
     files.extend(f"assets/js/{name}.js" for name in JS)

@@ -6,7 +6,12 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 
 - `/` — home, with research themes, section summaries and links to the full pages
 - `/about/`, `/research/`, `/education/`, `/experience/`, `/training/`, `/skills/`
-- `/blogs/` — My Writing, the owner’s personal articles
+- `/research/reading-guide/` — a guide to reading primary sources, starting with Gwadar
+- `/cv/` — academic CV and [downloadable PDF](assets/mohammad-ilyas-cv.pdf)
+- `/privacy/` — information about both sites
+- `/blogs/` — My Writing, the owner’s articles and reading guide
+- `/feed.xml` — a separate RSS feed on each domain
+- `/reading-list/` on Perspectives — device-local saved articles and followed authors
 - `/perspectives/` — [Perspectives, independent authors and subdomain setup](docs/PERSPECTIVES.md)
 - `/authors/` — author directory and individual public homepages
 - `/profile/` — shared Google sign-in and private tools for the current user
@@ -19,13 +24,13 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 
 ## Homepage section navigation
 
-On screens up to 900px wide, **Details** opens each academic and professional summary in place. The adjacent link opens the full page. See the [UX review, screenshots and regression checks](docs/UX-REVIEW.md).
+The introduction links directly to the newest personal article or reading guide and the academic CV. Research links and tag matches come from `_data/research.yml`. Academic links share one keyboard-accessible menu. The filterable background rows in `_data/background.yml` open the full pages. See the [release checklist and editor settings](docs/IMPROVEMENT-PLAN.md).
 
 The homepage includes a desktop dot rail linking nine sections, from Overview to Contact. Its markup is in `_includes/dot-rail.html`, section labels are in `_data/home_sections.yml`, and its styles and IntersectionObserver behavior are in `assets/css/dot-rail.css` and `assets/js/dot-rail.js`. Hover or focus a dot to read its label; the current section is marked with `aria-current`. The rail is hidden at widths up to 1024px, heights up to 500px and when printing. Reduced-motion preferences disable its animations and smooth scrolling.
 
 The `sec-01`–`sec-09` anchors match the rail, while existing homepage anchors such as `#about` and `#research` remain available. Selecting a filtered-out section restores the full portfolio before navigating to it.
 
-The Contact page and homepage Contact section include a compact directory of writing, research, and social profiles. Update `_data/social_profiles.yml` to manage these links; `_includes/social-profiles.html` provides the shared markup. The public ORCID profile URL is used for visitor access.
+The homepage shows research profiles. The Contact page lists the full set of writing, research and social links. Update `_data/social_profiles.yml` to manage these links. The file `_includes/social-profiles.html` provides the shared markup. The public ORCID profile URL is used for visitor access.
 
 The transparent portrait favicon is available at `/favicon.ico` and `/favicon.png`, with matching head tags on portfolio pages. These reuse the existing portrait assets unchanged. Search engines refresh their cached search-result icons independently of website deployments.
 

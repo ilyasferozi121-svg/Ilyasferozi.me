@@ -7,6 +7,7 @@
     for (const link of document.querySelectorAll('a[href="/profile/"]')) link.protocol = 'https:';
   }
   if (!toggle || !navigation || !scrim) return;
+  const academic = navigation.querySelector('.academic-nav');
   let compact = toggle.getClientRects().length > 0;
   const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
 
@@ -15,6 +16,7 @@
     toggle.querySelector('span').textContent = open ? 'Close' : 'Menu';
     navigation.classList.toggle('is-open', open);
     scrim.hidden = !open;
+    if (!open) academic.open = false;
   }
 
   function dismiss() {
@@ -26,13 +28,19 @@
   // WebKit needs a listener on the backdrop itself to emit a click after a tap.
   scrim.addEventListener('click', dismiss);
   document.addEventListener('click', event => {
-    if (isOpen() && !toggle.contains(event.target)) show(false);
+    if (academic.contains(event.target) && !event.target.closest('a')) return;
+    if (!toggle.contains(event.target)) show(false);
   });
   document.addEventListener('focusin', event => {
+    if (!academic.contains(event.target)) academic.open = false;
     if (isOpen() && !toggle.contains(event.target) && !navigation.contains(event.target)) show(false);
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && isOpen()) dismiss();
+    if (event.key !== 'Escape') return;
+    if (academic.open) {
+      academic.open = false;
+      academic.querySelector('summary').focus();
+    } else if (isOpen()) dismiss();
   });
   function syncLayout() {
     const next = toggle.getClientRects().length > 0;

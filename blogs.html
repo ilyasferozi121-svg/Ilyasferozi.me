@@ -1,35 +1,16 @@
 ---
-layout: "page"
+layout: page
 title: My Writing
 page_id: blogs
 permalink: /blogs/
 eyebrow: "08 / My Writing"
 heading: "My Writing"
-intro: My essays and reflections on international relations, diplomacy, regional politics and environmental security.
-description: Personal essays and commentary by Mohammad Ilyas.
+intro: "Questions and sources on international relations, diplomacy and environmental security in Pakistan."
+description: Explore a reading guide to port development in Gwadar and personal writing from Mohammad Ilyas.
 ---
-{% include writing.html %}
-{% if personal.size > 0 %}
+{% include personal-posts.html %}
 <div class="blog-list">
-  {% for post in personal %}
-  <a class="blog-card" href="{{ post.url | relative_url }}">
-    {% include post-thumbnail.html post=post %}
-    <div class="blog-card-content">
-    <div class="post-meta"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%d %B %Y' }}</time>{% if post.tags.size > 0 %}<span aria-hidden="true">·</span><span>{{ post.tags | first | escape }}</span>{% endif %}</div>
-    <h2>{{ post.title | escape }}</h2>
-    <p class="blog-excerpt">{{ post.description | default: post.excerpt | strip_html | truncatewords: 36 | escape }}</p>
-    <span class="card-link">Read article <span aria-hidden="true">→</span></span>
-    </div>
-  </a>
-  {% endfor %}
+  {% for post in personal %}{% include personal-card.html %}{% endfor %}
+  {% include guide-card.html %}
 </div>
-{% else %}
-<div class="empty-state">
-  <span class="eyebrow">A space for writing</span>
-  <h2>No articles yet.</h2>
-  <p>I’ll share my essays and reflections here.</p>
-  <a class="btn secondary" href="{{ '/research/' | relative_url }}">Explore research interests <span aria-hidden="true">→</span></a>
-</div>
-{% endif %}
-
-<div class="blog-author-link"><a href="{{ journal }}/">Read independent authors on Perspectives {% include external-arrow.html %}</a></div>
+<div class="blog-author-link"><a href="{{ '/feed.xml' | relative_url }}">Follow new essays via RSS</a> · <a href="{{ journal }}/">Perspectives, the publication I edit {% include external-arrow.html %}</a></div>

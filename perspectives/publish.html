@@ -3,25 +3,49 @@ layout: perspectives
 permalink: /perspectives/publish/
 section: publish
 title: Publish on Perspectives
-description: Publish your articles under your own name and retain all rights to your writing. Learn how to create an author profile and submit an article for editorial review.
+description: Bring an idea, build a public author profile and submit original writing for editorial review. Read the contributor brief or discuss a pitch before registering.
 ---
-{% include writing.html %}
-<div class="prose">
-  <header class="intro"><p class="label">Author guidelines</p><h1>{{ page.title }}</h1></header>
-  <p>You publish under your own name and retain all rights to your original writing. Editorial review and publication on Perspectives do not transfer your copyright to the platform or its editors.</p>
-  <p>New and experienced writers are welcome. You might explore how a policy shaped life in your community or explain a diplomatic development. <a href="{{ journal }}/topics/">Explore topics</a>.</p>
-  <h2>Create your author profile</h2>
-  <p>Sign in to Perspectives with Google. Add a profile picture and a short biography, then submit your profile for review. Once approved, you can submit articles.</p>
-  <a class="action" href="/contribute/#profile">Create your profile {% include p-icon.html %}</a>
-  <h2>Editorial guidelines</h2>
-  <ul>
-    <li>Send original writing. Credit quotations, data and ideas, and link to reliable sources.</li>
-    <li>Make a clear argument. Distinguish verified facts from your interpretation.</li>
-    <li>Use images you own or have permission to publish. Include a credit and a short description.</li>
-    <li>Respect the privacy of people you write about and disclose any relevant conflicts of interest.</li>
-    <li>Choose one primary domain for your article. Add specific tags for the places, people or issues you discuss.</li>
-  </ul>
-  <h2>Already approved?</h2>
-  <p>Draft your article in the editor and submit it for review. Check <a href="/profile/#feedback">your feedback</a> for revision requests. Approved articles appear here with your byline and a link to your public profile.</p>
-  <a class="action" href="/contribute/#new">Start writing {% include p-icon.html %}</a>
+{% include publication-posts.html %}
+{% assign brief = site.data.perspectives.contributor_brief %}
+<div class="publication-guidelines">
+  <header class="intro publication-guide-intro"><p class="label">An invitation to write</p><h1>{{ page.title }}</h1><p class="journal-intro">A question from your community. An argument you want to test. An international issue that deserves a closer look. New and experienced writers are welcome.</p><div class="journal-actions"><a class="action" href="https://ilyasferozi.me/contact/?topic=pitch">Discuss a pitch {% include p-icon.html %}</a><a class="journal-secondary" href="/contribute/#profile">Create your profile {% include p-icon.html %}</a></div><p class="journal-note">You can ask about an idea before creating an account. Publishing an article requires an approved author profile and editorial review.</p></header>
+  <section class="block" aria-labelledby="contributor-brief-heading">
+    <div class="row"><h2 id="contributor-brief-heading">Before you begin</h2><a href="{{ journal }}/topics/">Explore subjects {% include p-icon.html %}</a></div>
+    <p class="journal-intro">We welcome writing that connects international affairs, politics and society with clear arguments and sources readers can check. Essays connecting Balochistan and Pakistan with wider debates are part of that conversation.</p>
+    <dl class="publication-brief">
+      <div><dt>Format</dt><dd>{{ brief.formats | default: 'Tell the editor whether you are proposing an essay, commentary or another form, and how you plan to approach it.' | escape }}</dd></div>
+      <div><dt>Length</dt><dd>{{ brief.length | default: 'Include an estimated word count with your pitch. Ask what length would suit your idea before preparing a full draft.' | escape }}</dd></div>
+      <div><dt>Language</dt><dd>{{ brief.languages | default: 'Tell the editor which language you plan to write in and ask about suitability.' | escape }}</dd></div>
+      <div><dt>Review timing</dt><dd>{{ brief.review_time | default: 'Ask about the current review queue if you are working to a deadline. No publication date is promised before review.' | escape }}</dd></div>
+      <div><dt>Payment & terms</dt><dd>{{ brief.payment | default: 'Ask the editor to confirm any payment or other terms before you begin a full draft.' | escape }}</dd></div>
+      <div><dt>Your rights</dt><dd>You publish under your own name and retain all rights to your original writing. Editorial review and publication do not transfer your copyright.</dd></div>
+    </dl>
+  </section>
+  <section class="block" aria-labelledby="pitch-brief-heading">
+    <h2 id="pitch-brief-heading">A short pitch is enough to start.</h2>
+    <p class="journal-intro">Use the contact form to introduce your idea. A few clear paragraphs are more useful than a finished article before you have discussed the fit.</p>
+    <ul class="publication-checklist"><li>A working title and the question or argument you want to explore.</li><li>Why the subject matters to readers, and what perspective you can bring.</li><li>The sources, reporting or experience you would draw on.</li><li>Your proposed format, approximate length and language.</li><li>A short introduction to you and any timing or terms you need to discuss.</li></ul>
+    <a class="journal-text-link" href="https://ilyasferozi.me/contact/?topic=pitch">Send your idea to the editor →</a>
+  </section>
+  <section class="block" aria-labelledby="publishing-steps-heading">
+    <h2 id="publishing-steps-heading">From profile to publication</h2>
+    <ol class="publication-steps" role="list">
+      <li><span class="publication-step-number" aria-hidden="true">01</span><h3>Introduce yourself</h3><p>Sign in with Google and create your author profile. Add your public name, headline, own portrait and biography, then submit the profile for review. You do not need a GitHub account.</p></li>
+      <li><span class="publication-step-number" aria-hidden="true">02</span><h3>Write your article</h3><p>After your profile is approved, draft in the writing desk. Add a summary, a primary domain and specific tags. You can save privately and return to your work.</p></li>
+      <li><span class="publication-step-number" aria-hidden="true">03</span><h3>Send it for review</h3><p>Preview your article and submit when ready. Editors review clarity, originality and supporting sources. Check <a href="/profile/#feedback">your feedback</a> for any changes requested.</p></li>
+      <li><span class="publication-step-number" aria-hidden="true">04</span><h3>Publish under your name</h3><p>Approved articles are queued for publication with your byline and a link to your public profile. Your approved profile and published writing are public. Drafts remain private.</p></li>
+    </ol>
+  </section>
+  <section class="block" aria-labelledby="profile-expectations-heading">
+    <h2 id="profile-expectations-heading">A profile that introduces the person behind the words.</h2>
+    <p class="journal-intro">Tell readers who you are, what you write about and which background or interests inform your perspective. Your biography should describe you. Keep draft notes, unrelated text and private information out of it.</p>
+    <p>Choose a clear portrait you have permission to use. Qualifications, affiliations, research interests and professional links can add context when relevant. Share only information you are comfortable making public.</p>
+    <div class="journal-actions"><a class="action" href="/contribute/#profile">Create your profile {% include p-icon.html %}</a><a class="journal-text-link" href="/authors/">Meet the authors →</a></div>
+  </section>
+  <section class="block" aria-labelledby="editorial-guidelines-heading">
+    <h2 id="editorial-guidelines-heading">Editorial guidelines</h2>
+    <ul class="publication-checklist"><li>Send original writing. Credit quotations, data and ideas, and link to reliable sources.</li><li>Make a clear argument. Distinguish verified facts from your interpretation.</li><li>Use images you own or have permission to publish. Include a credit and a short description for screen readers.</li><li>Respect the privacy of people you write about and disclose relevant conflicts of interest.</li><li>Choose one primary domain and use specific tags for the places, people or issues discussed.</li></ul>
+    <p class="journal-note">Already an approved author? <a href="/contribute/#new">Start writing</a> or return to <a href="/profile/">your profile</a> for drafts, submissions and feedback.</p>
+  </section>
 </div>
+{% include publication-follow.html %}

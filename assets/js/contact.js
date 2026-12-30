@@ -8,6 +8,15 @@
   const label = button.querySelector('.submit-label');
   const name = form.elements.namedItem('name');
   const message = form.elements.namedItem('message');
+  const topic = new URLSearchParams(window.location.search).get('topic');
+  let prefix = '';
+  if (topic === 'pitch' || topic === 'privacy') {
+    const pitch = topic === 'pitch';
+    document.querySelector('#form-heading').textContent = pitch ? 'Pitch an idea to Perspectives' : 'Privacy or correction request';
+    message.placeholder = pitch ? 'What is your question, which sources will you use, and why does it matter?' : 'Include the page link and describe the change you need. Avoid sensitive details.';
+    prefix = pitch ? '[Perspectives pitch] ' : '[Privacy] ';
+    message.maxLength -= prefix.length;
+  }
   const controls = [...form.querySelectorAll('input:not([type="hidden"]), #contact-message')];
   let sending = false;
 
@@ -141,7 +150,7 @@
     }
 
     const fields = {name:name.value.trim(), email:form.elements.namedItem('email').value.trim(),
-      message:message.value.trim()};
+      message:prefix + message.value.trim()};
     const content = JSON.stringify(fields);
     // A timed-out request may already have reached Resend. Reuse its key on retry.
     if (lastSubmission?.content !== content) lastSubmission = {content, id:crypto.randomUUID()};
