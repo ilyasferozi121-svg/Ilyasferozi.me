@@ -1,0 +1,9 @@
+---
+layout: null
+permalink: /feed.xml
+---
+<?xml version="1.0" encoding="utf-8"?>
+{% include personal-posts.html %}
+{% assign home = '/blogs/' | absolute_url %}
+{% assign feed = '/feed.xml' | absolute_url %}
+{% include rss.xml title="Mohammad Ilyas · My Writing" description=site.description entries=personal home=home url=feed origin=site.url %}

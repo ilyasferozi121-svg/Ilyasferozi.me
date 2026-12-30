@@ -8,6 +8,10 @@ permalink: /sitemap.xml
 {%- for item in public_pages -%}
   {%- if site.perspectives_url and item.layout == 'perspectives' -%}{%- continue -%}{%- endif -%}
   {%- if site.perspectives_url and item.layout == 'author-section' -%}{%- continue -%}{%- endif -%}
+  {%- if item.layout == 'author-section' -%}
+    {%- include author-public-metadata.html profile=item -%}
+    {%- if author_section_noindex -%}{%- continue -%}{%- endif -%}
+  {%- endif -%}
   {%- if item.layout and item.noindex != true and item.url != '/404.html' -%}
   <url>
     <loc>{{ item.url | replace: 'index.html', '' | absolute_url | xml_escape }}</loc>
@@ -17,10 +21,12 @@ permalink: /sitemap.xml
 {%- endfor -%}
 {%- unless site.perspectives_url -%}
 {%- for author in site.authors -%}
+  {%- if author.noindex or author.private or author.hidden -%}{%- continue -%}{%- endif -%}
   <url><loc>{{ author.url | absolute_url | xml_escape }}</loc></url>
 {%- endfor -%}
 {%- endunless -%}
-{%- for item in site.posts -%}
+{%- include public-posts.html posts=site.posts -%}
+{%- for item in visible_posts -%}
   {%- if site.perspectives_url -%}
     {%- if item.author_handle or item.author_credit -%}{%- continue -%}{%- endif -%}
   {%- endif -%}

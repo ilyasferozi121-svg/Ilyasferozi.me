@@ -2,6 +2,20 @@ name: Perspectives
 subtitle: Independent voices on international affairs, politics and society.
 editor: Mohammad Ilyas
 publish_label: Publish your work
+# Public article paths only, for example /blogs/an-essay/. Missing or private
+# paths are ignored. An empty feature uses the latest public guest article.
+featured_article: ""
+editor_selections: []
+# Set an actual HTTPS subscription page to offer email updates. RSS is always available.
+newsletter_signup_url: ""
+# Editable contributor defaults. Clear a field to invite a discussion with the
+# editor instead. Review timing remains an aim rather than a guarantee.
+contributor_brief:
+  formats: "Essays, commentary and evidence-led analysis. Discuss other formats with the editor."
+  length: "Aim for 800–1,500 words. This is flexible. Discuss a shorter or longer piece with the editor."
+  languages: "English. Ask the editor before preparing a submission in another language."
+  review_time: "We aim to send a first editorial response within 14 days. The timing can vary with submission volume."
+  payment: "There is no fee to submit, publish or read. Any contributor payment would need a separate agreement."
 starter_tags: [Pakistan, Balochistan, Diplomacy, China, South Asia, Water Security, Geopolitics, Environmental Security]
 # Optional illustrations and introductions. The current list lives in domains.json.
 domain_details:
@@ -23,6 +37,9 @@ domain_details:
   society-culture:
     text: The languages, traditions and ideas that shape our communities.
     icon: pen
+  maritime-security:
+    text: How oceans, coastlines and maritime routes connect security, communities and trade.
+    icon: compass
 # Keep incoming bookmarks usable before an article carries one of these tags.
 legacy_topics:
   - international-relations

@@ -1,19 +1,21 @@
 ---
 layout: default
 ---
-{% include writing.html %}
 {% if page.author_handle or page.author_credit %}
+  {% include writing.html %}
   {% include guest-article.html %}
 {% else %}
+{% include personal-posts.html %}
 <header class="post-header wrap">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ '/' | relative_url }}">Home</a><span aria-hidden="true">/</span><a href="{{ '/blogs/' | relative_url }}">My Writing</a></nav>
   <div class="eyebrow">My Writing{% if page.domain and page.domain != empty %} · {{ page.domain | escape }}{% endif %}</div>
   <h1>{{ page.title | escape }}</h1>
   {% if page.description %}<p class="post-description">{{ page.description | escape }}</p>{% endif %}
   {% include post-author.html post=page %}
-  <div class="post-meta"><a href="{{ author_path | relative_url | escape }}" rel="author">{{ author_name | escape }}</a><span aria-hidden="true">·</span><span>Published <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%d %B %Y' }}</time></span>{% if page.last_modified_at %}<span class="post-modified">Updated <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{{ page.last_modified_at | date: '%d %B %Y' }}</time></span>{% endif %}</div>
+  <div class="post-meta"><a href="{{ author_path | relative_url | escape }}" rel="author">{{ author_name | escape }}</a><span aria-hidden="true">·</span><span>Published <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%d %B %Y' }}</time></span><span>· {{ content | strip_html | number_of_words | plus: 199 | divided_by: 200 | at_least: 1 }} min read</span>{% if page.last_modified_at %}<span class="post-modified">Updated <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{{ page.last_modified_at | date: '%d %B %Y' }}</time></span>{% endif %}</div>
   {% if page.tags.size > 0 %}<div class="taglist">{% for tag in page.tags %}<span class="tag">{{ tag | escape }}</span>{% endfor %}</div>{% endif %}
 </header>
+{% include share-link.html %}
 {% include post-body.html %}
 <div class="post-footer wrap"><a class="btn secondary" href="{{ '/blogs/' | relative_url }}">← My Writing</a></div>
 {% assign related_count = 0 %}

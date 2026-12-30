@@ -1,0 +1,10 @@
+---
+layout: null
+permalink: /perspectives/feed.xml
+---
+<?xml version="1.0" encoding="utf-8"?>
+{% include publication-posts.html %}
+{% assign home = journal | append: '/' | absolute_url %}
+{% assign feed = home | append: 'feed.xml' %}
+{% assign origin = site.perspectives_url | default: site.url %}
+{% include rss.xml title="Perspectives" description=site.data.perspectives.subtitle entries=guest_posts home=home url=feed origin=origin %}

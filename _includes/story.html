@@ -1,14 +1,14 @@
 <article class="story">
   <div>
     {% include story-domain.html post=include.post %}
-    <h3><a href="{{ include.post.url }}">{{ include.post.title | escape }}</a></h3>
+    <h3 class="story-title"><a href="{{ include.post.url }}">{{ include.post.title | escape }}</a></h3>
     {% include byline.html post=include.post %}
     {% if include.post.description %}<p>{{ include.post.description | truncatewords: 32 | escape }}</p>{% endif %}
     {% include story-tags.html post=include.post %}
   </div>
   {% if include.post.cover_image and include.post.cover_image != '' %}
-    <img src="{{ include.post.cover_image | escape }}" alt="{{ include.post.cover_alt | escape }}"
+    <a class="story-image" href="{{ include.post.url }}" aria-label="Read {{ include.post.title | escape }}"><img src="{{ include.post.cover_image | escape }}" alt="{{ include.post.cover_alt | escape }}"
       {% if include.post.cover_srcset and include.post.cover_srcset != '' %}srcset="{{ include.post.cover_srcset | escape }}" sizes="(max-width: 740px) 90vw, 200px"{% endif %}
-      loading="lazy" decoding="async" width="200" height="135">
+      loading="lazy" decoding="async" width="200" height="135"></a>
   {% endif %}
 </article>

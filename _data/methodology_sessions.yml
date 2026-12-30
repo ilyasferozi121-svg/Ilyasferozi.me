@@ -1,0 +1,110 @@
+[
+  {
+    "number": "01",
+    "label": "Find and organize evidence",
+    "title": "Literature, searching and references",
+    "description": "Sessions on engaging with existing scholarship, searching for relevant sources, organizing citations and approaching a systematic review. Together, these topics help frame the starting point of an academic inquiry.",
+    "sessions": [
+      {
+        "number": "01",
+        "title": "Literature Review: Engaging with the Text"
+      },
+      {
+        "number": "02",
+        "title": "Citations Manager: Mendeley"
+      },
+      {
+        "number": "11",
+        "title": "Advanced Search Techniques E-Library"
+      },
+      {
+        "number": "12",
+        "title": "Systematic Reviews"
+      }
+    ]
+  },
+  {
+    "number": "02",
+    "label": "Choose an approach",
+    "title": "Research design, methods and ethics",
+    "description": "Topics spanning research frameworks, qualitative and mixed methods, digital humanities and ethical questions in the digital and AI age. This area connects a research question with the choices involved in studying it.",
+    "sessions": [
+      {
+        "number": "03",
+        "title": "Research Ethics in the Digital/AI Age"
+      },
+      {
+        "number": "04",
+        "title": "An Active Research Framework"
+      },
+      {
+        "number": "05",
+        "title": "SoTL: An Active Research Framework"
+      },
+      {
+        "number": "06",
+        "title": "Qualitative Research"
+      },
+      {
+        "number": "07",
+        "title": "Mixed-Methods Research"
+      },
+      {
+        "number": "09",
+        "title": "Digital Humanities as Research Methodology"
+      }
+    ]
+  },
+  {
+    "number": "03",
+    "label": "Work with findings",
+    "title": "Data analysis and reporting",
+    "description": "Sessions introducing data visualization with R, quantitative methods using SPSS and the reporting of statistical results. These topics form part of my research-methods training and continuing development in data analysis.",
+    "sessions": [
+      {
+        "number": "08",
+        "title": "Data Visualization with R"
+      },
+      {
+        "number": "10",
+        "title": "Quantitative Methods Using SPSS"
+      },
+      {
+        "number": "13",
+        "title": "Reporting Statistical Results"
+      },
+      {
+        "number": "16",
+        "title": "Reporting Statistical Results"
+      }
+    ]
+  },
+  {
+    "number": "04",
+    "label": "Communicate the work",
+    "title": "Academic writing and publication",
+    "description": "Sessions on reading and writing across disciplines, editing and reviewing, proposal writing and publishing for impact. The common thread is turning research into work that others can understand, assess and engage with.",
+    "sessions": [
+      {
+        "number": "14",
+        "title": "Reading, Writing and Publishing in Natural Sciences"
+      },
+      {
+        "number": "15",
+        "title": "Research Writing for the Humanities"
+      },
+      {
+        "number": "17",
+        "title": "Editing and Reviewing Skills"
+      },
+      {
+        "number": "18",
+        "title": "Grants and Proposal Writing"
+      },
+      {
+        "number": "19",
+        "title": "Publishing for Impact"
+      }
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 // The full directory and article list are rendered by Jekyll. JavaScript adds
 // filters and pagination without making the public profile depend on it.
-const text = value => String(value || '').normalize('NFC').toLocaleLowerCase();
+const text = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 
 export function matchingRecords(records, {query = '', domain = '', tag = ''} = {}) {
   const words = text(query).trim().split(/\s+/u).filter(Boolean);
@@ -38,7 +38,7 @@ export function enhanceWriting(root) {
   const list = root.querySelector('[data-author-list]');
   if (!form || !list) return;
   const records = [...list.querySelectorAll('[data-author-article]')].map(node => ({
-    node, search: node.dataset.title, date: node.dataset.date || '',
+    node, search: [node.dataset.search || node.dataset.title, ...tags(node)].join(' '), date: node.dataset.date || '',
     domain: node.dataset.domain || '', tags: tags(node)
   }));
   if (!records.length) return;
@@ -54,9 +54,21 @@ export function enhanceWriting(root) {
   const order = form.elements.namedItem('order');
   options(domain, records.map(record => record.domain));
   options(tag, records.flatMap(record => record.tags));
-  domain.closest('label').hidden = domain.options.length < 2;
-  tag.closest('label').hidden = tag.options.length < 2;
-  let page = 1;
+  domain.closest('label').hidden = domain.options.length < 3;
+  tag.closest('label').hidden = tag.options.length < 3;
+  const params = new URL(location.href).searchParams;
+  query.value = (params.get('q') || '').slice(0,200);
+  domain.value = [...domain.options].some(option => option.value === params.get('domain')) ? params.get('domain') : '';
+  tag.value = [...tag.options].some(option => option.value === params.get('tag')) ? params.get('tag') : '';
+  order.value = params.get('order') === 'oldest' ? 'oldest' : 'newest';
+  let page = Math.max(1,Math.min(10000,Number.parseInt(params.get('page'),10) || 1));
+  function retainFilters() {
+    const url = new URL(location.href);
+    for (const [key,value] of Object.entries({q:query.value.trim(),domain:domain.value,tag:tag.value,order:order.value === 'oldest' ? 'oldest' : '',page:page > 1 ? String(page) : ''})) {
+      if (value) url.searchParams.set(key,value); else url.searchParams.delete(key);
+    }
+    history.replaceState(null,'',url.pathname + url.search + url.hash);
+  }
   function render() {
     const matches = orderedRecords(matchingRecords(records, {
       query: query.value, domain: domain.value, tag: tag.value
@@ -74,6 +86,7 @@ export function enhanceWriting(root) {
     previous.disabled = page === 1;
     next.disabled = page === result.count;
     position.textContent = `Page ${page} of ${result.count}`;
+    retainFilters();
   }
   form.addEventListener('submit', event => event.preventDefault());
   form.addEventListener('input', () => { page = 1; render(); });
@@ -111,7 +124,7 @@ export function enhanceDirectory(root) {
   const status = root.querySelector('[data-directory-results]');
   const empty = root.querySelector('[data-directory-empty]');
   options(subject, cards.flatMap(tags));
-  subject.closest('label').hidden = subject.options.length < 2;
+  subject.closest('label').hidden = subject.options.length < 3;
   function render() {
     let count = 0;
     const words = text(query.value).trim().split(/\s+/u).filter(Boolean);

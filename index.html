@@ -3,8 +3,9 @@ layout: "default"
 title: "Mohammad Ilyas"
 page_id: "home"
 tagline: "Soil of Balochistan"
-description: "Mohammad Ilyas is an International Relations graduate and MPhil scholar in Lahore, Pakistan. Explore his academic background, research interests, professional experience, training, and writing."
+description: "Mohammad Ilyas, an MPhil scholar in International Relations from Winder, Balochistan. Read a guide to Gwadar’s coast, explore research questions or download his CV."
 ---
+{% include personal-posts.html %}
 <section class="hero wrap" id="sec-01" data-rail-section aria-labelledby="home-title" tabindex="-1">
   <div class="hero-atmosphere" aria-hidden="true"><span class="atmosphere-orb orb-one"></span><span class="atmosphere-orb orb-two"></span><div class="hero-grid"></div></div>
   <div class="hero-copy">
@@ -13,146 +14,93 @@ description: "Mohammad Ilyas is an International Relations graduate and MPhil sc
       <h1 id="home-title">Mohammad<br><span class="name-accent">Ilyas</span></h1>
       <p class="hero-tagline">{{ page.tagline | escape }}</p>
     </div>
-    <p class="lead"><strong>MPhil scholar in International Relations</strong><br>University of Management and Technology, Lahore</p>
-    <p class="muted">I study how diplomacy, climate change and regional security shape cooperation across borders.</p>
-    <div class="actions"><a class="btn" href="{{ '/research/' | relative_url }}">Research interests <span aria-hidden="true">→</span></a><a class="btn secondary" href="{{ '/contact/' | relative_url }}">Get in touch</a></div>
+    <p class="lead">I’m an <strong>MPhil scholar in International Relations</strong> from Winder, Balochistan. I study how diplomacy, climate and regional security affect communities in Pakistan.</p>
+    <div class="actions">
+      {% if personal.size > 0 %}
+        <a class="btn" href="{{ personal.first.url | relative_url }}">Read my latest article <span aria-hidden="true">→</span></a>
+      {% else %}
+        <a class="btn" href="{{ '/research/reading-guide/' | relative_url }}">Reading guide <span aria-hidden="true">→</span></a>
+      {% endif %}
+      <a class="btn secondary" href="{{ '/cv/' | relative_url }}">Academic CV</a>
+    </div>
   </div>
   <figure class="portrait-frame profile-portrait">
     <img src="{{ '/source-assets/portrait/mohammad-ilyas-profile.webp' | relative_url }}" srcset="{{ '/source-assets/portrait/mohammad-ilyas-profile-256.webp' | relative_url }} 256w, {{ '/source-assets/portrait/mohammad-ilyas-profile-384.webp' | relative_url }} 384w, {{ '/source-assets/portrait/mohammad-ilyas-profile-640.webp' | relative_url }} 640w, {{ '/source-assets/portrait/mohammad-ilyas-profile.webp' | relative_url }} 864w" sizes="(max-width: 700px) clamp(84px, calc(28vw - 12px), 128px), (max-width: 960px) min(268px, calc(37.21vw - 60px)), 308px" alt="Portrait of Mohammad Ilyas" width="864" height="864" decoding="async" fetchpriority="high">
   </figure>
-  <a class="scroll-cue" href="#idea-lab"><span>Explore research themes</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
 </section>
-<section class="interest-explorer wrap" id="idea-lab" aria-labelledby="explorer-title" data-active-theme="diplomacy">
-  <div class="explorer-copy"><span class="eyebrow">Research themes</span><h2 id="explorer-title">Questions I’m exploring</h2><p>Choose a topic to see the question behind it.</p></div>
+<section class="wrap home-writing" id="sec-08" data-rail-section aria-label="Selected writing" tabindex="-1">
+  <span class="section-anchor" id="blogs"></span>
+  {% if personal.size > 0 %}
+  <div class="blog-list">{% for post in personal limit: 2 %}{% include personal-card.html %}{% endfor %}</div>
+  {% else %}
+    {% include guide-card.html %}
+  {% endif %}
+  <a class="all-writing" href="{{ '/blogs/' | relative_url }}">All writing and reading guides <span aria-hidden="true">→</span></a>
+</section>
+<section class="interest-explorer wrap" id="sec-03" data-rail-section tabindex="-1" aria-labelledby="explorer-title" data-active-theme="diplomacy">
+  <span class="section-anchor" id="research"></span><span class="section-anchor" id="idea-lab"></span>
+  <div class="explorer-copy"><span class="eyebrow">Research themes</span><h2 id="explorer-title">Questions I’m exploring</h2></div>
   <div class="explorer-workspace">
     <div class="explorer-tabs" role="tablist" aria-label="Research themes" hidden>
-      <button class="explorer-tab" type="button" role="tab" id="theme-diplomacy" data-theme="diplomacy" aria-controls="panel-diplomacy" aria-selected="true" tabindex="0">Diplomacy</button>
-      <button class="explorer-tab" type="button" role="tab" id="theme-climate" data-theme="climate" aria-controls="panel-climate" aria-selected="false" tabindex="-1">Climate &amp; security</button>
-      <button class="explorer-tab" type="button" role="tab" id="theme-ocean" data-theme="ocean" aria-controls="panel-ocean" aria-selected="false" tabindex="-1">The Indian Ocean</button>
-      <button class="explorer-tab" type="button" role="tab" id="theme-minerals" data-theme="minerals" aria-controls="panel-minerals" aria-selected="false" tabindex="-1">Minerals diplomacy</button>
-      <button class="explorer-tab" type="button" role="tab" id="theme-balochistan" data-theme="balochistan" aria-controls="panel-balochistan" aria-selected="false" tabindex="-1">Balochistan security</button>
+      {% for topic in site.data.research %}
+      <button class="explorer-tab" type="button" role="tab" id="theme-{{ topic.id }}" data-theme="{{ topic.id }}" aria-controls="panel-{{ topic.id }}" aria-selected="{{ forloop.first }}" tabindex="{% if forloop.first %}0{% else %}-1{% endif %}">{{ topic.title | escape }}</button>
+      {% endfor %}
     </div>
-    <section class="explorer-panel" role="tabpanel" id="panel-diplomacy" aria-labelledby="theme-diplomacy" tabindex="0"><span class="explorer-kicker">01 / Relationships that matter</span><h3>How do states find common ground?</h3><p>I’m interested in how foreign-policy priorities develop, how regional relationships are managed, and how diplomacy can address shared problems.</p><a class="explorer-link" href="{{ '/research/' | relative_url }}">Explore my research interests <span aria-hidden="true">→</span></a></section>
-    <section class="explorer-panel" role="tabpanel" id="panel-climate" aria-labelledby="theme-climate" tabindex="0" hidden><span class="explorer-kicker">02 / Shared challenges</span><h3>What connects climate and human security?</h3><p>Environmental change reaches across borders. I’m exploring its links to human security, public policy, adaptation, and international cooperation.</p><a class="explorer-link" href="{{ '/research/' | relative_url }}">Explore my research interests <span aria-hidden="true">→</span></a></section>
-    <section class="explorer-panel" role="tabpanel" id="panel-ocean" aria-labelledby="theme-ocean" tabindex="0" hidden><span class="explorer-kicker">03 / A connected region</span><h3>What brings the Indian Ocean together?</h3><p>Maritime security, international law, and environmental protection all shape cooperation across a region that connects people, trade, and ideas.</p><a class="explorer-link" href="{{ '/research/' | relative_url }}">Explore my research interests <span aria-hidden="true">→</span></a></section>
-    <section class="explorer-panel" role="tabpanel" id="panel-minerals" aria-labelledby="theme-minerals" tabindex="0" hidden><span class="explorer-kicker">04 / Resources &amp; relationships</span><h3>How do minerals shape Pakistan’s diplomacy?</h3><p>Exploring the links between Pakistan’s mineral resources, international investment, strategic partnerships, and economic diplomacy.</p><a class="explorer-link" href="{{ '/research/' | relative_url }}">Explore my research interests <span aria-hidden="true">→</span></a></section>
-    <section class="explorer-panel" role="tabpanel" id="panel-balochistan" aria-labelledby="theme-balochistan" tabindex="0" hidden><span class="explorer-kicker">05 / Security &amp; society</span><h3>What shapes security in Balochistan?</h3><p>Exploring security issues in Balochistan through questions of governance, human security, development, and regional stability.</p><a class="explorer-link" href="{{ '/research/' | relative_url }}">Explore my research interests <span aria-hidden="true">→</span></a></section>
+    {% for topic in site.data.research %}
+    <section class="explorer-panel" role="tabpanel" id="panel-{{ topic.id }}" aria-labelledby="theme-{{ topic.id }}" tabindex="0"{% unless forloop.first %} hidden{% endunless %}>
+      <h3>{{ topic.question | escape }}</h3>
+      <p>{{ topic.focus | escape }}</p>
+      <a class="explorer-link" href="{{ '/research/' | relative_url }}#{{ topic.id }}">{{ topic.label | escape }} <span aria-hidden="true">→</span></a>
+    </section>
+    {% endfor %}
+    <noscript>
+      <ul>{% for topic in site.data.research offset: 1 %}<li><a class="explorer-link" href="{{ '/research/' | relative_url }}#{{ topic.id }}">{{ topic.label | escape }}</a></li>{% endfor %}</ul>
+    </noscript>
   <div class="explorer-visual" aria-hidden="true">
     <svg class="explorer-globe" viewBox="0 0 320 320" fill="none"><circle cx="160" cy="160" r="118"/><ellipse cx="160" cy="160" rx="63" ry="118"/><ellipse cx="160" cy="160" rx="118" ry="48"/><path d="M42 160h236M160 42v236M59 99c65 28 137 28 202 0M59 221c65-28 137-28 202 0"/><circle class="globe-route" cx="160" cy="160" r="143" stroke-dasharray="3 12"/><circle class="globe-point" cx="225" cy="119" r="6"/><circle class="globe-point" cx="119" cy="204" r="5"/><path class="globe-connection" d="M119 204Q127 85 225 119"/></svg>
     <span class="orbit-label">Ideas connect us.</span>
   </div>
   </div>
 </section>
-<section class="home-overview wrap" aria-labelledby="overview-heading">
-  <div class="section-heading"><span class="eyebrow">Portfolio</span><h2 id="overview-heading">Study, work and writing</h2></div>
-  <div class="portfolio-filters" role="group" aria-label="Filter portfolio sections" data-filters hidden>
-    <button type="button" data-filter="all" aria-pressed="true">Everything</button><button type="button" data-filter="academic" aria-pressed="false">Academic</button><button type="button" data-filter="professional" aria-pressed="false">Professional</button><button type="button" data-filter="writing" aria-pressed="false">Writing</button>
+<section class="wrap home-overview" aria-labelledby="overview-heading">
+  <div class="overview-header">
+    <h2 id="overview-heading">Study and work</h2>
+    <div class="portfolio-filters" role="group" aria-label="Filter background" data-filters hidden>
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="academic" aria-pressed="false">Academic</button>
+      <button type="button" data-filter="professional" aria-pressed="false">Professional</button>
+    </div>
   </div>
-  <p class="filter-status" id="filter-status" role="status" aria-live="polite"></p>
-  <div class="page-grid home-sections">
-
-    <section class="page-card home-section home-about" id="sec-02" data-rail-section data-category="academic" aria-labelledby="home-about-title" tabindex="-1">
-      <span class="section-anchor" id="about" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">02 / About</span><h3 id="home-about-title">My background</h3><p class="section-description">Connecting formal study with experience in communication, education, and public service.</p></div>
-      <div class="home-section-body about-layout">
-        <div class="about-copy"><p>I am an MPhil scholar in International Relations at the University of Management and Technology, Lahore. My undergraduate studies at LUAWMS covered foreign policy, diplomacy, regional politics, security, and international law.</p><p>Alongside my studies, I have worked in education communications, mathematics teaching, and public-sector record management. These roles have given me practical experience in organizing information, coordinating people, and communicating clearly.</p></div>
-        <aside class="about-focus"><h4>What guides my curiosity</h4><div class="taglist"><span class="tag">Foreign policy</span><span class="tag">Diplomacy</span><span class="tag">Regional politics</span><span class="tag">Environmental security</span><span class="tag">Pakistan Minerals Diplomacy</span><span class="tag">Balochistan Security Issues</span></div><p>I am developing my research approach through literature review, qualitative and mixed methods, academic writing, and data analysis.</p></aside>
-      </div>
-      <div class="home-section-footer"><span>Background, interests, and approach</span><a class="card-link" href="{{ '/about/' | relative_url }}">About me <span aria-hidden="true">→</span></a></div>
-    </section>
-
-    <section class="page-card home-section home-research" id="sec-03" data-rail-section data-category="academic" aria-labelledby="home-research-title" tabindex="-1">
-      <span class="section-anchor" id="research" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">03 / Research</span><h3 id="home-research-title">Research interests</h3><p class="section-description">Diplomacy, climate security, the Indian Ocean, Pakistan’s mineral resources and governance in Balochistan.</p></div>
-      <div class="home-section-body research-previews">
-        <article class="research-preview"><span class="theme-number">01</span><h4>Foreign policy &amp; diplomacy</h4><p>How states define their priorities, manage regional relationships, and use diplomacy to address shared problems.</p><div class="taglist"><span class="tag">South Asia</span><span class="tag">Middle East</span></div></article>
-        <article class="research-preview"><span class="theme-number">02</span><h4>Climate &amp; environmental security</h4><p>The links between environmental change, human security, public policy, adaptation, and international cooperation.</p><div class="taglist"><span class="tag">Climate policy</span><span class="tag">Human security</span></div></article>
-        <article class="research-preview"><span class="theme-number">03</span><h4>The Indian Ocean</h4><p>How maritime security, international law, and environmental protection shape cooperation across the region.</p><div class="taglist"><span class="tag">Maritime cooperation</span><span class="tag">International law</span></div></article>
-        <article class="research-preview"><span class="theme-number">04</span><h4>Pakistan Minerals Diplomacy</h4><p>Exploring the links between Pakistan’s mineral resources, international investment, strategic partnerships, and economic diplomacy.</p><div class="taglist"><span class="tag">Mineral resources</span><span class="tag">Economic diplomacy</span></div></article>
-        <article class="research-preview"><span class="theme-number">05</span><h4>Balochistan Security Issues</h4><p>Exploring security issues in Balochistan through questions of governance, human security, development, and regional stability.</p><div class="taglist"><span class="tag">Human security</span><span class="tag">Regional stability</span></div></article>
-      </div>
-      <div class="home-section-footer"><span>Explore the questions behind these interests</span><a class="card-link" href="{{ '/research/' | relative_url }}">View research <span aria-hidden="true">→</span></a></div>
-    </section>
-
-    <section class="page-card home-section home-education" id="sec-04" data-rail-section data-category="academic" aria-labelledby="home-education-title" tabindex="-1">
-      <span class="section-anchor" id="education" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">04 / Education</span><h3 id="home-education-title">Studying international relations</h3><p class="section-description">A continuing academic journey in International Relations, from Uthal to Lahore.</p></div>
-      <div class="home-section-body education-path">
-        <article class="education-preview"><div class="education-marker" aria-hidden="true"></div><div><span class="preview-date">October 2026–present</span><h4>MPhil in International Relations</h4><p class="education-institution">University of Management and Technology · Lahore</p><p>Current postgraduate study in International Relations, building on my undergraduate academic background.</p></div></article>
-        <article class="education-preview"><div class="education-marker" aria-hidden="true"></div><div><span class="preview-date">February 2022–December 2025</span><h4>BS in International Relations</h4><p class="education-institution">Lasbela University of Agriculture, Water and Marine Sciences · Uthal</p><p>Coursework included IR theories, foreign policy, strategic and arms studies, international law, diplomacy, and environmental security.</p><span class="education-score">CGPA <strong>3.88</strong></span></div></article>
-      </div>
-      <div class="home-section-footer"><span>Institutions, dates, and academic development</span><a class="card-link" href="{{ '/education/' | relative_url }}">View education <span aria-hidden="true">→</span></a></div>
-    </section>
-
-    <section class="page-card home-section home-experience" id="sec-05" data-rail-section data-category="professional" aria-labelledby="home-experience-title" tabindex="-1">
-      <span class="section-anchor" id="experience" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">05 / Experience</span><h3 id="home-experience-title">Professional experience</h3><p class="section-description">Roles across education communications, classroom teaching, public relations, and official records.</p></div>
-      <div class="home-section-body">
-        <div class="experience-previews">
-          <article class="experience-preview"><span class="preview-date">August 2023–present</span><h4>Marketing and Communications Manager</h4><p class="experience-organization">Skillroid · Winder</p><p>Coordinated with course creators, managed social media and press activity, and supported instructor onboarding, promotions, and events.</p></article>
-          <article class="experience-preview"><span class="preview-date">March–October 2026</span><h4>Mathematics Teacher</h4><p class="experience-organization">Ali Education System · Karachi</p><p>Taught mathematics to students in Classes VI–IX, alongside participation in teacher training and professional development.</p></article>
-          <article class="experience-preview"><span class="preview-date">22 July–20 August 2024</span><h4>ISPR Intern</h4><p class="experience-organization">Inter Services Public Relations · Rawalpindi</p><p>Participated in lectures, seminars, discussions, debates, and institutional visits related to national defence and public relations.</p></article>
-        </div>
-        <p class="experience-footnote"><strong>Earlier experience:</strong> Data Entry and Record Management Assistant, Union Council Office Sarraij, Khuzdar (January 2021–March 2022), entering and verifying data in NADRA’s Civil Record Management System and organizing official documentation.</p>
-      </div>
-      <div class="home-section-footer"><span>The full chronology and responsibilities</span><a class="card-link" href="{{ '/experience/' | relative_url }}">View experience <span aria-hidden="true">→</span></a></div>
-    </section>
-
-    <section class="page-card home-section home-training" id="sec-06" data-rail-section data-category="academic" aria-labelledby="home-training-title" tabindex="-1">
-      <span class="section-anchor" id="training" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">06 / Training</span><h3 id="home-training-title">Fellowships and workshops</h3><p class="section-description">Fellowships, workshops, and research-methodology training that complement formal study.</p></div>
-      <div class="home-section-body">
-        <div class="training-previews">
-          <article class="training-preview"><span class="training-label">Climate action · 2026</span><h4>PCF Climate Action Fellowship 4.0</h4><p>4 July–22 August 2026</p><p>A virtual fellowship with Progressive Climate Foundation on climate action, sustainability, and community empowerment.</p><a class="preview-certificate" href="{{ '/source-assets/certificates/climate-fellowship.png' | relative_url }}" target="_blank" rel="noopener">View certificate <span aria-hidden="true">↗</span></a></article>
-          <article class="training-preview"><span class="training-label">Education · 2026</span><h4>Teacher Training Workshop</h4><p>1–15 June 2026</p><p>Professional development and effective teaching practices at Ali Education System, Karachi.</p><a class="preview-certificate" href="{{ '/source-assets/certificates/teacher-training.pdf' | relative_url }}" target="_blank" rel="noopener">View certificate <span aria-hidden="true">↗</span></a></article>
-          <article class="training-preview"><span class="training-label">Youth development · 2025</span><h4>Deputy Commissioner’s Youth Development Workshop</h4><p>Three-day workshop · Lasbela</p><p>Participation in sessions covering International Relations theories and political economy.</p><a class="preview-certificate" href="{{ '/source-assets/certificates/youth-workshop.jpg' | relative_url }}" target="_blank" rel="noopener">View certificate <span aria-hidden="true">↗</span></a></article>
-        </div>
-        <p class="training-footnote"><strong>Research Methodology Course · June–July 2025:</strong> Webinar participation with the Center for Learning and Teaching, Forman Christian College, covering literature review, research ethics, qualitative and mixed methods, data analysis, and academic writing. The full page includes the programme’s <strong>19 session certificates</strong>.</p>
-      </div>
-      <div class="home-section-footer"><span>Programmes, learning, and supporting certificates</span><a class="card-link" href="{{ '/training/' | relative_url }}">View training <span aria-hidden="true">→</span></a></div>
-    </section>
-
-    <section class="page-card home-section home-skills" id="sec-07" data-rail-section data-category="professional" aria-labelledby="home-skills-title" tabindex="-1">
-      <span class="section-anchor" id="skills" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">07 / Skills</span><h3 id="home-skills-title">Skills and languages</h3><p class="section-description">Skills developed through work, study, and continuing self-directed learning.</p></div>
-      <div class="home-section-body skills-layout">
-        <div class="skill-clusters">
-          <div class="skill-cluster"><h4>Communication &amp; coordination</h4><p>Social media management, course and instructor coordination, promotional activity, and event support.</p></div>
-          <div class="skill-cluster"><h4>Office &amp; records</h4><p>Microsoft Word, Excel, and PowerPoint; data entry, record verification, and official documentation.</p></div>
-          <div class="skill-cluster"><h4>Research &amp; analysis</h4><p>Training in literature review, qualitative and mixed methods, research ethics, Mendeley, SPSS, and R.</p><p><strong>Developing toolkit:</strong> Python, pandas, NumPy, data visualization, and prompt engineering.</p></div>
-        </div>
-        <aside class="language-preview"><h4>Working languages</h4><p>Balochi is my mother tongue. My working-language profile also includes:</p><div class="language-line"><span>English</span><span>Urdu</span><span>Sindhi</span><span>Punjabi</span></div></aside>
-      </div>
-      <div class="home-section-footer"><span>Communication, methods, tools, and languages</span><a class="card-link" href="{{ '/skills/' | relative_url }}">Explore skills <span aria-hidden="true">→</span></a></div>
-    </section>
-
-    <section class="page-card home-section home-blogs" id="sec-08" data-rail-section data-category="writing" aria-labelledby="home-blogs-title" tabindex="-1">
-      <span class="section-anchor" id="blogs" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">08 / My Writing</span><h3 id="home-blogs-title">Essays and reflections</h3><p class="section-description">Essays and reflections on international relations and the questions that connect policy, people, and regions.</p></div>
-      <div class="home-section-body home-blog-content">
-        {% include writing.html %}
-        {% if personal.size > 0 %}
-        <div class="home-post-previews">{% for post in personal limit: 2 %}<a class="home-post-preview" href="{{ post.url | relative_url }}">{% include post-thumbnail.html post=post sizes='(max-width: 760px) calc(100vw - 100px), 480px' %}<time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%d %B %Y' }}</time><h4>{{ post.title | escape }}</h4><p>{{ post.description | default: post.excerpt | strip_html | truncatewords: 34 | escape }}</p></a>{% endfor %}</div>
-        {% else %}
-        <p class="blog-status">A space for essays and reflections</p><blockquote class="blog-question">How can regional cooperation respond to challenges that cross borders?</blockquote><p>I’ll share my first essay here.</p>
-        {% endif %}
-        <div class="taglist blog-topics"><span class="tag">Diplomacy</span><span class="tag">Regional politics</span><span class="tag">Climate &amp; security</span></div>
-      </div>
-      <div class="home-section-footer"><a href="{{ journal }}/">Independent authors on Perspectives {% include external-arrow.html %}</a><a class="card-link" href="{{ '/blogs/' | relative_url }}" >My Writing <span aria-hidden="true">→</span></a></div>
-    </section>
-
-    <section class="page-card home-section home-contact" id="sec-09" data-rail-section data-category="professional" aria-labelledby="home-contact-title" tabindex="-1">
-      <span class="section-anchor" id="contact" aria-hidden="true"></span>
-      <div class="home-section-head"><span class="card-index">09 / Contact</span><h3 id="home-contact-title">Get in touch</h3><p class="section-description">For academic discussion, professional enquiries, or a shared interest in international relations.</p></div>
-      <div class="home-section-body contact-preview-layout">
-        <div><h4>Have a question or a perspective to share?</h4><p>Get in touch about foreign policy, diplomacy, regional cooperation, or environmental security. Use the contact form, connect on LinkedIn, or explore my work on GitHub.</p></div>
-        <div class="contact-methods"><a class="contact-method" href="{{ '/contact/#contact-form' | relative_url }}"><span class="contact-kind">Contact form</span><strong>Send me a message</strong></a><a class="contact-method" href="https://www.linkedin.com/in/muhammad-ilyas-930830370" target="_blank" rel="noopener"><span class="contact-kind">LinkedIn</span><strong>Connect on LinkedIn <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 18 12-12M6 6h12v12"/></svg></strong></a><a class="contact-method" href="https://github.com/ilyasferozi121-svg" target="_blank" rel="noopener noreferrer"><span class="contact-kind">GitHub</span><strong>Explore my repositories</strong></a></div>
-      </div>
-      {% include social-profiles.html compact=true %}
-      <div class="home-section-footer"><span>Academic discussion and professional enquiries</span><a class="card-link" href="{{ '/contact/' | relative_url }}">Contact options <span aria-hidden="true">→</span></a></div>
-    </section>
-
+  <p class="filter-status" id="filter-status" role="status"></p>
+  {% for entry in site.data.background %}
+  <div class="page-card" id="{{ entry.section }}" data-rail-section data-category="{{ entry.category }}" tabindex="-1">
+    <span class="section-anchor" id="{{ entry.path }}"></span>
+    <a href="{{ entry.path | prepend: '/' | append: '/' | relative_url }}">
+      <h3>{{ entry.title | escape }}</h3><p>{{ entry.detail | escape }}</p><span aria-hidden="true">→</span>
+    </a>
   </div>
+  {% endfor %}
+  <a class="cv-download" href="{{ '/assets/mohammad-ilyas-cv.pdf' | relative_url }}" download>Download academic CV (PDF) <span aria-hidden="true">↓</span></a>
 </section>
+<div class="wrap home-end">
+  <section class="publication-link">
+    <span class="eyebrow">Founder and editor</span>
+    <h2>Perspectives</h2>
+    <p>I edit an independent publication where contributors explore politics, society, culture and the environment.</p>
+    <a class="btn secondary" href="{{ journal }}/">Visit Perspectives {% include external-arrow.html %}</a>
+  </section>
+  <section id="sec-09" data-rail-section tabindex="-1" aria-labelledby="contact-heading">
+    <span class="section-anchor" id="contact"></span>
+    <span class="eyebrow">Contact</span>
+    <h2 id="contact-heading">Get in touch</h2>
+    <p>For academic enquiries, research conversations and editorial questions.</p>
+    <a class="btn" href="{{ '/contact/' | relative_url }}">Send a message <span aria-hidden="true">→</span></a>
+    <div class="academic-links">
+      {% for group in site.data.social_profiles %}{% if group.icon == 'research' %}
+        {% for link in group.links %}<a href="{{ link.url | escape }}">{{ link.name | escape }}</a>{% endfor %}
+      {% endif %}{% endfor %}
+    </div>
+  </section>
+</div>
 <span class="dot-rail-end" data-rail-end aria-hidden="true"></span>
 {% include dot-rail.html %}

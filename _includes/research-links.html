@@ -1,0 +1,13 @@
+{% assign topic = site.data.research | where: 'id', include.id | first %}
+<div class="research-links">
+  <a href="{{ topic.url }}">{{ topic.source | escape }}</a>
+  <a href="{{ '/research/reading-guide/' | relative_url }}#{{ topic.guide }}">How to read this source →</a>
+  {% for entry in personal %}
+    {% assign match = false %}
+    {% for tag in entry.tags %}
+      {% assign key = tag | downcase | strip %}
+      {% if topic.tags contains key %}{% assign match = true %}{% break %}{% endif %}
+    {% endfor %}
+    {% if match %}<a href="{{ entry.url | relative_url }}">Related writing · {{ entry.title | escape }}</a>{% break %}{% endif %}
+  {% endfor %}
+</div>

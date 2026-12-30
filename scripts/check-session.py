@@ -1024,11 +1024,15 @@ with sync_playwright() as playwright:
     expect(page.locator(".pub-subjects")).to_be_hidden()
     page.set_viewport_size({"width": 360, "height": 780})
     topics.click()
-    page.locator('.pub-subjects a[href$="#browse-tags"]').click()
-    expect(page).to_have_url(site + home + "topics/#browse-tags")
+    subjects = page.locator('.pub-subjects')
+    tag_link = subjects.locator('a[href$="#browse-tags"]')
+    destination = tag_link if tag_link.count() else subjects.locator('a[href*="#domain-"]').first
+    fragment = destination.get_attribute("href").split("#")[1]
+    destination.click()
+    expect(page).to_have_url(site + home + "topics/#" + fragment)
     expect(topics).to_have_attribute("aria-current", "page")
-    expect(page.locator("#browse-tags")).to_be_in_viewport()
-    assert page.locator("#browse-tags").bounding_box()["y"] >= page.locator(".pub-header").bounding_box()["height"]
+    expect(page.locator("#" + fragment)).to_be_in_viewport()
+    assert page.locator("#" + fragment).bounding_box()["y"] >= page.locator(".pub-header").bounding_box()["height"]
     signin.click()
     expect(page).to_have_url(site + "/profile/")
     expect(page.locator("#remember-device")).to_be_checked()

@@ -8,7 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 
 serve = runpy.run_path(str(Path(__file__).with_name('check-performance.py')))['serve']
 PAGES = ['', 'about/', 'research/', 'education/', 'experience/', 'training/',
-         'skills/', 'blogs/', 'contact/', '404.html']
+         'cv/', 'research/reading-guide/', 'privacy/', 'skills/', 'blogs/', 'contact/', '404.html']
 WIDTHS = (320, 390, 700, 768, 900, 1024, 1100, 1101, 1201, 1440)
 
 
@@ -22,23 +22,25 @@ def check_layout(page, origin):
               const issues = [], root = document.documentElement;
               if (root.scrollWidth > innerWidth + 1) issues.push('page overflow');
               const rect = node => node.getBoundingClientRect();
-              const links = [...document.querySelectorAll('header.topbar a, .nav-toggle')]
+              const links = [...document.querySelectorAll('header.topbar .brand, .navlinks > a, .academic-nav summary, .nav-toggle')]
                 .filter(node => node.getClientRects().length);
               links.forEach((node,i) => {
                 const box = rect(node);
                 if (box.height < 44 || box.right > innerWidth + 1 ||
                     (i && rect(links[i-1]).right > box.left + 1)) issues.push(node.innerText);
               });
-              if (links.length !== (innerWidth > 1100 ? 11 : 2)) issues.push('missing navigation');
+              if (links.length !== (innerWidth > 1100 ? 8 : 2)) issues.push('missing navigation');
               return issues;
             }""")
             assert not failures, (path, width, failures)
             if not path:
-                assert page.locator('.home-about .home-section-body').is_visible() == (width > 900)
+                expect(page.locator('.home-overview a[href="/about/"]')).to_be_visible()
+                expect(page.locator('.hero a[href="/cv/"]')).to_be_visible()
                 if width == 390:
                     height = page.evaluate('document.documentElement.scrollHeight')
                     print(f'Mobile home height {height}px')
-                    assert height < 7000, 'Check that the portfolio summaries still fit'
+                    assert page.locator('.home-writing').bounding_box()['y'] < 844
+                    assert height < 4600, 'Check that the portfolio summaries still fit'
             if path == 'contact/':
                 first = page.locator('#contact-name').bounding_box()
                 assert first['y'] + first['height'] < 760, (width, first)
@@ -65,7 +67,13 @@ def check_menu(page, origin):
     toggle.tap()
     expect(toggle).to_have_accessible_name('Close')
     expect(menu.locator('a[aria-current=page]')).to_have_text('Home')
-    assert menu.locator('a').evaluate_all('links => links.every(a=>a.getBoundingClientRect().height >= 44)')
+    assert menu.locator('a:visible, summary').evaluate_all('links => links.every(a=>a.getBoundingClientRect().height >= 44)')
+    summary = menu.locator('summary')
+    summary.tap()
+    expect(menu.get_by_role('link', name='Academic CV')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(summary).to_be_focused()
+    expect(menu).to_be_visible()
     page.touchscreen.tap(160, 700)
     expect(menu).to_be_hidden()
     expect(toggle).to_be_focused()
@@ -84,6 +92,11 @@ def check_menu(page, origin):
     page.set_viewport_size({'width': 1101, 'height': 740})
     expect(menu).to_be_visible()
     expect(toggle).to_have_attribute('aria-expanded', 'false')
+    summary.press('Enter')
+    expect(menu.locator('details a')).to_have_count(5)
+    menu.get_by_role('link', name='Academic CV').click()
+    expect(page).to_have_url(origin + '/cv/')
+    expect(page.locator('main a[download]').first).to_be_visible()
     page.set_viewport_size({'width': 768, 'height': 900})
     expect(menu).to_be_hidden()
 
@@ -92,30 +105,58 @@ def check_sections(page, origin):
     for width in (320, 768):
         page.set_viewport_size({'width': width, 'height': 844})
         page.goto(origin + '/')
-        toggles = page.locator('.preview-toggle')
-        expect(toggles).to_have_count(6)
-        for toggle in toggles.all():
-            target = page.locator('#' + toggle.get_attribute('aria-controls'))
-            expect(target).to_be_hidden()
-            toggle.tap()
-            expect(target).to_be_visible()
-            expect(toggle).to_have_attribute('aria-expanded', 'true')
-            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            toggle.press('Space')
-            expect(target).to_be_hidden()
-        page.locator('[data-filter=writing]').tap()
-        expect(page.locator('.home-research')).to_be_hidden()
-        page.evaluate("location.hash = 'research'")
-        expect(page.locator('.home-research')).to_be_visible()
+        page.locator('[data-filter=professional]').tap()
+        expect(page.locator('#sec-04')).to_be_hidden()
+        expect(page.locator('#sec-05')).to_be_visible()
+        page.evaluate("location.hash = 'education'")
+        expect(page.locator('#sec-04')).to_be_visible()
         expect(page.locator('[data-filter=all]')).to_have_attribute('aria-pressed', 'true')
         page.emulate_media(media='print')
-        expect(page.locator('.home-about .home-section-body')).to_be_visible()
+        expect(page.locator('.home-overview a[href="/education/"]')).to_be_visible()
         page.emulate_media(media='screen')
         page.goto(origin + '/training/')
         page.locator('a[href="#programmes"]').first.tap()
         top = page.locator('#programmes').bounding_box()['y']
         header = page.locator('.topbar').bounding_box()['height']
         assert header <= top <= header + 35, (width, top, header)
+
+
+def check_topics(page, origin):
+    topics = ['diplomacy', 'climate', 'ocean', 'minerals', 'balochistan']
+    for width in (390, 1366):
+        page.set_viewport_size({'width': width, 'height': 844})
+        page.goto(origin + '/')
+        for topic in topics:
+            tab = page.locator('#theme-' + topic)
+            if width == 390:
+                tab.tap()
+            else:
+                tab.press('Space')
+            link = page.locator('#panel-' + topic + ' a')
+            expect(link).to_have_attribute('href', '/research/#' + topic)
+            link.click()
+            expect(page).to_have_url(origin + '/research/#' + topic)
+            target = page.locator('#' + topic)
+            expect(target.locator('h2')).to_be_in_viewport()
+            assert target.bounding_box()['y'] >= page.locator('.topbar').bounding_box()['height'] - 1
+            assert target.evaluate("el => el.tabIndex === -1")
+            page.go_back()
+            expect(tab).to_have_attribute('aria-selected', 'true')
+            expect(link).to_be_visible()
+        page.locator('#theme-balochistan').press('Home')
+        expect(page.locator('#theme-diplomacy')).to_be_focused()
+        page.locator('.theme-switch').click()
+        expect(page.locator('html')).to_have_attribute('data-appearance', 'dark')
+        page.reload()
+        expect(page.locator('.theme-switch')).to_have_attribute('aria-pressed', 'true')
+        page.locator('.theme-switch').click()
+        page.goto(origin + '/research/reading-guide/')
+        page.evaluate('Object.defineProperty(navigator, "clipboard", {value:null})')
+        page.locator('[data-copy]').click()
+        expect(page.locator('.share-link input')).to_have_value('https://ilyasferozi.me/research/reading-guide/')
+        page.goto(origin + '/contact/?topic=pitch')
+        expect(page.locator('#form-heading')).to_contain_text('Pitch')
+        expect(page.locator('#contact-message')).to_have_value('')
 
 
 def check_contact(page, origin):
@@ -205,12 +246,14 @@ def main():
                 check_large_text(page, origin)
                 check_menu(page, origin)
                 check_sections(page, origin)
+                check_topics(page, origin)
                 check_contact(page, origin)
             else:
                 page.goto(origin + '/')
                 expect(page.locator('.nav-toggle')).to_be_hidden()
+                expect(page.locator('.interest-explorer a[href^="/research/#"]:visible')).to_have_count(5)
                 expect(page.locator('#main-navigation a').last).to_be_visible()
-                expect(page.locator('.home-about .home-section-body')).to_be_visible()
+                expect(page.locator('.home-overview a[href="/education/"]')).to_be_visible()
             page.close()
         browser.close()
         assert not errors, errors

@@ -1,0 +1,17 @@
+<header class="intro reading-list-intro">
+  <p class="label">Your space to return to</p>
+  <h1>Your reading list</h1>
+  <p>Keep articles for later and catch up with authors you follow.</p>
+  <p class="reading-scope">Saved in this browser on this device. No account, email alerts or syncing. Clearing browser data removes your list.</p>
+</header>
+<section class="reading-list" data-reading-list aria-label="Saved reading">
+  <noscript><p>Enable JavaScript and browser storage to use your reading list. You can still browse <a href="{{ journal }}/articles/">all articles</a>.</p></noscript>
+  <div class="reading-tabs" role="tablist" aria-label="Reading list views" hidden>
+    <button type="button" id="reading-saved-tab" role="tab" aria-selected="true" aria-controls="reading-saved">Saved articles <span data-saved-count>0</span></button>
+    <button type="button" id="reading-following-tab" role="tab" aria-selected="false" aria-controls="reading-following" tabindex="-1">Following <span data-following-count>0</span></button>
+  </div>
+  <p class="reading-status" data-reading-status role="status" aria-live="polite"></p>
+  <div data-reading-saved id="reading-saved" role="tabpanel" aria-labelledby="reading-saved-tab" tabindex="0"></div>
+  <div data-reading-following id="reading-following" role="tabpanel" aria-labelledby="reading-following-tab" tabindex="0" hidden></div>
+  <div class="reading-tools" hidden><button type="button" data-reading-clear>Clear saved articles</button><a href="{{ journal }}/articles/">Browse articles →</a></div>
+</section>

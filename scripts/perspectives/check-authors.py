@@ -109,6 +109,8 @@ with TemporaryDirectory() as temporary:
     sitemap = {value.text for value in ElementTree.parse(exported / "sitemap.xml").findall(".//{*}loc")}
     assert ORIGIN + "/authors/fixture-writer/work/" in sitemap
     assert ORIGIN + "/contribute/" not in sitemap
+    assert not any("restricted" in url for url in sitemap)
+    assert "SECRET ARTICLE" not in (exported / "feed.xml").read_text()
     if destination := os.environ.get("AUTHOR_PROFILE_CHECK_DIR"):
         shutil.copytree(exported, Path(destination), dirs_exist_ok=True)
     print("Author profiles: all five pages, complete catalog, legacy data, privacy, and export checks passed.")

@@ -1,0 +1,6 @@
+{%- comment -%}Public metadata only, loaded on the device-local reading list page.{%- endcomment -%}
+{%- include publication-posts.html -%}
+{%- capture reading_index -%}
+{"articles":[{% for entry in guest_posts %}{% include post-author.html post=entry %}{% unless forloop.first %},{% endunless %}{"url":{{ entry.url | relative_url | jsonify }},"title":{{ entry.title | jsonify }},"handle":{{ entry.author_handle | default: '' | jsonify }},"author":{{ author_name | jsonify }},"date":{{ entry.date | date_to_xmlschema | jsonify }},"domain":{{ entry.domain | default: '' | jsonify }},"summary":{{ entry.description | default: '' | truncate: 400 | jsonify }}}{% endfor %}],"authors":[{% assign separator = '' %}{% for writer in site.authors %}{% if writer.noindex or writer.private or writer.hidden %}{% continue %}{% endif %}{{ separator }}{"handle":{{ writer.handle | jsonify }},"name":{{ writer.title | jsonify }},"url":{{ writer.url | relative_url | jsonify }},"headline":{{ writer.headline | default: '' | jsonify }}}{% assign separator = ',' %}{% endfor %}]}
+{%- endcapture -%}
+<script type="application/json" id="reading-index">{{ reading_index | replace: '<', '\u003c' | replace: '>', '\u003e' | replace: '&', '\u0026' }}</script>

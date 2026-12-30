@@ -24,6 +24,8 @@
   {% unless page.editor %}
   <!-- Private pages must never be included in page transition snapshots. -->
   <style id="public-motion" media="(prefers-reduced-motion: no-preference)">@view-transition { navigation: auto; }</style>
+  {% include theme.html %}
+  <link rel="alternate" type="application/rss+xml" title="My Writing" href="{{ '/feed.xml' | relative_url }}">
   <!-- Google Analytics -->
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -69,12 +71,16 @@
   <meta name="twitter:card" content="{% if social_image != '' %}summary_large_image{% else %}summary{% endif %}">
   <meta name="twitter:title" content="{{ search_title | escape }}">
   <meta name="twitter:description" content="{{ search_description | escape }}">
-  {% if social_image != '' %}
+  {% if social_image == '' %}
+    {% assign social_image = '/source-assets/portrait/mohammad-ilyas-profile.jpg' | absolute_url %}
+    {% assign social_alt = 'Portrait of Mohammad Ilyas' %}
+  {% else %}
+    {% assign social_alt = page.cover_alt %}
+  {% endif %}
   <meta property="og:image" content="{{ social_image | escape }}">
   <meta name="twitter:image" content="{{ social_image | escape }}">
-  <meta property="og:image:alt" content="{{ page.cover_alt | escape }}">
-  <meta name="twitter:image:alt" content="{{ page.cover_alt | escape }}">
-  {% endif %}
+  <meta property="og:image:alt" content="{{ social_alt | escape }}">
+  <meta name="twitter:image:alt" content="{{ social_alt | escape }}">
   {% if page.collection == 'posts' %}
   <meta property="article:published_time" content="{{ page.date | date_to_xmlschema }}">
   {% if page.last_modified_at %}<meta property="article:modified_time" content="{{ page.last_modified_at | date_to_xmlschema }}">{% endif %}
@@ -83,7 +89,7 @@
   {% include article-schema.html %}
   {% endif %}
   {% endif %}
-  {% if page.noindex %}<meta name="robots" content="noindex,follow">{% endif %}
+  {% include indexing.html %}
   {% assign asset_version = site.time | date: '%s' %}
   <link rel="stylesheet" href="{{ '/assets/css/base.css' | relative_url }}?v={{ asset_version }}">
   {% if page.page_id == 'home' %}
@@ -120,11 +126,13 @@
   <link rel="stylesheet" href="{{ '/assets/css/contact.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/assets/js/contact.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
+  {% if page.cv_detail %}<link rel="stylesheet" href="{{ '/assets/css/cv.css' | relative_url }}?v={{ asset_version }}">{% endif %}
   {% if page.learning_detail %}<link rel="stylesheet" href="{{ '/assets/css/learning.css' | relative_url }}?v={{ asset_version }}">{% endif %}
   {% if page.collection == 'posts' %}
   <link rel="stylesheet" href="{{ '/assets/css/article.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/assets/js/article.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
+  {% if page.shareable or page.collection == 'posts' %}<script defer src="{{ '/assets/js/share-link.js' | relative_url }}?v={{ asset_version }}"></script>{% endif %}
   {% if content contains 'data-post-thumbnail' %}
   <link rel="stylesheet" href="{{ '/assets/css/post-thumbnails.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/assets/js/post-thumbnails.js' | relative_url }}?v={{ asset_version }}" defer></script>
@@ -153,6 +161,7 @@
   <script src="{{ '/assets/js/editor-media.js' | relative_url }}?v={{ asset_version }}" defer></script>
   <script type="module" src="{{ '/assets/js/editor.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
+  {% unless page.editor %}<link rel="stylesheet" href="{{ '/assets/css/theme.css' | relative_url }}?v={{ asset_version }}">{% endunless %}
   {% unless page.editor %}<script src="{{ '/assets/js/analytics.js' | relative_url }}?v={{ asset_version }}" data-measurement-id="G-Y63PLDENHK" data-clarity-project="zglzw8gn8r" fetchpriority="low" defer></script>{% endunless %}
 {% if page.url == "/" or page.page_id == "about" %}
 <script type="application/ld+json">
@@ -220,7 +229,20 @@
       </button>
       {% assign current_page = page.page_id %}{% if page.collection == 'posts' %}{% assign current_page = 'blogs' %}{% endif %}
       <nav class="navlinks" id="main-navigation" aria-label="Main navigation">
-        {% for item in site.data.navigation %}<a href="{% if item.id == 'perspectives' and site.perspectives_url %}{{ site.perspectives_url }}/{% else %}{{ item.url | relative_url }}{% endif %}"{% if item.id == current_page %} aria-current="page"{% endif %}>{% include portfolio-icon.html icon=item.id %}<span>{{ item.title }}</span>{% if item.id == 'perspectives' %} {% include external-arrow.html %}{% endif %}</a>{% endfor %}
+        {% for item in site.data.navigation %}
+          {% if item.children %}
+          <details class="academic-nav">
+            <summary>{% include portfolio-icon.html icon="education" %}{{ item.title }}</summary>
+            <div>
+              {% for child in item.children %}
+              <a href="{{ child.url | relative_url }}"{% if child.id == current_page %} aria-current="page"{% endif %}>{% include portfolio-icon.html icon=child.id %}{{ child.title }}</a>
+              {% endfor %}
+            </div>
+          </details>
+          {% else %}
+          <a href="{% if item.id == 'perspectives' and site.perspectives_url %}{{ site.perspectives_url }}/{% else %}{{ item.url | relative_url }}{% endif %}"{% if item.id == current_page %} aria-current="page"{% endif %}>{% include portfolio-icon.html icon=item.id %}<span>{{ item.title }}</span>{% if item.id == 'perspectives' %} {% include external-arrow.html %}{% endif %}</a>
+          {% endif %}
+        {% endfor %}
       </nav>
     </div>
     <div class="nav-scrim" aria-hidden="true" hidden></div>
@@ -240,10 +262,10 @@
     <div class="wrap footer-inner">
       {% if desk_page %}
       <span class="footer-brand">Perspectives · Edited by Mohammad Ilyas</span>
-      <nav class="footer-links" aria-label="Footer navigation"><a href="{{ journal_path }}/about/">About</a><a href="{{ journal_path }}/publish/">Guidelines</a><a href="{{ site.url }}/contact/">Contact</a></nav>
+      <nav class="footer-links" aria-label="Footer navigation"><a href="{{ journal_path }}/about/">About</a><a href="{{ journal_path }}/publish/">Guidelines</a><a href="{{ site.url }}/contact/">Contact</a><a href="{{ site.url }}/privacy/">Privacy</a></nav>
       {% else %}
       <span class="footer-brand">© {{ 'now' | date: '%Y' }} Mohammad Ilyas</span>
-      <nav class="footer-links" aria-label="Footer navigation"><a href="{{ '/blogs/' | relative_url }}">My Writing</a><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives {% include external-arrow.html %}</a><a href="{{ '/contact/' | relative_url }}">Contact</a><a href="https://www.linkedin.com/in/muhammad-ilyas-930830370" target="_blank" rel="noopener">LinkedIn <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 18 12-12M6 6h12v12"/></svg></a><a href="https://github.com/ilyasferozi121-svg" target="_blank" rel="noopener noreferrer">GitHub</a></nav>
+      <nav class="footer-links" aria-label="Footer navigation">{% unless page.editor %}{% include theme-button.html %}{% endunless %}<a href="{{ '/privacy/' | relative_url }}">Privacy</a><a href="{{ '/feed.xml' | relative_url }}">RSS</a><a href="{{ '/blogs/' | relative_url }}">My Writing</a><a href="{{ site.perspectives_url | default: '/perspectives' }}/">Perspectives {% include external-arrow.html %}</a><a href="{{ '/contact/' | relative_url }}">Contact</a><a href="https://www.linkedin.com/in/muhammad-ilyas-930830370" target="_blank" rel="noopener">LinkedIn <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 18 12-12M6 6h12v12"/></svg></a><a href="https://github.com/ilyasferozi121-svg" target="_blank" rel="noopener noreferrer">GitHub</a></nav>
       {% endif %}
     </div>
   </footer>

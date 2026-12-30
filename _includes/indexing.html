@@ -1,0 +1,7 @@
+{% assign unlisted_post = false %}
+{% if page.collection == 'posts' %}
+  {% assign current_post = '' | split: ',' | push: page %}
+  {% include public-posts.html posts=current_post %}
+  {% if visible_posts.size == 0 %}{% assign unlisted_post = true %}{% endif %}
+{% endif %}
+{% if page.noindex or author_section_noindex or unlisted_post %}<meta name="robots" content="noindex,follow">{% endif %}

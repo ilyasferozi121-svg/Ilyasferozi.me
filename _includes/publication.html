@@ -9,9 +9,8 @@
 {%- assign canonical = public_path | prepend: origin -%}
 {%- assign search_title = page.seo_title | strip | default: page.title -%}
 {%- assign search_description = page.seo_description | strip | default: page.description | default: pub.subtitle -%}
-{%- if page.layout == 'author' -%}
-  {%- assign search_description = page.details.identity.searchDescription | default: search_description -%}
-{%- endif -%}
+{%- include author-public-metadata.html profile=page -%}
+{%- assign search_description = author_search_description | default: search_description -%}
 {%- assign social_image = page.cover_image | default: '/assets/perspectives/coast.webp' -%}
 {%- assign start = social_image | slice: 0 -%}
 {%- if start == '/' -%}{%- assign social_image = social_image | prepend: origin -%}{%- endif -%}
@@ -27,7 +26,8 @@
     <meta name="robots" content="noindex,follow">
   </head><body><a href="{{ canonical | escape }}">Continue to Perspectives</a></body></html>
   {% else %}
-  {% if page.noindex %}<meta name="robots" content="noindex,follow">{% endif %}
+  {% include indexing.html %}
+  <link rel="alternate" type="application/rss+xml" title="Perspectives" href="{{ journal }}/feed.xml">
   <meta name="description" content="{{ search_description | escape }}">
   <meta name="theme-color" content="#fbf9f2">
   <meta property="og:site_name" content="Perspectives">
@@ -37,6 +37,7 @@
   <meta property="og:type" content="{% if page.collection == 'posts' %}article{% elsif page.collection == 'authors' %}profile{% else %}website{% endif %}">
   <meta property="og:image" content="{{ social_image | escape }}">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="{{ social_image | escape }}">
   <meta name="twitter:title" content="{{ search_title | escape }}">
   <meta name="twitter:description" content="{{ search_description | escape }}">
   <link rel="icon" href="/assets/perspectives/mark.svg" type="image/svg+xml">
@@ -48,12 +49,17 @@
         document.documentElement.setAttribute('data-account-pending','');
     } catch { /* Storage-disabled browsers keep an ordinary sign-in link. */ }
   </script>
+  {% include theme.html %}
   <link rel="stylesheet" href="/assets/perspectives/journal.css?v={{ site.time | date: '%s' }}">
   <link rel="stylesheet" href="/assets/css/account.css?v={{ site.time | date: '%s' }}">
   {% if page.section == 'authors' or page.collection == 'authors' or page.layout == 'author-section' %}
   <link rel="stylesheet" href="/assets/perspectives/author.css?v={{ site.time | date: '%s' }}">
   <script type="module" src="/assets/perspectives/authors.js?v={{ site.time | date: '%s' }}"></script>
   {% if page.collection == 'authors' or page.layout == 'author-section' %}{% include author-schema.html %}{% endif %}
+  {% endif %}
+  {% if page.reader_list or page.collection == 'authors' or page.layout == 'author-section' or page.collection == 'posts' %}
+  <link rel="stylesheet" href="/assets/perspectives/reading.css?v={{ site.time | date: '%s' }}">
+  <script type="module" src="/assets/perspectives/reading.js?v={{ site.time | date: '%s' }}"></script>
   {% endif %}
   <script type="application/json" id="desk-firebase-config">{{ site.data.contributor_firebase | jsonify | replace: '<', '\u003c' }}</script>
   <script type="module" src="/assets/js/public-account.js?v={{ site.time | date: '%s' }}"></script>
@@ -71,15 +77,17 @@
     <script src="/assets/js/article.js" defer></script>
     {% include article-schema.html %}
   {% endif %}
+  <link rel="stylesheet" href="/assets/css/theme.css?v={{ site.time | date: '%s' }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 {% include publication-nav.html base=journal %}
 <main class="width" id="main">{{ content }}</main>
+{% if page.reader_list %}{% include reading-index.html %}{% endif %}
 <footer><div class="width foot">
   <div><a class="wordmark" href="{{ journal }}/"><img src="/assets/perspectives/mark.svg" width="32" height="32" alt="">Perspectives</a>
   <p>Founded and edited by <a href="{{ site.url }}/about/">Mohammad Ilyas</a><br>Authors retain all rights to their original writing.</p></div>
-  <nav aria-label="Footer"><a href="{{ journal }}/about/">About</a><a href="{{ journal }}/publish/">Editorial guidelines</a><a href="{{ site.url }}/contact/">Contact</a><a href="{{ site.url }}/">Portfolio {% include p-icon.html icon="external" %}</a></nav>
+  <nav aria-label="Footer">{% include theme-button.html %}<a href="{{ journal }}/reading-list/">Reading list</a><a href="{{ journal }}/feed.xml">RSS</a><a href="{{ site.url }}/privacy/">Privacy</a><a href="{{ journal }}/about/">About</a><a href="{{ journal }}/publish/">Editorial guidelines</a><a href="{{ site.url }}/contact/">Contact</a><a href="{{ site.url }}/">Portfolio {% include p-icon.html icon="external" %}</a></nav>
 </div></footer>
 </body></html>
 {% endif %}

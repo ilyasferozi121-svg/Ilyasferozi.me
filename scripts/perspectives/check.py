@@ -53,7 +53,7 @@ with TemporaryDirectory() as tmp:
     portrait = Path("source-assets/portrait/mohammad-ilyas-profile-96.webp")
     (source / portrait).parent.mkdir(parents=True)
     shutil.copyfile(portrait,source / portrait)
-    for name in ["about.html", "education.html", "draft-library.html", "recover.html", "contribute.html", "write.html", "index.html", "blogs.html", "authors.html", "profile.html", "admin.html", "sitemap.xml"]:
+    for name in ["about.html", "education.html", "draft-library.html", "recover.html", "contribute.html", "write.html", "index.html", "blogs.html", "authors.html", "profile.html", "admin.html", "sitemap.xml", "feed.xml"]:
         shutil.copyfile(name, source / name)
     (source / "_authors").mkdir()
     (source / "_authors/writer.html").write_text("""---
@@ -129,7 +129,7 @@ description: A sample for the test
     for html in (home, library, page(fallback, "blogs/owner-mid")):
         assert "data-post-thumbnail" in html and "post-thumbnails.css" in html and "post-thumbnails.js" in html
     for bundle, sources in {"base": ["site", "interactions"],
-                            "home": ["home-sections", "profile", "dot-rail", "social-profiles"]}.items():
+                            "home": ["home-sections", "profile", "dot-rail"]}.items():
         assert f"/assets/css/{bundle}.css" in home
         contents = (fallback / f"assets/css/{bundle}.css").read_text()
         for part in sources:
@@ -245,7 +245,8 @@ description: A sample for the test
     assert "Full text of guest-essay" in page(publication, "blogs/guest-essay")
     assert 'href="https://ilyasferozi.me/research/"' in page(publication, "blogs/guest-essay")
     assert 'href="/contribute/#profile"' in page(publication, "publish")
-    assert "Sign in to Perspectives with Google" in page(publication, "publish")
+    assert "Sign in with Google" in page(publication, "publish")
+    assert 'href="https://ilyasferozi.me/contact/?topic=pitch"' in page(publication, "publish")
     assert "retain all rights to your original writing" in page(publication, "publish")
     assert 'href="/contribute/#new"' in page(publication, "publish")
     for path in publication.rglob("index.html"):
@@ -283,6 +284,18 @@ description: A sample for the test
         check_search_metadata(site, custom, origin, suffix, seo_title, seo_description)
         check_search_metadata(site, default, origin, suffix, "Title " + default, "A sample for the test")
     assert PORTFOLIO + "/blogs/owner-last/" in urls(live)
+    assert not any("restricted-" in url for url in urls(live))
+    assert "Excluded " not in page(live, "blogs")
+    for folder, origin, slugs in [
+        (publication, ORIGIN, ["guest-essay", "guest-markdown", "retained"]),
+        (live, PORTFOLIO, ["owner-last", "owner-mid", "owner-first", "custom"])
+    ]:
+        feed = ElementTree.parse(folder / "feed.xml")
+        links = [node.text for node in feed.findall("./channel/item/link")]
+        assert links == [origin + "/blogs/" + slug + "/" for slug in slugs], links
+    assert "noindex" in page(publication, "reading-list")
+    assert 'name="twitter:image"' in page(live, "")
+    assert 'property="og:image:alt" content="Portrait of Mohammad Ilyas"' in page(live, "")
     assert f'content="0; url={ORIGIN}/publish/"' in page(live, "perspectives/write-for-us")
     assert f'content="0; url={ORIGIN}/publish/"' in page(live, "perspectives/publish")
     assert f'href="{ORIGIN}/"' in page(live, "")

@@ -1,0 +1,6 @@
+<ul class="learning-session-list">
+  {% for session in include.sessions %}
+  {% assign certificate = '/source-assets/certificates/research-methodology-' | append: session.number | append: '.pdf' %}
+  <li><a href="{{ certificate | relative_url }}" target="_blank" rel="noopener noreferrer"><span class="learning-session-number">{{ session.number }}</span><span>{{ session.title | escape }}</span><span class="learning-session-format" aria-hidden="true">PDF</span></a></li>
+  {% endfor %}
+</ul>

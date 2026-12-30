@@ -1,0 +1,21 @@
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>{{ include.title | xml_escape }}</title>
+    <link>{{ include.home | xml_escape }}</link>
+    <atom:link rel="self" type="application/rss+xml" href="{{ include.url | xml_escape }}"/>
+    <description>{{ include.description | xml_escape }}</description>
+    <language>en</language>
+    {% for entry in include.entries limit: 30 %}
+    {% include post-author.html post=entry %}
+    {% assign link = include.origin | append: entry.url %}
+    <item>
+      <title>{{ entry.title | xml_escape }}</title>
+      <link>{{ link | xml_escape }}</link>
+      <guid isPermaLink="true">{{ link | xml_escape }}</guid>
+      <dc:creator>{{ author_name | xml_escape }}</dc:creator>
+      <pubDate>{{ entry.date | date_to_rfc822 }}</pubDate>
+      <description>{{ entry.description | default: entry.excerpt | strip_html | strip | xml_escape }}</description>
+    </item>
+    {% endfor %}
+  </channel>
+</rss>
