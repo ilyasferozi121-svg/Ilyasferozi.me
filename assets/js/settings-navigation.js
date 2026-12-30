@@ -1,4 +1,4 @@
-import { accountDestinations } from './account-model.js?v=universal-1';
+import { accountDestinations } from './account-model.js?v=universal-2';
 import { bindAccountGestures } from './account-gestures.js?v=universal-1';
 
 const preference = 'ilyas.account.menu.collapsed';

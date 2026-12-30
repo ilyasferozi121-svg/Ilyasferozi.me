@@ -83,15 +83,17 @@ tags: [Unpublished]
         f"---\nlayout: post\ntitle: {json.dumps(special_title)}\npermalink: /blogs/custom/\n---\n")
     media = source / "source-assets/blog/2024/01"
     media.mkdir(parents=True)
-    for image in ("cover", "body", "body-480w", "unused"):
+    for image in ("cover", "cover-480w", "body", "body-480w", "unused"):
         (media / (image + ".webp")).write_bytes(b"image fixture")
     personal = "domain: Personal Work\ntags: [Portfolio Only]"
+    cover = ("\ncover_image: /source-assets/blog/2024/01/cover.webp"
+             "\ncover_srcset: /source-assets/blog/2024/01/cover-480w.webp 480w")
     samples = [
         ("owner-first", "", personal), ("owner-mid", "", personal), ("owner-last", "", personal),
         ("retained", "author_credit: Former Author", "tags: [diplomacy]"),
-        ("guest-markdown", "author_handle: writer\ncover_image: /source-assets/blog/2024/01/cover.webp",
+        ("guest-markdown", "author_handle: writer" + cover,
          "domain: Regional Studies\ntags: [Coastal Cities, Research & Policy]"),
-        ("guest-essay", "author_handle: writer", "domain: Environment & Climate\ntags: [Diplomacy, Coastal Cities]"),
+        ("guest-essay", "author_handle: writer" + cover, "domain: Environment & Climate\ntags: [Diplomacy, Coastal Cities]"),
     ]
     seo_title = 'Trade & "policy" </title><script>unsafe()</script>'
     seo_description = 'On "trade" & policy </script><script>unsafe()</script>'
@@ -124,6 +126,14 @@ description: A sample for the test
     library = page(fallback, "blogs")
     assert "Title owner-last" in home and "Title owner-mid" in home and "Title owner-first" not in home
     assert "Title owner-first" in library
+    for html in (home, library, page(fallback, "blogs/owner-mid")):
+        assert "data-post-thumbnail" in html and "post-thumbnails.css" in html and "post-thumbnails.js" in html
+    for bundle, sources in {"base": ["site", "interactions"],
+                            "home": ["home-sections", "profile", "dot-rail", "social-profiles"]}.items():
+        assert f"/assets/css/{bundle}.css" in home
+        contents = (fallback / f"assets/css/{bundle}.css").read_text()
+        for part in sources:
+            assert (source / f"assets/css/{part}.css").read_text().strip() in contents
     assert "My Writing · Personal Work" in page(fallback, "blogs/owner-first")
     for slug, author, _ in samples:
         if author:
@@ -153,6 +163,9 @@ description: A sample for the test
             assert '/articles/?domain=Environment+%26+Climate"' in header
             assert 'class="account-toggle"' in header and 'public-account.js' in html
         archive = page(site, (prefix + "/articles").strip("/"))
+        srcset = 'srcset="/source-assets/blog/2024/01/cover-480w.webp 480w"'
+        assert srcset + ' sizes="(max-width: 740px) 90vw, 200px"' in archive
+        assert srcset + ' sizes="(max-width: 740px) 90vw, (max-width: 1348px) 45.24vw, 610px"' in page(site, prefix)
         topics = page(site, (prefix + "/topics").strip("/"))
         base_url = "/perspectives" if prefix else ORIGIN
         assert (site / "assets/perspectives/archive.js").is_file()
@@ -172,7 +185,7 @@ description: A sample for the test
             assert "Private Work" not in html and "Unpublished" not in html
             assert f'href="{base_url}/articles/?tag=Coastal+Cities"' in html
     exported = publication / "source-assets/blog/2024/01"
-    assert {file.stem for file in exported.iterdir()} == {"cover", "body", "body-480w"}
+    assert {file.stem for file in exported.iterdir()} == {"cover", "cover-480w", "body", "body-480w"}
     for route in ["profile", "admin", "write", "contribute"]:
         shell = page(publication, route)
         assert "data-perspectives-desk" in shell and "desk-firebase-config" in shell

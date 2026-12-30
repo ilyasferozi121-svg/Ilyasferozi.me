@@ -1,4 +1,4 @@
-import { digest, Problem, validate } from './contributor-data.js?v=profiles-1';
+import { digest, Problem } from './account-data.js?v=auth-1';
 
 export const configFromPage = () => JSON.parse(document.getElementById('desk-firebase-config').textContent);
 export const roleError = () => new Problem(403, 'This account cannot access the writing desk. Contact the site owner.');
@@ -77,8 +77,9 @@ export function watchAccess(desk, onLoss, onChange) {
     if (stopped || checking || document.hidden) return;
     checking = true;
     try {
-      const account = await read(desk, 'deskAccounts', id);
-      const profile = await read(desk, 'deskProfiles', id);
+      const [account, profile] = await Promise.all([
+        read(desk, 'deskAccounts', id), read(desk, 'deskProfiles', id)
+      ]);
       if (stopped) return;
       if (!account || account.blocked || profile?.status || (!owner && admin && account.role !== 'admin'))
         throw roleError();
@@ -172,6 +173,7 @@ export async function decide(desk, item, action, feedback, taxonomy) {
     if (publish && row.kind === 'post') {
       // Keep the author's submission frozen until the publisher commits the
       // review. A failed approval must restore the original pending version.
+      const { validate } = await import('./contributor-data.js?v=profiles-2');
       const source = taxonomy ?? row.data;
       const {domain, topics} = validate('post', { ...row.data, domain:source.domain, topics:source.topics }, true);
       payload.taxonomy = {domain, topics};

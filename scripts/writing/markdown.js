@@ -1,5 +1,7 @@
 import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
+import { validJpeg, jpegPrefix, pictureLimit } from '../../assets/js/account-data.js';
+export { validJpeg, jpegPrefix, pictureLimit } from '../../assets/js/account-data.js';
 
 // Only allow web links, local site paths and anchors in contributor content.
 // Disable raw HTML, remote image embedding and automatically detected links.
@@ -41,37 +43,9 @@ export function createMarkdown() {
 
 export const markdown = createMarkdown();
 
-export function validJpeg(value, limit, squareOnly = false) {
-  if (typeof value !== 'string' || value.length > limit || value.length % 4 !== 0 ||
-      !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
-  let jpg;
-  try { jpg = atob(value); } catch { return false; }
-  const word = i => jpg.charCodeAt(i) * 256 + jpg.charCodeAt(i + 1);
-  if (word(0) !== 0xffd8 || word(jpg.length - 2) !== 0xffd9) return false;
-  let sized = false;
-  for (let i = 2; i + 4 < jpg.length;) {
-    const marker = word(i);
-    const size = word(i + 2);
-    if (size < 2 || i + 2 + size > jpg.length) return false;
-    if (marker === 0xffda) return sized;
-    if (marker === 0xffc0 || marker === 0xffc2) {
-      const height = word(i + 5);
-      if (sized || size < 11) return false;
-      const width = word(i + 7);
-      if (squareOnly ? height !== width || height < 128 || height > 384 :
-          height < 1 || width < 1 || height > 1024 || width > 1024) return false;
-      sized = true;
-    } else if (![0xffe0, 0xffe2, 0xffdb, 0xffc4, 0xffdd].includes(marker)) return false;
-    i += size + 2;
-  }
-  return false;
-}
-
 // Private article images travel inside the existing bounded draft and submission.
 // Keep the long data URL out of the editable text. A reference only resolves
 // against its own form's map and disappears from storage when removed.
-export const jpegPrefix = 'data:image/jpeg;base64,';
-export const pictureLimit = 18000;
 const pictureRef = /(!\[(?:\\[^\n]|[^\]\\\n])*\]\()(#picture-[a-f0-9-]+)\)/g;
 export function addPicture(pictures, url) {
   const key = '#picture-' + crypto.randomUUID();

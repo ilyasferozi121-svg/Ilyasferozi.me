@@ -1,17 +1,16 @@
-import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=profiles-1';
-import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=profiles-1';
-import { publisherState, mayEditArticle } from './account-model.js?v=universal-1';
-import { mountAccount } from './account-session.js?v=universal-1';
-import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=profiles-1';
-import { articleTopics } from './article-topics.js?v=profiles-1';
-import { createAuthorProfileEditor, publishedAuthorArticles } from './author-profile-editor.js?v=universal-1';
+import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=profiles-2';
+import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=profiles-2';
+import { publisherState, mayEditArticle } from './account-model.js?v=universal-2';
+import { mountAccount } from './account-session.js?v=universal-2';
+import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=profiles-2';
+import { articleTopics } from './article-topics.js?v=profiles-2';
 
 const $ = id => document.getElementById(id);
 const view = $('workspace');
 const repo = 'https://github.com/ilyasferozi121-svg/Ilyasferozi.me';
 const folder = 'M3 5h7l3 3h8v12H3zM3 11h18';
 let tabs, navigation;
-let desk, section, generation = 0, profileEditor, profileDirty = false;
+let desk, section, generation = 0, profileEditor, profileDirty = false, profileRevision = 0;
 function discardProfileChanges() {
   return !profileDirty || window.confirm('Discard your unsaved profile changes? Download a copy first if you need to keep them.');
 }
@@ -237,14 +236,17 @@ function editFields(title,data,fields,save) {
   view.replaceChildren(form);
   $('heading').focus();
 }
-function editProfile(account) {
+async function editProfile(account) {
   if (!discardProfileChanges()) return;
+  const current = desk, version = generation, revision = profileRevision;
+  const { createAuthorProfileEditor, publishedAuthorArticles } = await import('./author-profile-editor.js?v=universal-2');
+  if (desk !== current || generation !== version || (profileRevision !== revision && !discardProfileChanges())) return;
   const {data,sha} = account.profile;
   profileEditor?.dispose();
   const box = panel('Edit author profile');
   box.append(el('p','Review the public preview before queuing these changes. The current profile remains online until publication.'));
   profileEditor = createAuthorProfileEditor({data,autosave:false,requirePhoto:false,photoEditable:false,
-    publishedArticles:publishedAuthorArticles(account.profile.handle),onDirty(value) { profileDirty = value; },
+    publishedArticles:publishedAuthorArticles(account.profile.handle),onDirty(value) { profileDirty = value; if (value) profileRevision++; },
     navigation, editingAuthor:data.name || account.profile.handle, onBack:() => render()});
   profileDirty = false;
   const editor = profileEditor;

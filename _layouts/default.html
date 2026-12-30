@@ -16,10 +16,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/13.5.1/ https://apis.google.com; style-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com{% if page.page_id == 'admin' %} https:{% endif %}; connect-src 'self'{% if page.page_id == 'editorial' or page.page_id == 'admin' %} https://api.github.com{% endif %} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   {% comment %}Firebase website restrictions need the origin. Keep private paths and queries out of Referer.{% endcomment %}
   <meta name="referrer" content="strict-origin">
-  {% if site.data.contributor_firebase %}
+  {% if site.data.contributor_firebase and desk_page %}
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js" crossorigin>
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js" crossorigin>
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js" crossorigin>
   {% endif %}
   {% endif %}
   {% unless page.editor %}
@@ -32,16 +31,14 @@
     gtag('js', new Date());
     gtag('config', 'G-Y63PLDENHK');
   </script>
-  <!-- Microsoft Clarity -->
+  <!-- Microsoft Clarity queue; the shared loader yields before fetching either tracker. -->
 <script type="text/javascript">
-  (function(c,l,a,r,i,t,y){
+  (function(c,a){
     try {
       if (sessionStorage.getItem('ilyas.account.active') || localStorage.getItem('ilyas.account.active')) return;
     } catch { return; }
     c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-    t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-    y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-  })(window, document, "clarity", "script", "zglzw8gn8r");
+  })(window, "clarity");
 </script>
   {% endunless %}
   <meta charset="utf-8">
@@ -53,8 +50,7 @@
   <link rel="canonical" href="{{ site.perspectives_url | default: site.url }}{{ page.url }}">
   {% else %}
   <meta name="theme-color" content="#172b3a">
-  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="{{ '/favicon.ico' | relative_url }}">
-  <link rel="icon" type="image/png" sizes="180x180" href="{{ '/favicon.png' | relative_url }}">
+  <link rel="icon" type="image/png" sizes="48x48" href="{{ '/assets/favicon-48.png' | relative_url }}">
   <link rel="apple-touch-icon" sizes="180x180" href="{{ '/favicon.png' | relative_url }}">
   {% assign search_title = page.seo_title | strip | default: page.title | default: site.title %}
   {% assign search_description = page.seo_description | strip | default: page.description | default: site.description %}
@@ -89,10 +85,14 @@
   {% endif %}
   {% if page.noindex %}<meta name="robots" content="noindex,follow">{% endif %}
   {% assign asset_version = site.time | date: '%s' %}
-  {% unless page.editor %}<script src="{{ '/assets/js/analytics.js' | relative_url }}?v={{ asset_version }}" data-measurement-id="G-Y63PLDENHK" defer></script>{% endunless %}
-  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ asset_version }}">
-  <link rel="stylesheet" href="{{ '/assets/css/interactions.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/assets/css/base.css' | relative_url }}?v={{ asset_version }}">
+  {% if page.page_id == 'home' %}
+  <link rel="stylesheet" href="{{ '/assets/css/home.css' | relative_url }}?v={{ asset_version }}">
+  {% endif %}
   {% if desk_page %}
+  {% if page.page_id == 'account' %}
+  <link rel="preload" href="/assets/perspectives/coast-768.webp" as="image" type="image/webp">
+  {% endif %}
   <link rel="stylesheet" href="{{ '/assets/css/account.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="/assets/perspectives/desk.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/assets/perspectives/masthead.css?v={{ asset_version }}">
@@ -112,12 +112,10 @@
     {% include author-writing-index.html %}
   {% endif %}
   <script src="{{ '/assets/js/interactions.js' | relative_url }}?v={{ asset_version }}" defer></script>
-  {% if page.page_id == 'home' %}<link rel="stylesheet" href="{{ '/assets/css/home-sections.css' | relative_url }}?v={{ asset_version }}"><link rel="stylesheet" href="{{ '/assets/css/profile.css' | relative_url }}?v={{ asset_version }}">{% endif %}
   {% if page.page_id == 'home' %}
-  <link rel="stylesheet" href="{{ '/assets/css/dot-rail.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/assets/js/dot-rail.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
-  {% if page.page_id == 'home' or page.page_id == 'contact' %}<link rel="stylesheet" href="{{ '/assets/css/social-profiles.css' | relative_url }}?v={{ asset_version }}">{% endif %}
+  {% if page.page_id == 'contact' %}<link rel="stylesheet" href="{{ '/assets/css/social-profiles.css' | relative_url }}?v={{ asset_version }}">{% endif %}
   {% if page.contact_form %}
   <link rel="stylesheet" href="{{ '/assets/css/contact.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/assets/js/contact.js' | relative_url }}?v={{ asset_version }}" defer></script>
@@ -127,11 +125,11 @@
   <link rel="stylesheet" href="{{ '/assets/css/article.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/assets/js/article.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
-  {% if page.page_id == 'home' or page.page_id == 'blogs' or page.collection == 'posts' %}
+  {% if content contains 'data-post-thumbnail' %}
   <link rel="stylesheet" href="{{ '/assets/css/post-thumbnails.css' | relative_url }}?v={{ asset_version }}">
   <script src="{{ '/assets/js/post-thumbnails.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
-  {% if page.contributor_desk or page.desk_script == 'administration.js' or page.collection == 'authors' or page.page_id == 'blogs' %}
+  {% if page.contributor_desk or page.desk_script == 'administration.js' or page.collection == 'authors' %}
   <link rel="stylesheet" href="{{ '/assets/css/contributors.css' | relative_url }}?v={{ asset_version }}">
   {% endif %}
   {% if page.contributor_desk or page.desk_script == 'administration.js' %}
@@ -155,6 +153,7 @@
   <script src="{{ '/assets/js/editor-media.js' | relative_url }}?v={{ asset_version }}" defer></script>
   <script type="module" src="{{ '/assets/js/editor.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
+  {% unless page.editor %}<script src="{{ '/assets/js/analytics.js' | relative_url }}?v={{ asset_version }}" data-measurement-id="G-Y63PLDENHK" data-clarity-project="zglzw8gn8r" fetchpriority="low" defer></script>{% endunless %}
 {% if page.url == "/" or page.page_id == "about" %}
 <script type="application/ld+json">
 {

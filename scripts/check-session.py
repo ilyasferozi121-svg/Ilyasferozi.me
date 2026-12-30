@@ -22,7 +22,10 @@ fixtures = {
         const user = {uid:'author', displayName:'A. Writer', emailVerified:true,
           async getIdTokenResult() { return {signInProvider:localStorage.testProvider || 'google.com'}; }};
         export const browserSessionPersistence=sessionStorage, browserLocalPersistence=localStorage;
-        export function initializeAuth(app,{persistence}) {
+        export const browserPopupRedirectResolver={};
+        export function initializeAuth(app,options) {
+          const {persistence}=options;
+          window.testEagerPopupResolver=Boolean(options.popupRedirectResolver);
           return {persistence, currentUser:persistence.signedIn ? user : null,
             authStateReady:()=>new Promise(resolve=>setTimeout(resolve,250))};
         }
@@ -61,10 +64,17 @@ fixtures = {
         export async function setDoc(ref,value) {
           if (ref !== 'deskSubmissions') throw new Error('Unexpected test write');
           if (window.testHoldSubmissionSave) await new Promise(resolve=>{
-            window.testResolveSubmissionSave=()=>{window.testHoldSubmissionSave=false;resolve();};
+            // Signal the test via DOM attributes so polling works under the desk's CSP.
+            document.documentElement.dataset.testSavePending='true';
+            window.testResolveSubmissionSave=()=>{
+              delete document.documentElement.dataset.testSavePending;
+              window.testHoldSubmissionSave=false;
+              resolve();
+            };
           });
           window.testSubmissions ??= [];
           window.testSubmissions.push(value);
+          document.documentElement.dataset.testSubmissions=window.testSubmissions.length;
         }
         export function writeBatch() {
           const writes = new Map();
@@ -155,6 +165,52 @@ def sign_out(page):
     expect(page.locator("main [data-sign-out]")).to_have_count(0)
     panel = open_account_menu(page)
     panel.locator("[data-sign-out]").click()
+
+
+def check_session_loading(browser):
+    """Keep article tools and database initialization out of anonymous sign-in."""
+    context = browser.new_context(viewport={"width": 360, "height": 780})
+    context.route("**/*", serve)
+    page = context.new_page()
+    requested = []
+    page.on("request", lambda request: requested.append(urlsplit(request.url).path))
+    page.goto(site + "/profile/")
+    expect(page.locator("#profile-google")).to_be_enabled()
+    assert any(path.endswith("/firebase-auth.js") for path in requested)
+    assert not any(path.endswith("/firebase-firestore-lite.js") for path in requested)
+    assert not any("/assets/js/writing/" in path or path.endswith("/contributor-data.js") for path in requested)
+    assert page.evaluate("window.testEagerPopupResolver === false")
+    page.locator("#profile-google").click()
+    expect(page.locator("#private-profile")).to_be_visible()
+    assert any(path.endswith("/firebase-firestore-lite.js") for path in requested)
+    # Missing application hints are not proof of logout. Firebase still restores
+    # a valid session and checks its provider and fresh account permissions.
+    page.evaluate("localStorage.removeItem('ilyas.account.active');sessionStorage.removeItem('ilyas.account.active')")
+    page.reload()
+    expect(page.locator("#private-profile")).to_be_visible()
+    context.close()
+
+    context = browser.new_context(viewport={"width": 360, "height": 780})
+    context.route("**/*", serve)
+    page = context.new_page()
+    requested = []
+    page.on("request", lambda request: requested.append(urlsplit(request.url).path))
+    home = "/" if publication else "/perspectives/"
+    page.goto(site + home)
+    expect(page.locator(".account-enter")).to_be_visible()
+    assert not any("/firebasejs/" in path for path in requested)
+    page.evaluate("localStorage.signedIn='yes';localStorage['ilyas.account.active']='1'")
+    requested.clear()
+    page.reload()
+    expect(page.locator(".account-toggle")).to_be_visible()
+    assert not any("/assets/js/writing/" in path or path.endswith(("/contributor-data.js", "/author-profile-data.js")) for path in requested)
+    page.evaluate("delete localStorage.signedIn")
+    page.reload()
+    expect(page.locator(".account-enter")).to_be_visible()
+    expect(page.locator(".account-toggle")).to_be_hidden()
+    assert page.evaluate("!localStorage['ilyas.account.active']")
+    context.close()
+    print("Passed anonymous sign-in loading, missing-hint recovery, remembered public restoration and untrusted hints.")
 
 
 def check_owner_source(page, body):
@@ -361,7 +417,7 @@ def check_contributor_tools(page, room, body):
     expect(room.locator(".room-reader .footnotes")).to_contain_text("Field interviews")
     header.locator("[data-action=preview]").click()
     header.locator("[data-action=save]").click()
-    page.wait_for_function("testSubmissions.length === 2", timeout=5000)
+    expect(page.locator("html")).to_have_attribute("data-test-submissions", "2")
     saved = page.evaluate("testSubmissions[1]")
     assert saved["status"] == "draft" and saved["data"]["body"] == packed
     return body.input_value(), packed
@@ -926,6 +982,7 @@ def check_owner(browser):
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+    check_session_loading(browser)
     check_owner(browser)
     context = browser.new_context(viewport={"width": 360, "height": 780}, service_workers="block")
     context.route("**/*", serve)
@@ -1141,7 +1198,7 @@ with sync_playwright() as playwright:
     expect(page.locator('#account-panel [data-settings-id="admins"], #account-panel [data-settings-id="accounts"]')).to_have_count(0)
     page.evaluate("window.testHoldSubmissionSave=true")
     page.locator('#desk-work textarea[name=bio]').fill("A profile draft retained while using the universal menu.")
-    page.wait_for_function("() => typeof window.testResolveSubmissionSave === 'function'")
+    expect(page.locator("html")).to_have_attribute("data-test-save-pending", "true")
     sign_out(page)
     expect(page.locator('.account-toggle')).to_be_visible()
     expect(page.locator('#desk-status')).to_contain_text(re.compile(r"Wait.*profile save", re.I))

@@ -1,7 +1,7 @@
-import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=profiles-1';
-import { watchAccess } from './desk-access.js?v=profiles-1';
-import { accountFor } from './account-model.js?v=universal-1';
-import { createAccountNavigation } from './settings-navigation.js?v=universal-1';
+import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=profiles-2';
+import { watchAccess } from './desk-access.js?v=profiles-2';
+import { accountFor } from './account-model.js?v=universal-2';
+import { createAccountNavigation } from './settings-navigation.js?v=universal-2';
 import { deskPath, afterSignIn } from './desk-routes.js?v=navigation-1';
 
 const marker = 'ilyas.account.active';

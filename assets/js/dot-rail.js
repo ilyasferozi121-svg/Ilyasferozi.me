@@ -18,57 +18,67 @@
   let sectionObserver;
   let endObserver;
   let frame;
+  let currentFrame;
+  let activeItem;
   let hashFrame;
   let hoveredLink;
   let lastScrollY = window.scrollY;
   let scrollingDown = true;
   let bandBounds;
 
-  function visible(item) {
-    return !item.section.hidden && item.section.getClientRects().length > 0;
+  function sectionBounds() {
+    // Read each rendered section once, before changing any active styles.
+    return items.filter(item => !item.section.hidden).map(item => ({
+      item, bounds: item.section.getBoundingClientRect()
+    })).filter(({ bounds }) => bounds.width > 0 && bounds.height > 0);
   }
 
   function activate(item) {
-    if (!item) return;
-    items.forEach(candidate => {
-      const active = candidate === item;
-      if (active) candidate.link.setAttribute('aria-current', 'true');
-      else candidate.link.removeAttribute('aria-current');
-      candidate.link.classList.toggle('is-active', active);
-    });
+    if (!item || item === activeItem) return;
+    if (activeItem) {
+      activeItem.link.removeAttribute('aria-current');
+      activeItem.link.classList.remove('is-active');
+    }
+    item.link.setAttribute('aria-current', 'true');
+    item.link.classList.add('is-active');
+    activeItem = item;
   }
 
-  function updateCurrent() {
+  function updateCurrent(available) {
+    currentFrame = null;
     if (!desktop.matches) return;
-    const available = items.filter(visible);
+    available ||= sectionBounds();
     if (!available.length) return;
     const height = window.innerHeight;
-    if (window.scrollY !== lastScrollY) scrollingDown = window.scrollY > lastScrollY;
-    lastScrollY = window.scrollY;
+    const distance = window.scrollY;
+    if (distance !== lastScrollY) scrollingDown = distance > lastScrollY;
+    lastScrollY = distance;
 
     // A short final section may never reach the middle band on a tall screen.
-    if (end && window.scrollY > 0 && document.documentElement.scrollHeight > height + 1) {
+    if (end && distance > 0 && document.documentElement.scrollHeight > height + 1) {
       const bounds = end.getBoundingClientRect();
       if (bounds.top >= 0 && bounds.top <= height && bounds.bottom > 0) {
-        activate(available[available.length - 1]);
+        activate(available[available.length - 1].item);
         return;
       }
     }
 
     const bandTop = bandBounds?.top ?? height * 0.4;
     const bandBottom = bandBounds?.bottom ?? height * 0.55;
-    const inBand = available.filter(item => {
-      const bounds = item.section.getBoundingClientRect();
-      return bounds.bottom >= bandTop && bounds.top <= bandBottom;
-    });
+    const inBand = available.filter(({ bounds }) => bounds.bottom >= bandTop && bounds.top <= bandBottom);
     if (inBand.length) {
-      activate(scrollingDown ? inBand[inBand.length - 1] : inBand[0]);
+      activate((scrollingDown ? inBand[inBand.length - 1] : inBand[0]).item);
       return;
     }
 
     // Keep the preceding section selected through the space between cards.
     const marker = height * 0.475;
-    activate(available.filter(item => item.section.getBoundingClientRect().top <= marker).pop() || available[0]);
+    activate((available.filter(({ bounds }) => bounds.top <= marker).pop() || available[0]).item);
+  }
+
+  function scheduleCurrent() {
+    if (!desktop.matches || currentFrame) return;
+    currentFrame = window.requestAnimationFrame(() => updateCurrent());
   }
 
   function disconnect() {
@@ -80,30 +90,32 @@
 
   function observeSections() {
     frame = null;
+    if (currentFrame) window.cancelAnimationFrame(currentFrame);
+    currentFrame = null;
     disconnect();
     bandBounds = null;
     if (!desktop.matches) return;
     lastScrollY = window.scrollY;
-    updateCurrent();
+    const available = sectionBounds();
+    updateCurrent(available);
     if (!('IntersectionObserver' in window)) return;
 
     sectionObserver = new IntersectionObserver(entries => {
       bandBounds = entries[0]?.rootBounds || bandBounds;
-      updateCurrent();
+      scheduleCurrent();
     }, {
       rootMargin: '-40% 0px -45% 0px',
       threshold: 0
     });
-    items.filter(visible).forEach(item => sectionObserver.observe(item.section));
+    available.forEach(({ item }) => sectionObserver.observe(item.section));
     if (end) {
-      endObserver = new IntersectionObserver(updateCurrent, { threshold: 0 });
+      endObserver = new IntersectionObserver(scheduleCurrent, { threshold: 0 });
       endObserver.observe(end);
     }
   }
 
   function scheduleObservation() {
-    if (frame) window.cancelAnimationFrame(frame);
-    frame = window.requestAnimationFrame(observeSections);
+    if (!frame) frame = window.requestAnimationFrame(observeSections);
   }
 
   function itemForTarget(target) {

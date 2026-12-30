@@ -1,13 +1,11 @@
-import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=profiles-1';
-import { friendlyGoogleError } from './contributor-firebase.js?v=profiles-1';
-import { read } from './desk-access.js?v=profiles-1';
-import { mountAccount } from './account-session.js?v=universal-1';
+import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=profiles-2';
+import { friendlyGoogleError } from './contributor-firebase.js?v=profiles-2';
+import { read } from './desk-access.js?v=profiles-2';
+import { mountAccount } from './account-session.js?v=universal-2';
 import { writingSteps } from './writing-steps.js?v=1';
-import { articleTopics } from './article-topics.js?v=profiles-1';
-import { labels } from './account-model.js?v=universal-1';
-import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=profiles-1';
-import { articleBody, unpackPictures, packPictures } from './writing/markdown.js?v=3';
-import { createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles } from './author-profile-editor.js?v=universal-1';
+import { articleTopics } from './article-topics.js?v=profiles-2';
+import { labels } from './account-model.js?v=universal-2';
+import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=profiles-2';
 
 const byId = id => document.getElementById(id);
 const entry = byId('entry');
@@ -54,6 +52,8 @@ let busy = false;
 let dirty = false;
 let closeRoom;
 let profileEditor, navigation;
+let articleBody, unpackPictures, packPictures;
+let createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles;
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -407,7 +407,7 @@ function show(item) {
         if (busy || !desk) return;
         const current = desk;
         try {
-          const { openWritingRoom } = await import('./writing-room.js?v=8');
+          const { openWritingRoom } = await import('./writing-room.js?v=9');
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = 'Saved to your account';
           let saved = false;
@@ -719,7 +719,12 @@ mountAccount({
     personalDesk = account.admin && account.author ? current.authorView() : current;
     const target = location.hash;
     const next = deskFor(target);
-    const [settings, items] = await Promise.all([read(current,'deskSystem','settings'), next.items()]);
+    const [settings, items, articleTools, profileTools] = await Promise.all([
+      read(current,'deskSystem','settings'), next.items(), import('./writing/markdown.js?v=4'),
+      import('./author-profile-editor.js?v=universal-2')
+    ]);
+    ({articleBody, unpackPictures, packPictures} = articleTools);
+    ({createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles} = profileTools);
     if (current !== signedInDesk) return;
     personalDesk.settings = current.settings = settings;
     showDesk(next,items,target);

@@ -7,6 +7,8 @@
     {% include story-tags.html post=include.post %}
   </div>
   {% if include.post.cover_image and include.post.cover_image != '' %}
-    <img src="{{ include.post.cover_image | escape }}" alt="{{ include.post.cover_alt | escape }}" loading="lazy" width="200" height="135">
+    <img src="{{ include.post.cover_image | escape }}" alt="{{ include.post.cover_alt | escape }}"
+      {% if include.post.cover_srcset and include.post.cover_srcset != '' %}srcset="{{ include.post.cover_srcset | escape }}" sizes="(max-width: 740px) 90vw, 200px"{% endif %}
+      loading="lazy" decoding="async" width="200" height="135">
   {% endif %}
 </article>

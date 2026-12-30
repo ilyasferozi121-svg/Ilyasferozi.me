@@ -61,9 +61,9 @@ Run `node scripts/check-authoring.cjs` for the dependency-free authoring-helper 
 
 ## Loading performance
 
-The hero uses responsive WebP sources and the header uses a small, high-density portrait. Initial page headings remain visible while below-fold content retains scroll animations. Article images receive native loading hints during Jekyll rendering. Analytics keeps its existing queue and measurement ID, with its library requested during an idle period after parsing; it remains excluded from `/write/`.
+Both homepages use responsive images. Jekyll combines shared and homepage styles, and portfolio tracking yields to rendering. The sign-in page restores Firebase Auth independently of the database and writing tools.
 
-See [the performance review](docs/PERFORMANCE.md) and [measured results](docs/performance-results-2026-11-19.json) for the controlled mobile comparison, verification, and hosting/cache limitations. No production package dependencies or additional build service were added.
+See the [performance plan, measurements and test commands](docs/PERFORMANCE.md) for the portfolio, Perspectives and sign-in page. The [November Lighthouse results](docs/performance-results-2026-11-19.json) use a different test setup.
 
 ## Edit and publish
 

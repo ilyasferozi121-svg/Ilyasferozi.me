@@ -3,11 +3,39 @@ import assert from 'node:assert/strict';
 import { deskPath, afterSignIn } from '../assets/js/desk-routes.js';
 import { mayEditArticle, accountFor, articleGroups, accountDestinations } from '../assets/js/account-model.js';
 import { photo } from './photo-fixture.mjs';
+import { validJpeg, jpegPrefix, pictureLimit } from '../assets/js/account-data.js?v=auth-1';
+import { validJpeg as articleJpeg, jpegPrefix as articlePrefix, pictureLimit as articleLimit } from '../assets/js/writing/markdown.js';
+import { GoogleDesk } from '../assets/js/contributor-firebase.js';
 
 const googlePhoto = 'https://lh3.googleusercontent.com/a/example';
 const member = { login:'Sara', photo:googlePhoto, owner:false, admin:false };
 const approvedProfile = { handle:'sara-khan', data:{ name:'Sara Khan', photo } };
 const urls = account => accountDestinations(account).map(item => item.href);
+
+test('lightweight portrait validation stays consistent with the bundled article validator', () => {
+  assert.equal(jpegPrefix,articlePrefix);
+  assert.equal(pictureLimit,articleLimit);
+  for (const value of [photo, photo.slice(0,-4), photo.repeat(20), '<svg/>', 'abc', null, 'https://example.org/image.jpg']) {
+    for (const limit of [20000,pictureLimit]) for (const squareOnly of [true,false])
+      assert.equal(validJpeg(value,limit,squareOnly),articleJpeg(value,limit,squareOnly));
+  }
+});
+
+test('a database-load failure does not finish sign-in while the Google popup is pending', async () => {
+  let finishPopup;
+  const failure = new Error('Database module unavailable');
+  const desk = new GoogleDesk({
+    signIn:() => new Promise(resolve => {finishPopup = resolve;}),
+    async loadStore() {throw failure;}
+  },{});
+  let settled = false;
+  const attempt = desk.signIn().catch(error => {settled = true; assert.equal(error,failure);});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(settled,false);
+  finishPopup({uid:'writer'});
+  await attempt;
+  assert.equal(settled,true);
+});
 
 test('only approved contributors get author links and the published picture', () => {
   const applicant = accountFor({ user:member, unified:true });

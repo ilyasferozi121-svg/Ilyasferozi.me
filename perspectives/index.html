@@ -18,15 +18,21 @@ title: Perspectives
       <a class="action" href="{{ lead.url }}">Read article {% include p-icon.html %}</a>
     {% else %}
       <p class="label">From the editor</p>
-      <h1>Independent <em>voices</em> on international affairs, politics and society.</h1>
+      <h1>Independent <em>voices</em> <span class="lead-phrase">on international</span> affairs, politics and society.</h1>
       <p class="credit">Founded and edited by <a href="{{ site.url }}/about/">Mohammad Ilyas</a></p>
       <a class="action" href="{{ journal }}/publish/">{{ site.data.perspectives.publish_label }} {% include p-icon.html %}</a>
     {% endif %}
   </div>
+  {% assign lead_sizes = '(max-width: 740px) 90vw, (max-width: 1348px) 45.24vw, 610px' %}
   {% if lead.cover_image and lead.cover_image != '' %}
-    <img src="{{ lead.cover_image | escape }}" alt="{{ lead.cover_alt | escape }}" fetchpriority="high">
+    <img src="{{ lead.cover_image | escape }}" alt="{{ lead.cover_alt | escape }}"
+      {% if lead.cover_srcset and lead.cover_srcset != '' %}srcset="{{ lead.cover_srcset | escape }}" sizes="{{ lead_sizes }}"{% endif %}
+      fetchpriority="high">
   {% else %}
-    <img src="/assets/perspectives/coast.webp" alt="Illustration of a sailing boat off the Makran coast at sunset" width="1500" height="1080" fetchpriority="high">
+    <img src="/assets/perspectives/coast-768.webp"
+      srcset="/assets/perspectives/coast-480.webp 480w, /assets/perspectives/coast-768.webp 768w, /assets/perspectives/coast-1100.webp 1100w"
+      sizes="{{ lead_sizes }}"
+      alt="Illustration of a sailing boat off the Makran coast at sunset" width="1500" height="1080" fetchpriority="high">
   {% endif %}
 </section>
 {% if guest_posts.size > 1 %}
