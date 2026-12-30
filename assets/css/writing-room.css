@@ -40,8 +40,8 @@ html:has(.writing-room[open]), body:has(.writing-room[open]) { overflow:hidden; 
 .room-main { display:flex; min-height:0; flex:1; }
 .room-side { flex:none; width:clamp(239px,19vw,300px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; background:var(--room-paper); border-right:1px solid var(--line); display:flex; flex-direction:column; }
 .room-right { width:clamp(288px,22vw,346px); border-right:none; border-left:1px solid var(--line); }
-.room-tabs { display:flex; position:sticky; top:0; z-index:1; padding:0 20px; align-items:center; min-height:57px; gap:21px; border-bottom:1px solid var(--line); background:inherit; }
-.room-tabs button { padding:4px 0 2px; min-height:57px; border-radius:0; border-bottom:3px solid transparent; margin-bottom:-1px; color:var(--muted); }
+.room-tabs { display:flex; position:sticky; top:0; z-index:1; padding:0 12px; align-items:center; min-height:57px; gap:12px; border-bottom:1px solid var(--line); background:inherit; }
+.room-tabs button { flex:none; white-space:nowrap; padding:4px 0 2px; min-height:57px; border-radius:0; border-bottom:3px solid transparent; margin-bottom:-1px; color:var(--muted); }
 .room-tabs button[aria-pressed=true] { background:none; font-weight:730; border-bottom-color:var(--teal); }
 .room-tabs [data-action=close], .room-aside-title [data-action=close] { margin-left:auto; min-width:28px; }
 .room-tabs svg, .room-list svg { width:17px; }
@@ -185,7 +185,6 @@ html:has(.writing-room[open]), body:has(.writing-room[open]) { overflow:hidden; 
   .room-tools select { width:122px; }
   .room-header { padding-inline:14px; gap:3px; }
   .room-identity { margin-inline:10px; }
-  .room-tabs { gap:15px; padding-inline:14px; }
   .room-scroller { padding-inline:48px; }
   .room-side .room-details { padding-inline:15px; }
 }

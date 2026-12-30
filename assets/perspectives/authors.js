@@ -86,8 +86,16 @@ export function enhanceWriting(root) {
     page = 1;
     render();
   });
-  previous.addEventListener('click', () => { page--; render(); list.scrollIntoView({block:'start'}); });
-  next.addEventListener('click', () => { page++; render(); list.scrollIntoView({block:'start'}); });
+  function changePage(direction) {
+    page += direction;
+    render();
+    // Move keyboard/screen-reader reading order to the new content as well as
+    // the viewport; keeping focus on the old paging button skips that content.
+    list.querySelector('[data-author-article]:not([hidden]) h3 a')?.focus({preventScroll:true});
+    list.scrollIntoView({block:'start'});
+  }
+  previous.addEventListener('click', () => changePage(-1));
+  next.addEventListener('click', () => changePage(1));
   form.hidden = false;
   render();
 }
@@ -127,7 +135,25 @@ export function enhanceDirectory(root) {
   render();
 }
 
+export function enhanceProfileNavigation(nav) {
+  const active = nav.querySelector('[aria-current="page"]');
+  if (!active) return;
+  function showCurrent() {
+    if (nav.scrollWidth <= nav.clientWidth) return;
+    const bounds = nav.getBoundingClientRect();
+    const selected = active.getBoundingClientRect();
+    if (selected.left < bounds.left) nav.scrollLeft += selected.left - bounds.left - 8;
+    else if (selected.right > bounds.right) nav.scrollLeft += selected.right - bounds.right + 8;
+  }
+  // Adjust only the local tab strip; scrollIntoView would move the entire
+  // profile past its introduction on first arrival.
+  requestAnimationFrame(showCurrent);
+  document.fonts?.ready.then(showCurrent);
+  window.addEventListener('resize', showCurrent, {passive:true});
+}
+
 if (typeof document !== 'undefined') {
+  document.querySelectorAll('.author-tabs').forEach(enhanceProfileNavigation);
   document.querySelectorAll('[data-author-writing]').forEach(enhanceWriting);
   document.querySelectorAll('[data-author-directory]').forEach(enhanceDirectory);
 }

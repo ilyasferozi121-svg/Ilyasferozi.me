@@ -206,7 +206,8 @@ export function publishedAuthorArticles(handle) {
 }
 
 export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSave, onSection = () => {}, photoEditable = true,
-  autosave = true, requirePhoto = true, publishedArticles = [], navigation, editingAuthor, onBack }) {
+  autosave = true, requirePhoto = true, publishedArticles = [], navigation, editingAuthor, onBack,
+  publicationNotice = 'Changes stay private until you submit them for review.' }) {
   const form = element('form', '', 'desk-form author-profile-editor');
   form.method = 'post';
   form.noValidate = true;
@@ -215,7 +216,7 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   const source = clone(data);
   let active = 'basics', revision = 0, savedRevision = 0, timer, inFlight, disposed = false, blocked = false;
   const heading = element('div', '', 'author-profile-editor-heading');
-  const saveStatus = element('p', 'Changes stay private until you submit them for review.', 'author-profile-save-status');
+  const saveStatus = element('p', publicationNotice, 'author-profile-save-status');
   saveStatus.setAttribute('role', 'status');
   saveStatus.setAttribute('aria-live', 'polite');
   const previewToggle = control('Preview public profile', () => {
@@ -233,7 +234,7 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   preview.hidden = true;
   preview.setAttribute('aria-label', 'Public profile preview');
   const previewBody = element('div');
-  preview.append(element('h3', 'Public profile preview'), element('p', 'Only public details appear here. Your changes will become public after approval.', 'desk-note'), previewBody);
+  preview.append(element('h3', 'Public profile preview'), element('p', 'Only details marked public appear here.', 'desk-note'), previewBody);
   const feedback = element('p', '', 'author-profile-error');
   feedback.setAttribute('role', 'alert');
   feedback.hidden = true;

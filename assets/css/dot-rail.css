@@ -7,7 +7,7 @@
   --tooltip-text: var(--paper, #f8f6f1);
   --current-label-bg: var(--paper, #f8f6f1);
   position: fixed;
-  z-index: 40;
+  z-index: 16;
   top: 50%;
   right: 1.5rem;
   display: flex;
@@ -120,7 +120,12 @@
   --current-label-bg: #173b3e;
 }
 
-@media (min-width: 1025px) {
+/* Use the normal page margins and keep section names available on hover and focus. */
+@media (min-width: 1025px) and (max-width: 1399px) {
+  .page-home .dot-rail { right: 4px; }
+  .page-home .dot-rail-link[aria-current="true"]:not(:hover):not(:focus-visible) .dot-rail-label { opacity: 0; pointer-events: none; }
+}
+@media (min-width: 1400px) {
   /* Reserve room for the persistent name while retaining the wide-screen center. */
   .page-home main > .wrap {
     width: min(1120px, calc(100% - 208px));
@@ -129,7 +134,7 @@
   }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1024px), (max-height: 500px) {
   .page-home .dot-rail { display: none; }
 }
 
