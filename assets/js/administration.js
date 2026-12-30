@@ -239,13 +239,14 @@ function editFields(title,data,fields,save) {
 async function editProfile(account) {
   if (!discardProfileChanges()) return;
   const current = desk, version = generation, revision = profileRevision;
-  const { createAuthorProfileEditor, publishedAuthorArticles } = await import('./author-profile-editor.js?v=universal-2');
+  const { createAuthorProfileEditor, publishedAuthorArticles } = await import('./author-profile-editor.js?v=universal-3');
   if (desk !== current || generation !== version || (profileRevision !== revision && !discardProfileChanges())) return;
   const {data,sha} = account.profile;
   profileEditor?.dispose();
-  const box = panel('Edit author profile');
+  const box = panel('Profile details');
   box.append(el('p','Review the public preview before queuing these changes. The current profile remains online until publication.'));
   profileEditor = createAuthorProfileEditor({data,autosave:false,requirePhoto:false,photoEditable:false,
+    publicationNotice:'Changes stay in this form until you queue them for publication.',
     publishedArticles:publishedAuthorArticles(account.profile.handle),onDirty(value) { profileDirty = value; if (value) profileRevision++; },
     navigation, editingAuthor:data.name || account.profile.handle, onBack:() => render()});
   profileDirty = false;

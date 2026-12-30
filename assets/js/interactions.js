@@ -104,6 +104,27 @@
     }
   }
 
+  // Keep the full text for large screens, print and readers without scripts.
+  for (const card of document.querySelectorAll('.home-section:not(.home-blogs):not(.home-contact)')) {
+    const index = card.querySelector('.card-index');
+    const body = card.querySelector('.home-section-body');
+    const toggle = document.createElement('button');
+    body.id = card.id + '-preview';
+    toggle.type = 'button';
+    toggle.className = 'preview-toggle';
+    toggle.textContent = 'Details';
+    toggle.setAttribute('aria-label', 'Details for ' + index.textContent.split('/').pop().trim());
+    toggle.setAttribute('aria-controls', body.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.addEventListener('click', () => {
+      const folded = card.classList.toggle('is-folded');
+      toggle.setAttribute('aria-expanded', String(!folded));
+      invalidateScrollMetrics();
+    });
+    card.classList.add('is-folded');
+    index.after(toggle);
+  }
+
   const filters = document.querySelector('.portfolio-filters');
   if (filters) {
     const buttons = [...filters.querySelectorAll('[data-filter]')];

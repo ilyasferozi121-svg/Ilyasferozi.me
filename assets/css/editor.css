@@ -325,7 +325,8 @@
 
 @media (max-width: 560px) {
   .writer-field select { font-size:1rem; }
-  .editor-toolbar button { min-height:42px; }
+  .editor-toolbar { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .editor-toolbar button { min-height:44px; }
   .writer-insert-panel { padding:16px 14px; }
   .writer-insert-panel .actions { display:grid; grid-template-columns:minmax(0,1fr) auto; }
   .writer-insert-panel .actions button { padding-inline:10px; }

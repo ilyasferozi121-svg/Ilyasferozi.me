@@ -43,9 +43,10 @@ function icon(key) {
   return svg;
 }
 
-function card(title, tools) {
+function card(title, tools, description = '') {
   const box = el('section','','profile-card');
   box.append(el('h2',title));
+  if (description) box.append(el('p',description,'profile-card-description'));
   for (const [label,url,symbol] of tools.filter(Boolean)) {
     const item = link('',url,'profile-tool');
     item.append(icon(symbol),el('span',label));
@@ -55,6 +56,10 @@ function card(title, tools) {
 }
 function metric(label, value, url) {
   const item = link('',url,'profile-count');
+  if (label === 'Publisher') {
+    item.classList.add('profile-count-status');
+    item.dataset.state = String(value).toLowerCase().replaceAll(' ','-');
+  }
   item.append(el('strong',String(value)),el('span',label));
   return item;
 }
@@ -62,7 +67,7 @@ function identity(account) {
   const head = el('header','','profile-identity');
   const photo = el('div','','account-avatar');
   avatar(photo,account);
-  const info = el('div');
+  const info = el('div','','profile-identity-copy');
   info.append(el('span',account.role,'profile-role'),el('h1',account.name));
   const data = account.profile?.data;
   const subtitle = [data?.headline,data?.institution].filter(Boolean).join(' · ');
@@ -88,18 +93,18 @@ function staffCards(owner) {
     owner && card('My Portfolio', [
       ...writing, ['My Writing','/admin/#articles','book'],
       ['Preview portfolio','https://ilyasferozi.me/','user']
-    ]),
+    ],'Your personal writing and public website.'),
     card('Perspectives', [
       !owner && ['Editorial drafts and backups','/write/#drafts','folder'],
       ['Profile requests','/contribute/#applications','team'],['Review inbox','/contribute/#review','inbox'],
       ['Guest articles','/admin/#guest-articles','book'],['Authors','/admin/#authors','pen']
-    ]),
+    ],'Review writing and support contributors.'),
     card('Administration', [
       ['Dashboard','/admin/','dashboard'],[owner ? 'Publishing queue' : 'My publishing queue','/admin/#queue','queue'],
       ['User accounts','/admin/#accounts','team'],owner && ['Administrators','/admin/#admins','shield'],
       ['Settings','/admin/#settings','settings'],['Activity log','/admin/#activity','log'],
       ['Account security','/admin/?security#settings','shield']
-    ])
+    ],'Access, publishing and site settings.')
   ].filter(Boolean);
 }
 
@@ -109,13 +114,13 @@ function authorCards(account, request) {
     card(account.admin ? 'My contributions' : 'My writing at Perspectives', [
       ['My drafts','#drafts','folder'],['Submitted articles','#submissions','send'],
       ['Published articles','#published','book'],['Editorial feedback','#feedback','note']
-    ]),
+    ],'Drafts, published work and editorial feedback.'),
     card('Author profile', [
       [locked ? 'View profile request' : 'Edit profile','/contribute/#profile','user'],
       !locked && ['Change profile picture','/contribute/#photo','camera'],
       account.admin ? ['New submission','/contribute/#new','pen'] :
         ['Account security','https://myaccount.google.com/security','shield']
-    ])
+    ],'Your introduction to readers and editors.')
   ];
 }
 
@@ -147,7 +152,19 @@ function writingList(group, groups, published) {
   section.tabIndex = -1;
   const [title,items,empty] = views[group];
   section.append(el('h2',title));
-  if (!items.length) section.append(el('p',empty));
+  if (!items.length) {
+    const messages = {
+      drafts:'Start an article and save a draft to return to it here.',
+      submissions:'Articles you send to the editors will appear here.',
+      published:'Your articles will appear here after publication.',
+      feedback:'An editor’s comments and decisions will appear here.'
+    };
+    const state = el('div','','profile-empty');
+    state.append(icon(group === 'drafts' ? 'folder' : group === 'published' ? 'book' : 'inbox'),
+      el('strong',empty),el('p',messages[group]));
+    if (group === 'drafts') state.append(link('New article','/contribute/#new','btn secondary'));
+    section.append(state);
+  }
   for (const item of items) {
     if (group === 'published') {
       section.append(link(item.textContent,item.href,'profile-tool'));
@@ -180,9 +197,10 @@ async function render(desk, account) {
     ]);
     if (current !== desk) return;
     const request = items.find(row => row.kind === 'profile');
+    let editorialCards = [];
     if (account.admin) {
       if (account.owner) cards.classList.add('owner-tools');
-      cards.append(...staffCards(account.owner));
+      editorialCards = staffCards(account.owner);
       stats.append(metric('Guest articles',articles.filter(a=>a.dataset.section === 'guest-articles').length,'/admin/#guest-articles'));
       const pending = desk.store.query(desk.store.collection(desk.db,'deskSubmissions'), desk.store.where('status','==','pending'));
       const inbox = metric('Awaiting review','…','/contribute/#review');
@@ -193,7 +211,7 @@ async function render(desk, account) {
       stats.append(metric('Publisher',publisherState(desk.publisherStatus),'/admin/#queue'));
     }
     if (account.author) {
-      if (account.admin) content.push(el('p','Your own articles and profile changes go to another editor for review.'));
+      if (account.admin) content.splice(2,0,el('p','Your own articles and profile changes go to another editor for review.','profile-context-note'));
       const published = articles.filter(a => a.dataset.author === account.profile.handle);
       const groups = articleGroups(items);
       if (!account.admin) stats.append(metric('Drafts',groups.drafts.length,'#drafts'),
@@ -221,6 +239,7 @@ async function render(desk, account) {
         ['Contact the editor','https://ilyasferozi.me/contact/','note']
       ]));
     }
+    cards.append(...editorialCards);
   }
   page.replaceChildren(...content);
   page.hidden = false;

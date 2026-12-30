@@ -26,6 +26,7 @@
   }
 
   let widget, token = '', lastSubmission;
+  const hint = document.querySelector('#verification-status');
   const verification = document.querySelector('#contact-verification');
   const retry = document.createElement('button');
   retry.type = 'button';
@@ -40,7 +41,12 @@
     verification.hidden = !verification.childElementCount;
     retry.hidden = false;
     // Never surface raw exceptions, the site key, a visitor's message or a token.
-    showStatus(reason + ' Retry verification or use the LinkedIn link above.', 'error');
+    hint.classList.add('is-error');
+    hint.textContent = reason + ' Retry verification or ';
+    const fallback = document.querySelector('.contact-option[href*="linkedin.com"]').cloneNode(false);
+    fallback.removeAttribute('class');
+    fallback.textContent = 'contact me on LinkedIn';
+    hint.append(fallback, '.');
   }
 
   function loadTurnstile() {
@@ -73,17 +79,18 @@
       try { window.turnstile.remove(widget); } catch { verification.replaceChildren(); }
       widget = undefined;
     }
-    showStatus('Loading verification…', 'pending');
+    hint.classList.remove('is-error');
+    hint.textContent = 'Loading verification…';
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     let sitekey;
     try {
       const response = await fetch(form.action, {credentials:'omit', signal:controller.signal});
-      if (!response.ok) return verificationError('The contact service returned HTTP ' + response.status + '.');
+      if (!response.ok) return verificationError('The contact service is temporarily unavailable.');
       const config = await response.json().catch(() => null);
       sitekey = typeof config?.sitekey === 'string' ? config.sitekey.trim() : '';
       if (!/^[a-zA-Z0-9_-]+$/.test(sitekey)) {
-        return verificationError('The contact service returned invalid verification settings.');
+        return verificationError('Verification is temporarily unavailable.');
       }
     } catch {
       return verificationError('This page could not reach the contact service.');
@@ -94,9 +101,9 @@
     try {
       await loadTurnstile();
     } catch {
-      return verificationError('The Cloudflare verification script could not load.');
+      return verificationError('Verification couldn’t load.');
     }
-    status.hidden = true;
+    hint.textContent = 'Please verify that you’re human before sending.';
     try {
       widget = window.turnstile.render(verification, {
         sitekey, action:'contact', size:'compact', 'response-field':false,
@@ -104,23 +111,18 @@
           token = value;
           retry.hidden = true;
           button.disabled = sending || !token;
-          if (!sending && !lastSubmission && status.classList.contains('is-error')) status.hidden = true;
+          hint.classList.remove('is-error');
+          hint.textContent = 'Verification complete.';
         },
         'expired-callback'() {
-          token = '';
-          button.disabled = true;
-          retry.hidden = false;
+          if (!sending) verificationError('Verification expired.');
         },
-        'error-callback'(code) {
-          if (sending) return;
-          const detail = /^\d{6}$/.test(String(code)) ? ' (' + code + ')' : '';
-          verificationError('Cloudflare verification failed' + detail + '.');
+        'error-callback'() {
+          if (!sending) verificationError('Verification failed.');
         }
       });
-    } catch (error) {
-      verificationError(/sitekey/i.test(error?.message || '')
-        ? 'Cloudflare could not use the configured site key.'
-        : 'The Cloudflare verification widget could not start.');
+    } catch {
+      verificationError('Verification couldn’t start.');
     }
   }
 
@@ -163,14 +165,14 @@
       lastSubmission = null;
       showStatus('Thank you. Your message was accepted for delivery.', 'success');
     } catch {
-      showStatus('We couldn’t confirm that your message was sent. Your text is still here—please complete the verification again and retry, or use the LinkedIn link above.', 'error');
+      showStatus('We couldn’t confirm that your message was sent. Your message is still here. Verify again and retry.', 'error');
     } finally {
       clearTimeout(timeout);
       token = '';
       setSending(false);
+      hint.textContent = 'Please verify that you’re human before sending.';
       try { window.turnstile.reset(widget); } catch {
-        if (lastSubmission) verificationError('Your message was not confirmed. Your text is still here.');
-        else retry.hidden = false;
+        verificationError('Verification couldn’t restart.');
       }
     }
   });

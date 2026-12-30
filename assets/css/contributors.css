@@ -31,6 +31,7 @@
 .desk-panel p { color: var(--muted); }
 .desk label { display: block; color: var(--ink); font-weight: 650; font-size: .9rem; margin: 18px 0 8px; }
 .desk input, .desk textarea { display: block; width: 100%; margin: 6px 0 0; padding: 11px 13px; background: var(--white); border: 1px solid #a4b3b1; color: var(--ink); font: 400 1rem/1.55 var(--sans); border-radius: 4px; resize: vertical; }
+.desk :is(input,textarea,select,button,a,summary):focus-visible { outline:2px solid var(--teal); outline-offset:3px; }
 .desk textarea[name="body"], .desk-reading { font: 400 1.15rem/1.75 var(--serif); }
 .desk-reading { white-space: pre-wrap; }
 .desk .desk-note, .desk details { display: block; font-size: .83rem; font-weight: 400; color: var(--muted); }
@@ -166,17 +167,18 @@
 }
 .desk-composing .desk-item { margin:0; }
 .desk-action, .desk-composing #desk-refresh {
+  display:inline-flex; align-items:center; min-height:44px;
   border:0; padding:6px 0; background:none; cursor:pointer; color:var(--teal);
   font:600 .86rem/1.35 var(--sans); text-underline-offset:4px;
 }
 .desk-action:hover, .desk-action[aria-expanded=true], .desk-composing #desk-refresh:hover { text-decoration:underline; }
-.desk-composing #desk-refresh { color:var(--muted); flex:none; min-height:36px; }
+.desk-composing #desk-refresh { color:var(--muted); flex:none; }
 .desk-composing .writing-progress { scroll-margin-top:16px; margin-bottom:15px; }
 .desk-composing .writing-footer { margin-top:18px; }
 .desk-composing .desk-article-head { margin:0 0 12px; gap:8px; }
 .desk-word-count { color:var(--muted); font-size:.83rem; font-variant-numeric:tabular-nums; }
 .desk-composing .desk-write .open-room {
-  min-height:38px; padding:8px 13px; font-size:.82rem; background:#fff;
+  min-height:44px; padding:8px 13px; font-size:.82rem; background:#fff;
   color:var(--teal); border:1px solid #b2c8c1;
 }
 .desk-composing .desk-write .open-room:hover { background:#eff4f2; }
@@ -207,6 +209,7 @@
 .desk-submission p { margin-bottom:0; grid-column:1; }
 .desk-submission .btn { grid-area:1/2/3; }
 @media (max-width:560px) {
+  .article-topics :is(.topic-picked, .topic-options) button { min-height:44px; }
   .desk:has(.desk-composing) { padding-top:12px; }
   .desk-composing .desk-toolbar h1 { flex-basis:100%; }
   .desk-composing .desk-toolbar .actions { gap:15px; }

@@ -1,10 +1,10 @@
 # Mohammad Ilyas — Academic Portfolio
 
-The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each navigation item has its own page. Shared layouts, styles, and navigation keep the design consistent, including the mobile three-dot menu and compact footer. Interactive research themes, portfolio filters, scroll reveals, and subtle hover effects add motion without changing the content. Visitors who prefer reduced motion receive a still experience. The homepage profile uses the original supplied headshot without image regeneration or color changes.
+The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each navigation item has its own page. Shared layouts, styles, and navigation keep the design consistent, including the labeled mobile menu and compact footer. Interactive research themes, portfolio filters, scroll reveals, and subtle hover effects add motion without changing the content. Visitors who prefer reduced motion receive a still experience. The homepage profile uses the original supplied headshot without image regeneration or color changes.
 
 ## Pages
 
-- `/` — home, with separate bordered section cards and More links
+- `/` — home, with research themes, section summaries and links to the full pages
 - `/about/`, `/research/`, `/education/`, `/experience/`, `/training/`, `/skills/`
 - `/blogs/` — My Writing, the owner’s personal articles
 - `/perspectives/` — [Perspectives, independent authors and subdomain setup](docs/PERSPECTIVES.md)
@@ -19,7 +19,9 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 
 ## Homepage section navigation
 
-The homepage includes a desktop dot rail linking nine sections, from Overview to Contact. Its markup is in `_includes/dot-rail.html`, section labels are in `_data/home_sections.yml`, and its styles and IntersectionObserver behavior are in `assets/css/dot-rail.css` and `assets/js/dot-rail.js`. Hover or focus a dot to read its label; the current section is marked with `aria-current`. The rail is hidden at viewport widths of 1024px and below and when printing. Reduced-motion preferences disable its animations and smooth scrolling.
+On screens up to 900px wide, **Details** opens each academic and professional summary in place. The adjacent link opens the full page. See the [UX review, screenshots and regression checks](docs/UX-REVIEW.md).
+
+The homepage includes a desktop dot rail linking nine sections, from Overview to Contact. Its markup is in `_includes/dot-rail.html`, section labels are in `_data/home_sections.yml`, and its styles and IntersectionObserver behavior are in `assets/css/dot-rail.css` and `assets/js/dot-rail.js`. Hover or focus a dot to read its label; the current section is marked with `aria-current`. The rail is hidden at widths up to 1024px, heights up to 500px and when printing. Reduced-motion preferences disable its animations and smooth scrolling.
 
 The `sec-01`–`sec-09` anchors match the rail, while existing homepage anchors such as `#about` and `#research` remain available. Selecting a filtered-out section restores the full portfolio before navigating to it.
 

@@ -176,6 +176,8 @@ def check_session_loading(browser):
     page.on("request", lambda request: requested.append(urlsplit(request.url).path))
     page.goto(site + "/profile/")
     expect(page.locator("#profile-google")).to_be_enabled()
+    page.set_viewport_size({"width": 320, "height": 568})
+    expect(page.locator("#profile-google")).to_be_in_viewport(ratio=1)
     assert any(path.endswith("/firebase-auth.js") for path in requested)
     assert not any(path.endswith("/firebase-firestore-lite.js") for path in requested)
     assert not any("/assets/js/writing/" in path or path.endswith("/contributor-data.js") for path in requested)
@@ -183,6 +185,14 @@ def check_session_loading(browser):
     page.locator("#profile-google").click()
     expect(page.locator("#private-profile")).to_be_visible()
     assert any(path.endswith("/firebase-firestore-lite.js") for path in requested)
+    # Substitute a long public byline in this browser only, before the reload.
+    name = page.locator(".profile-identity h1")
+    name.evaluate("el => el.textContent = 'LongByline'.repeat(7)")
+    for width in [320, 768, 1024, 1440]:
+        page.set_viewport_size({"width": width, "height": 850})
+        assert name.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), width
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.set_viewport_size({"width": 360, "height": 780})
     # Missing application hints are not proof of logout. Firebase still restores
     # a valid session and checks its provider and fresh account permissions.
     page.evaluate("localStorage.removeItem('ilyas.account.active');sessionStorage.removeItem('ilyas.account.active')")
@@ -282,6 +292,7 @@ def check_writing_room(page, body, *, owner):
     expect(left).to_be_visible()
     expect(right).to_be_visible()
     expect(left.locator(".room-outline")).to_contain_text("field note")
+    assert left.locator(".room-tabs").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     header.locator("[data-action=focus]").click()
     expect(left).to_be_hidden()
     expect(right).to_be_hidden()
@@ -662,9 +673,12 @@ def check_owner(browser):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
     panel = open_account_menu(page)
     assert not panel.evaluate('element => element.matches(":modal")')
+    expanded_box = panel.bounding_box()
     content_box = page.locator("#workspace").bounding_box()
     panel.get_by_role("button", name="Collapse sidebar", exact=True).click()
     expect(panel).to_have_class(re.compile(r"\bis-settings-collapsed\b"))
+    collapsed_box = panel.bounding_box()
+    assert abs(expanded_box["x"] + expanded_box["width"] - collapsed_box["x"] - collapsed_box["width"]) < 1
     assert page.locator("#workspace").bounding_box() == content_box
     panel.get_by_role("button", name="Expand sidebar", exact=True).click()
     expect(panel).not_to_have_class(re.compile(r"\bis-settings-collapsed\b"))

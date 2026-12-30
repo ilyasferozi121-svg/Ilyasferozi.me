@@ -721,7 +721,7 @@ mountAccount({
     const next = deskFor(target);
     const [settings, items, articleTools, profileTools] = await Promise.all([
       read(current,'deskSystem','settings'), next.items(), import('./writing/markdown.js?v=4'),
-      import('./author-profile-editor.js?v=universal-2')
+      import('./author-profile-editor.js?v=universal-3')
     ]);
     ({articleBody, unpackPictures, packPictures} = articleTools);
     ({createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles} = profileTools);
