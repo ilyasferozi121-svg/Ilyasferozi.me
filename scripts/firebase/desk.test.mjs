@@ -283,7 +283,7 @@ test('shared sign-in protects the owner, roles, private drafts and frozen approv
 
 import { firestore, github, RemoteError } from '../publisher/storage.mjs';
 import { configureMail, drainMail } from '../publisher/mail.mjs';
-import { run, runWithRetry } from '../publisher/run.mjs';
+import { run, runScheduled, runWithRetry } from '../publisher/run.mjs';
 import { DraftCloud } from '../../assets/js/draft-cloud.js';
 import { execFileSync } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
@@ -429,6 +429,23 @@ test('publisher retries transient failures with a limit and never sends credenti
     return new Response('an HTML error page');
   });
   await assert.rejects(git.perspectivesRevision(),/Invalid Perspectives revision/);
+});
+
+test('publisher retries a transient mail-setting read before checking the queue',async()=>{
+  let mailReads = 0;
+  const db = {
+    async read(path) {
+      if (path === 'deskSystem/mail' && mailReads++ === 0) throw new Error('temporary Firestore failure');
+      if (path === 'deskSystem/mail') return {data:{enabled:true}};
+      if (path === 'deskSystem/publisher') return {data:{ready:true}};
+      throw new Error('Unexpected read');
+    },
+    async query() { return []; },
+    async write() {}
+  };
+  const result = await runScheduled(db,{},'owner',true,async()=>{});
+  assert.equal(mailReads,2);
+  assert.deepEqual(result,{checked:0,deployed:0});
 });
 
 // An isolated branch exercises the real Firestore REST adapter and Git blob

@@ -164,6 +164,13 @@ export async function runWithRetry(task, pause = wait) {
   }
 }
 
+export async function runScheduled(db,git,ownerHash,mailRequested,pause=wait) {
+  return runWithRetry(async () => {
+    const mailEnabled = mailRequested && (await db.read('deskSystem/mail'))?.data.enabled === true;
+    return run(db,git,ownerHash,mailEnabled);
+  },pause);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const {GOOGLE_ACCESS_TOKEN,GH_APP_TOKEN,GITHUB_REPOSITORY,GITHUB_REF} = process.env;
@@ -173,9 +180,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       throw new PublisherError('Publisher configuration missing or unexpected deployment target');
     const db = firestore(config.projectId,GOOGLE_ACCESS_TOKEN);
     const git = github(GH_APP_TOKEN);
-    const mailEnabled = process.env.DESK_MAIL_ENABLED === 'true' &&
-      (await db.read('deskSystem/mail'))?.data.enabled === true;
-    const result = await runWithRetry(() => run(db,git,config.reviewerHash,mailEnabled));
+    const result = await runScheduled(db,git,config.reviewerHash,process.env.DESK_MAIL_ENABLED === 'true');
     console.log('::notice::Queue check finished. Requests checked: ' + result.checked +
       '. Deployments confirmed: ' + result.deployed + '.');
   } catch (error) {
