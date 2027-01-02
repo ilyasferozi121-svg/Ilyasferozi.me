@@ -170,20 +170,28 @@ function directory_(props) {
 function checked_(record, folderId) {
   const file = privateFile_(Drive.Files.get(record.id, {fields:FIELDS}));
   if (!file.parents || file.parents.length !== 1 || file.parents[0] !== folderId ||
-      file.name !== 'desk-' + record.day + '.json.gz.nacl' || file.sha256Checksum !== record.digest) {
+      file.name !== 'desk-' + record.day + '.json.gz.nacl' ||
+      (file.sha256Checksum && file.sha256Checksum !== record.digest)) {
     throw new Error('A managed backup was changed or moved. Review the private Drive folder.');
   }
   return file;
 }
 
-function verify_(record, folderId, cipher, key, expected) {
-  const file = checked_(record, folderId);
+// Drive can omit the optional sha256Checksum field. Always verify the
+// downloaded bytes for a new file, and do so before rotation if metadata is incomplete.
+function readCopy_(record) {
   const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' +
-    encodeURIComponent(file.id) + '?alt=media', {followRedirects:false, muteHttpExceptions:true,
+    encodeURIComponent(record.id) + '?alt=media', {followRedirects:false, muteHttpExceptions:true,
       headers:{Authorization:'Bearer ' + ScriptApp.getOAuthToken()}});
   if (res.getResponseCode() !== 200) throw new Error('Cannot read back the saved Drive file.');
   const bytes = new Uint8Array(res.getContent());
   if (digest_(bytes) !== record.digest) throw new Error('Drive readback differs. Previous backups are retained.');
+  return bytes;
+}
+
+function verify_(record, folderId, cipher, key, expected) {
+  checked_(record, folderId);
+  const bytes = readCopy_(record);
   const plain = cipher.secretbox.open(bytes.subarray(24), bytes.subarray(0,24), key);
   if (!plain || (expected && !cipher.verify(plain, expected))) throw new Error('Encrypted backup could not be verified.');
   const data = JSON.parse(Utilities.ungzip(Utilities.newBlob(signed_(plain), 'application/gzip', 'desk.json.gz')).getDataAsString('UTF-8'));
@@ -236,6 +244,7 @@ function saveOnce_() {
     // discard a newer one or let an inaccessible file block future snapshots.
     try {
       const file = checked_(oldest, folderId);
+      if (!file.sha256Checksum) readCopy_(oldest);
       Drive.Files.update({trashed:true}, file.id, null, {fields:'id'});
     } catch (ignored) {
       console.warn('An older Drive file could not be rotated. Check the private folder and storage usage.');

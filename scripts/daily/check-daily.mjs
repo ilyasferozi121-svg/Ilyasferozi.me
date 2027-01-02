@@ -35,7 +35,7 @@ function fixture(opts={}) {
       assert.ok(options.ignoreDefaultVisibility);
       const content = data && Buffer.from(data.getBytes());
       const file={...meta,id:'doc-'+files.size,ownedByMe:true,shared:false,trashed:false,content,
-        sha256Checksum:content && digest(content).toString('hex')};
+        sha256Checksum:!state.omitDigest && content ? digest(content).toString('hex') : undefined};
       files.set(file.id,file);return file;
     },
     get:k=>files.get(k),update(change,k){assert.equal(change.trashed,true);files.get(k).trashed=true;}
@@ -149,6 +149,21 @@ if(process.argv[2]==='--fixture') {
     t.files.get(t.props.get('BACKUP_FOLDER')).shared=true;
     assert.throws(()=>t.ctx.dailyBackup(),/Restricted/);
     assert.equal(t.state.reads,14);
+  });
+  test('missing Drive checksum uses file contents for verification and safe rotation',()=>{
+    const t=fixture({omitDigest:true});
+    t.ctx.installDailyBackup();
+    const first=t.active()[0];
+    assert.equal(first.sha256Checksum,undefined);
+    first.content[0]^=1;
+    assert.throws(()=>t.ctx.dailyBackup(),/readback/);
+    for(let i=1;i<=15;i++){t.state.day=i;t.ctx.dailyBackup();}
+    assert.equal(first.trashed,false);
+    const second=Array.from(t.files.values()).find(f=>f.name==='desk-2027-01-02.json.gz.nacl');
+    assert.equal(second.trashed,true);
+    const latest=t.active().at(-1);
+    latest.sha256Checksum='changed';
+    assert.throws(()=>t.ctx.dailyBackup(),/changed or moved/);
   });
   test('readback failure does not install a trigger or mark the file verified',()=>{
     const t=fixture({broken:true});
