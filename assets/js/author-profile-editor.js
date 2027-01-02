@@ -3,9 +3,9 @@ import { pictureField, portrait } from './contributor-photo.js?v=profiles-2';
 import { profileSections, scalarGroups, collectionSpecs, normalizeDetails, publicProfile, isProfileFieldPublic } from './author-profile-data.js?v=profiles-1';
 
 const legacyFields = [
-  { key:'name', label:'Public name', limit:90, section:'basics', required:true },
-  { key:'headline', label:'Professional headline', limit:140, section:'basics', required:true },
-  { key:'bio', label:'Biography', limit:3000, type:'textarea', section:'about', required:true },
+  { key:'name', label:'Public name', limit:90, section:'basics', required:true, help:'Use the name you want readers to see beside your writing.' },
+  { key:'headline', label:'Professional headline', limit:140, section:'basics', required:true, placeholder:'For example, Researcher in climate policy', help:'A short line about your work or the subjects you write about.' },
+  { key:'bio', label:'Biography', limit:3000, type:'textarea', section:'about', required:true, placeholder:'Introduce yourself, your work and what you hope to share with readers.', help:'A few clear sentences are enough to begin. You can add more detail later.' },
   { key:'location', label:'City or region', limit:90, section:'about' },
   { key:'institution', label:'Primary affiliation', limit:150, section:'about' },
   { key:'interests', label:'Research interests', limit:600, type:'textarea', section:'about' },
@@ -31,12 +31,12 @@ const control = (label, action, className = 'btn secondary') => {
 const hasText = value => typeof value === 'string' && value.trim();
 const entryTitle = (entry, spec) => spec.fields.map(field => entry[field.key]).find(hasText) || 'New entry';
 const sectionDescriptions = {
-  basics:'Start with the name readers will see, your photograph and a clear headline.',
-  about:'Introduce your work, interests and areas of expertise. Optional details can stay private.',
-  background:'Add the education, experience and qualifications relevant to your writing.',
-  work:'Share publications and projects. Add as many details as are useful to your readers.',
-  recognition:'Include talks, teaching, awards and professional service when relevant.',
-  connect:'Choose professional links and the contact details you want readers to see.',
+  basics:'',
+  about:'A short introduction is all you need here. Everything below your biography is optional.',
+  background:'Optional. Add the education and experience you want readers to know about, or go straight to review.',
+  work:'Optional. Share publications, projects and activities that help readers understand your work.',
+  recognition:'Optional. Add awards, qualifications and professional service when relevant to your writing.',
+  connect:'Optional. Choose the professional links and contact details you want readers to see.',
   review:'Preview your public profile and check the details before sending it to the editor.'
 };
 const sectionIcons = {
@@ -216,14 +216,35 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   const source = clone(data);
   let active = 'basics', revision = 0, savedRevision = 0, timer, inFlight, disposed = false, blocked = false;
   const heading = element('div', '', 'author-profile-editor-heading');
+  const guide = element('section', '', 'author-profile-guide');
+  guide.setAttribute('aria-label', 'Profile setup progress');
+  const stepLabel = element('p', '', 'author-profile-step-label');
+  const journey = element('ol', '', 'author-profile-journey');
+  const journeyItems = new Map();
+  for (const [index, id] of ['basics','about','review'].entries()) {
+    const row = element('li');
+    const jump = control('', () => setSection(id, true), 'author-profile-step');
+    jump.append(element('span', String(index + 1), 'author-profile-step-number'),
+      element('span', id === 'basics' ? 'Basics' : id === 'about' ? 'About' : 'Review'));
+    row.append(jump);journey.append(row);journeyItems.set(id,jump);
+  }
+  const essentials = element('div', '', 'author-profile-essentials');
+  const essentialsText = element('p');
+  const essentialMeter = element('progress');
+  essentialMeter.setAttribute('aria-label', 'Required profile details added');
+  essentials.append(essentialsText,essentialMeter);
+  guide.append(stepLabel,journey,essentials,
+    element('p', requirePhoto ? 'Picture, public name, headline and biography. Everything else is optional.' :
+      'Public name, headline and biography. Everything else is optional.', 'author-profile-guide-note'));
   const saveStatus = element('p', publicationNotice, 'author-profile-save-status');
   saveStatus.setAttribute('role', 'status');
   saveStatus.setAttribute('aria-live', 'polite');
-  const previewToggle = control('Preview public profile', () => {
+  const previewToggle = control('Preview profile', () => {
     preview.hidden = !preview.hidden;
     previewToggle.setAttribute('aria-expanded', String(!preview.hidden));
     if (!preview.hidden) updatePreview();
   });
+  previewToggle.setAttribute('aria-label','Preview public profile');
   previewToggle.setAttribute('aria-controls', 'author-live-preview');
   previewToggle.setAttribute('aria-expanded', 'false');
   heading.append(saveStatus, previewToggle);
@@ -252,6 +273,40 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   const consent = element('label', '', 'author-profile-confirmation');
   consent.append(confirmation, element('span', 'I confirm these details are accurate and I agree to publish the information marked public after editorial approval.'));
   const inputFields = new Map();
+  const fieldRegistry = [];
+  const requiredReview = element('section', '', 'author-profile-required-review');
+  const requiredReviewTitle = element('h4');
+  const requiredReviewList = element('ul');
+  requiredReview.append(requiredReviewTitle,requiredReviewList);
+  let submissionControl;
+
+  function requiredDetails() {
+    const value = rawData();
+    return [
+      ...(requirePhoto ? [{key:'photo',label:'Profile picture',complete:!!value.photo,section:'basics'}] : []),
+      {key:'name',label:'Public name',complete:!!value.name.trim(),section:'basics'},
+      {key:'headline',label:'Professional headline',complete:!!value.headline.trim(),section:'basics'},
+      {key:'bio',label:'Biography',complete:!!value.bio.trim(),section:'about'}
+    ];
+  }
+  function updateProgress() {
+    const required = requiredDetails(), complete = required.filter(item => item.complete).length;
+    essentialsText.textContent = complete === required.length ? 'Your essential details are ready.' : complete + ' of ' + required.length + ' essential details added';
+    essentialMeter.max = required.length;essentialMeter.value = complete;
+    requiredReviewTitle.textContent = complete === required.length ? 'Your essentials are ready to review' : 'A few details to add before submitting';
+    requiredReviewList.replaceChildren();
+    for (const item of required) {
+      const row = element('li', '', item.complete ? 'is-complete' : '');
+      row.append(element('span', item.complete ? '✓' : '○', 'author-profile-check-mark'));
+      const jump = control((item.complete ? 'Review ' : 'Add ') + item.label.toLowerCase(), () => {
+        setSection(item.section, true);
+        const input = item.key === 'photo' ? form.querySelector('.desk-picture button') : inputFields.get(item.key);
+        input?.focus();
+      }, 'author-profile-check-link');
+      row.append(jump,element('span',item.complete ? 'Added' : 'Needed','author-profile-check-state'));
+      requiredReviewList.append(row);
+    }
+  }
 
   function status(message, error = false) {
     saveStatus.textContent = message;
@@ -267,6 +322,7 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     const value = rawData();
     if (!preview.hidden) renderAuthorProfilePreview(previewBody, value);
     if (active === 'review') renderAuthorProfilePreview(reviewPreview, value);
+    updateProgress();
   }
   function changed() {
     revision++;
@@ -298,7 +354,7 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     const input = element(spec.type === 'textarea' ? 'textarea' : 'input');
     input.name = path;
     input.id = 'author-' + path.replaceAll('.', '-');
-    if (input.tagName === 'TEXTAREA') input.rows = spec.key === 'bio' ? 7 : 3;
+    if (input.tagName === 'TEXTAREA') input.rows = spec.key === 'bio' ? 5 : 3;
     else input.type = ['url','email'].includes(spec.type) ? spec.type : 'text';
     input.maxLength = spec.limit || 300;
     input.required = required;
@@ -306,18 +362,30 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     if (spec.type === 'url') input.placeholder = 'https://';
     if (['start','end','year','date','expires'].includes(spec.key)) input.placeholder = spec.key === 'end' ? '2025 or Present' : '2025 (an approximate year is fine)';
     if (spec.placeholder) input.placeholder = spec.placeholder;
-    input.addEventListener('input', () => setValue(input.value));
+    const error = element('p', '', 'author-profile-field-error');
+    error.id = input.id + '-error';error.hidden = true;
+    input.addEventListener('input', () => {
+      setValue(input.value);
+      input.removeAttribute('aria-invalid');error.hidden = true;
+    });
     label.append(input);
     wrapper.append(label);
-    if (spec.help) wrapper.append(element('p', spec.help, 'desk-note'));
+    if (spec.help) {
+      const hint = element('p', spec.help, 'author-profile-field-hint');
+      hint.id = input.id + '-hint';wrapper.append(hint);
+      input.setAttribute('aria-describedby', hint.id + ' ' + error.id);
+    } else input.setAttribute('aria-describedby',error.id);
+    wrapper.append(error);
     if (privacy) wrapper.append(visibilityToggle(privacyPath));
+    fieldRegistry.push({input,spec,path,error});
     return {wrapper, input};
   }
   for (const spec of profileSections) {
     const panel = element('section', '', 'author-profile-section');
     panel.id = 'author-profile-' + spec.id;
     panel.hidden = spec.id !== active;
-    panel.append(element('h3', spec.label), element('p', sectionDescriptions[spec.id] || '', 'desk-note'));
+    panel.append(element('h3', spec.label));
+    if (sectionDescriptions[spec.id]) panel.append(element('p', sectionDescriptions[spec.id], 'desk-note'));
     panels.set(spec.id, panel);
     body.append(panel);
   }
@@ -325,16 +393,20 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
   pictureField(form, data, photoEditable, {node:element, button:control});
   const picture = form.querySelector('.desk-picture') || form.querySelector('.desk-portrait');
   if (picture) basics.append(picture);
+  const aboutOptional = element('details', '', 'author-profile-optional-group');
+  aboutOptional.append(element('summary','Location, affiliation & interests (optional)'));
   for (const spec of legacyFields) {
     const result = field(spec, data[spec.key], spec.key, () => {}, {required:spec.required,privacy:!spec.required,
       privacyPath:['education','experience'].includes(spec.key) ? 'legacy.' + spec.key : spec.key});
     inputFields.set(spec.key, result.input);
     if (['education','experience'].includes(spec.key) && !data[spec.key]) {
       const extra = element('details', '', 'author-profile-legacy');
-      extra.append(element('summary', 'Add a ' + spec.key + ' summary (optional)'), result.wrapper);
+      extra.append(element('summary', 'Add an ' + spec.key + ' summary (optional)'), result.wrapper);
       panels.get(spec.section).append(extra);
-    } else panels.get(spec.section).append(result.wrapper);
+    } else if (['location','institution','interests'].includes(spec.key)) aboutOptional.append(result.wrapper);
+    else panels.get(spec.section).append(result.wrapper);
   }
+  panels.get('about').append(aboutOptional);
   for (const group of scalarGroups) {
     const disclosure = element('details', '', 'author-profile-optional-group');
     const filled = group.fields.filter(field => details[group.key]?.[field.key]).length;
@@ -395,7 +467,8 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     });
     function renderEntries(openEntry) {
       list.replaceChildren();
-      count.textContent = details[spec.key].length + ' of ' + spec.max + ' entries';
+      section.dataset.empty = String(details[spec.key].length === 0);
+      count.textContent = details[spec.key].length ? details[spec.key].length + (details[spec.key].length === 1 ? ' entry added' : ' entries added') + ' · up to ' + spec.max : 'Add only what is relevant to your writing.';
       add.disabled = details[spec.key].length >= spec.max;
       for (const entry of details[spec.key]) {
         const card = element('details', '', 'author-profile-entry');
@@ -443,6 +516,20 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     renderEntries();
     panels.get(spec.section)?.append(section);
   }
+  const enrich = element('details', '', 'author-profile-enrichment');
+  enrich.append(element('summary','Add more to your profile (optional)'),
+    element('p','You can submit with just the essentials. These sections are here whenever you want to tell readers more.','desk-note'));
+  const enrichActions = element('div', '', 'author-profile-enrichment-actions');
+  for (const [id,label,description] of [
+    ['background','Background','Education and experience'],['work','Work & writing','Projects, publications and activities'],
+    ['recognition','Recognition','Awards, qualifications and service'],['connect','Links & contact','Professional links and ways to connect']
+  ]) {
+    const jump = control('', () => setSection(id, true), 'author-profile-section-link');
+    jump.append(element('strong',label),element('span',description),element('span','→','author-profile-link-arrow'));
+    enrichActions.append(jump);
+  }
+  enrich.append(enrichActions);
+  panels.get('about').append(enrich);
   const review = panels.get('review');
   const accuracy = element('ul', '', 'author-profile-review-checklist');
   for (const text of [
@@ -451,9 +538,10 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     'Review which details are public and leave out information you want to keep private.',
     'Confirm your affiliations, qualifications and disclosures are accurate.'
   ]) accuracy.append(element('li',text));
-  review.append(element('h4', 'Before you submit'), accuracy, element('h4', 'What readers will see'), reviewPreview, consent);
+  review.append(requiredReview,element('h4', 'Before you submit'), accuracy, element('h4', 'What readers will see'), reviewPreview, consent,
+    element('p','An editor will review your profile before it becomes public. You can return to your account to check the decision and feedback.','author-profile-review-note'));
   footer.append(back, saveButton, next);
-  form.append(heading, body, preview, feedback, recovery, footer);
+  form.append(guide, heading, body, preview, feedback, recovery, footer);
   form.addEventListener('input', event => {
     if (event.target === confirmation) return;
     changed();
@@ -472,18 +560,35 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     navigation.setActive(id);
     back.disabled = id === profileSections[0].id;
     next.hidden = id === 'review';
-    if (id === 'review') updatePreview();
+    next.textContent = id === 'basics' ? 'Continue to About you' : ['about','connect'].includes(id) ? 'Review profile' : 'Continue';
+    if (submissionControl) submissionControl.hidden = id !== 'review';
+    const requiredIndex = ['basics','about','review'].indexOf(id);
+    stepLabel.textContent = requiredIndex === -1 ? 'Optional details · ' + profileSections.find(section => section.id === id).label : 'Step ' + (requiredIndex + 1) + ' of 3 · ' + (id === 'review' ? 'Check and submit' : 'The essentials');
+    for (const [key,jump] of journeyItems) {
+      if (key === id) jump.setAttribute('aria-current','step');
+      else jump.removeAttribute('aria-current');
+    }
+    updatePreview();
     if (route) {
       onSection(id);
       const title = panels.get(id).querySelector('h3');
       title.tabIndex = -1;
       title.focus({preventScroll:true});
-      title.scrollIntoView({block:'start', behavior:'instant'});
+      guide.scrollIntoView({block:'start', behavior:'instant'});
+      const bounds = title.getBoundingClientRect();
+      if (bounds.bottom > window.innerHeight - 24) window.scrollBy({top:bounds.bottom - window.innerHeight + 24,behavior:'instant'});
     }
   }
   function step(direction) {
+    if (direction > 0 && active === 'about') return setSection('review', true);
+    if (direction < 0 && active === 'review') return setSection('about', true);
     const index = profileSections.findIndex(section => section.id === active);
     setSection(profileSections[index + direction]?.id || active, true);
+  }
+  function markInvalid(input, message) {
+    const record = fieldRegistry.find(record => record.input === input);
+    if (record) {record.error.textContent = message;record.error.hidden = false;}
+    input?.setAttribute('aria-invalid','true');
   }
   function reveal(input, message) {
     const panel = input?.closest('.author-profile-section');
@@ -491,23 +596,54 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     for (let ancestor = input?.parentElement; ancestor && ancestor !== form; ancestor = ancestor.parentElement)
       if (ancestor.tagName === 'DETAILS') ancestor.open = true;
     if (input) {
+      markInvalid(input,message);
       input.setCustomValidity(message || 'Check this field.');
       input.addEventListener('input', () => input.setCustomValidity(''), {once:true});
       input.focus();
       input.reportValidity();
     }
-    throw new Error(message || 'Check the highlighted field.');
+    throw Object.assign(new Error(message || 'Check the highlighted field.'),{field:input});
   }
   function collect(submit = false) {
     if (form.hasAttribute('aria-busy')) throw new Error('Wait for your picture to finish processing.');
     const value = rawData();
     if (submit) {
       for (const key of ['name','headline','bio']) if (!value[key].trim())
-        return reveal(inputFields.get(key), 'Complete ' + key + ' before submitting.');
+        return reveal(inputFields.get(key), 'Add your ' + ({name:'public name',headline:'professional headline',bio:'biography'})[key] + ' before submitting.');
       if (requirePhoto && !value.photo) return reveal(form.querySelector('.desk-picture button'), 'Choose your own profile picture before submitting.');
       if (!confirmation.checked) return reveal(confirmation, 'Confirm the public information before submitting.');
     }
-    return validate('profile', value, submit);
+    try {return validate('profile', value, submit);}
+    catch (error) {
+      let message = error.message;
+      for (const spec of legacyFields)
+        message = message.replace('for ' + spec.key + '.', 'for ' + spec.label.toLowerCase() + '.')
+          .replace('the ' + spec.key + ' field', 'the ' + spec.label.toLowerCase() + ' field');
+      error.message = message;
+      const fields = fieldRegistry.filter(record => form.contains(record.input));
+      let invalid = fields.filter(record => record.input.value.trim()).find(({input,path}) => {
+        if (input.type === 'email') return input.validity.typeMismatch;
+        if (input.type !== 'url') return false;
+        try {
+          const url = new URL(input.value);
+          return url.protocol !== 'https:' || !!url.username || !!url.password ||
+            (path === 'linkedin' && !['linkedin.com','www.linkedin.com'].includes(url.hostname)) ||
+            (path === 'orcid' && url.hostname !== 'orcid.org');
+        } catch {return true;}
+      });
+      if (!invalid && message.includes('image description')) {
+        const index = value.details.projects.findIndex(project => project.image && !project.imageAlt);
+        invalid = fields.find(record => record.path === 'projects.' + index + '.imageAlt');
+      }
+      invalid ||= fields.filter(record => record.input.value.trim()).find(record => {
+        const {input,spec,path} = record;
+        if (message.toLowerCase().includes(spec.label.toLowerCase())) return true;
+        return !path.includes('.') && (message.includes('for ' + path + '.') || message.includes('the ' + path + ' field'));
+      });
+      if (submit && invalid) return reveal(invalid.input,message);
+      if (invalid) {markInvalid(invalid.input,message);error.field = invalid.input;}
+      throw error;
+    }
   }
   function downloadProfile() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(rawData(), null, 2)], {type:'application/json'}));
@@ -535,8 +671,15 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
     try { value = collect(submit); }
     catch (error) {
       feedback.textContent = error.message;
+      if (error.field && !submit) feedback.append(control('Check this field', () => {
+        const panel = error.field.closest('.author-profile-section');
+        setSection([...panels].find(([,value]) => value === panel)?.[0] || active,true);
+        for (let parent = error.field.parentElement; parent && parent !== form; parent = parent.parentElement)
+          if (parent.tagName === 'DETAILS') parent.open = true;
+        error.field.focus();
+      },'author-profile-error-link'));
       feedback.hidden = false;
-      status('Changes remain in this form. ' + error.message, true);
+      status('Draft not saved yet. Your changes remain in this form.', true);
       recovery.hidden = false;
       return false;
     }
@@ -591,11 +734,17 @@ export function createAuthorProfileEditor({ data = {}, onDirty = () => {}, onSav
       }
     }});
   navigation.setItems(items, active, {
-    title:editingAuthor ? 'Editing ' + editingAuthor : 'Profile settings',
+    title:editingAuthor ? 'Editing ' + editingAuthor : 'Author profile',
     omit:editingAuthor ? ['authors'] : ['edit-profile', 'application', 'write']
   });
   setSection(active);
   return {form, collect, save, setSection, navigation, download:downloadProfile,
+    setSubmitControl(control) {
+      submissionControl = control;
+      control.classList.add('author-profile-submit');
+      control.hidden = active !== 'review';
+      footer.append(control);
+    },
     dispose() { disposed = true; clearTimeout(timer); pictureObserver.disconnect(); navigation.setItems([]); },
     get saving() { return !!inFlight; }
   };

@@ -6,7 +6,7 @@ Open **Perspectives** from the portfolio, choose **Sign in** and select **Contin
 
 ## Use the writing desk
 
-Choose **New draft** or open a draft from **Settings → Library**. Use **Next** and **Back** or select a numbered step to switch pages. Your draft stays open as you move.
+Choose **New draft** or open a draft from **Publication settings → Library**. Use **Next** and **Back** or select a numbered step to switch pages. Your draft stays open as you move.
 
 1. **Write** your title and article. Open **Full-screen editor** for visual formatting and image uploads.
 2. On **Details**, choose a **Primary domain** above **Tags**. Your title and text supply the search preview and article link automatically. You can skip the cover and search settings.
@@ -33,7 +33,7 @@ Use **More tools → Edit Markdown** on desktop or **Article → Writing options
 
 ## Article library and drafts
 
-Open your account menu and choose **Settings → Library**. As the owner, you can also select **My drafts** while writing. This shortcut keeps your editing step open when you choose **Back to writing**. Other administrators use **Settings → Library** for editorial work and **My drafts** for their own submissions.
+Open your account menu and choose **Publication settings → Library**. As the owner, you can also select **My drafts** while writing. This shortcut keeps your editing step open when you choose **Back to writing**. Other administrators use **Publication settings → Library** for editorial work and **My drafts** for their own submissions.
 
 - **Drafts** lists your work by last save. Search by title and choose **Continue**. The current draft is marked. **New draft** starts a blank article.
 - **••• → Version history** lets you save a version or preview earlier text. Each draft holds up to 20 versions. **Restore as a new draft** opens a separate, unpublished copy. **Make a copy** duplicates the current text and details. **Delete draft** asks for confirmation and removes that private draft and its versions from synced devices.
@@ -59,7 +59,7 @@ If a response is interrupted or cannot be confirmed, check the `_posts` folder o
 
 ## Write and format
 
-Choose one primary domain before publishing a new article. The dropdown uses the same list as the contributor desk, managed under **Settings → Article domains**. You can save a draft before choosing. Older articles can keep their original domain, even if it has since been retired, or stay uncategorized if they had none. Personal articles still appear under **My Writing** on the portfolio.
+Choose one primary domain before publishing a new article. The dropdown uses the same list as the contributor desk, managed under **Publication settings → Article subjects**. You can save a draft before choosing. Older articles can keep their original domain, even if it has since been retired, or stay uncategorized if they had none. Personal articles still appear under **My Writing** on the portfolio.
 
 On **Details**, choose today or an earlier date in Pakistan time. The introduction appears to readers and in article listings. Separate tags with commas to help readers find related articles.
 

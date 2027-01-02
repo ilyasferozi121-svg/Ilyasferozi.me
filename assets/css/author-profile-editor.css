@@ -60,6 +60,69 @@
 .author-profile-comparison .author-profile-diff-label { font-size:.75rem; font-weight:700; color:var(--teal); margin-bottom:3px; }
 .author-profile-private-values:not(:empty) { border-left:3px solid #b08f56; padding:8px 13px; background:#f8f2e7; margin-bottom:20px; font-size:.8rem; }
 .author-profile-private-values p { margin:4px 0; }
+
+/* The short application journey stays visible in the page. The account menu
+   still provides every profile section and all account destinations. */
+.author-profile-editor { --ink:#142d36; --teal:#17605b; --muted:#53666d; --line:#d8dfd8; max-width:880px; margin-inline:auto; color:var(--ink); }
+.author-profile-guide { background:#f6f3e9; border:1px solid #e0dfd3; border-radius:10px; padding:19px 22px; margin-top:22px; scroll-margin-top:24px; }
+.author-profile-editor .author-profile-step-label { margin:0 0 13px; color:#a43c24; font:700 .68rem/1.5 var(--sans); text-transform:uppercase; letter-spacing:.12em; }
+.author-profile-journey { list-style:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0; padding:0; }
+.author-profile-journey li { min-width:0; }
+.author-profile-step { display:flex; align-items:center; gap:9px; width:100%; min-height:48px; padding:9px 11px; border:1px solid transparent; border-radius:7px; background:transparent; text-align:left; color:var(--muted); font:600 .86rem/1.4 var(--sans); cursor:pointer; }
+.author-profile-step:hover { background:#ffffffa6; color:var(--teal); }
+.author-profile-step[aria-current=step] { background:#fffefa; border-color:#8baea5; color:var(--teal); }
+.author-profile-step-number { display:grid; place-items:center; width:25px; height:25px; flex:none; border-radius:50%; background:#e5e7de; font-size:.75rem; }
+[aria-current=step] > .author-profile-step-number { background:var(--teal); color:white; }
+.author-profile-essentials { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; margin-top:17px; }
+.author-profile-editor .author-profile-essentials p { margin:0; color:var(--ink); font:600 .8rem/1.5 var(--sans); }
+.author-profile-essentials progress { appearance:none; width:130px; height:5px; border:0; border-radius:10px; overflow:hidden; background:#dddeda; accent-color:var(--teal); }
+.author-profile-essentials progress::-webkit-progress-bar { background:#dddeda; border-radius:10px; }
+.author-profile-essentials progress::-webkit-progress-value { background:var(--teal); border-radius:10px; }
+.author-profile-essentials progress::-moz-progress-bar { background:var(--teal); border-radius:10px; }
+.author-profile-editor .author-profile-guide-note { margin:7px 0 0; color:var(--muted); font:.77rem/1.6 var(--sans); }
+.author-profile-editor-heading { border-top:0; padding:0 0 17px; margin:18px 0 24px; }
+.author-profile-editor .author-profile-save-status { flex:1; min-width:0; font-size:.79rem; }
+.author-profile-editor-heading .btn { background:transparent; color:var(--teal); border-color:#b8c9c3; }
+.author-profile-editor .author-profile-section > h3 { font-size:1.7rem; letter-spacing:-.02em; }
+.author-profile-editor .author-profile-section > .desk-note { max-width:68ch; font-size:.84rem; }
+.author-profile-editor .author-profile-field-hint { margin:6px 0 0; color:var(--muted); font:.77rem/1.6 var(--sans); }
+.author-profile-editor .author-profile-field-error { color:#923a27; font:.8rem/1.5 var(--sans); margin:7px 0; }
+.author-profile-editor [aria-invalid=true] { border-color:#a84b35; box-shadow:0 0 0 1px #a84b35; }
+.author-profile-editor .author-profile-optional-group, .author-profile-editor .author-profile-enrichment { margin:12px 0; padding:0; border:1px solid var(--line); border-radius:8px; background:white; }
+.author-profile-optional-group > summary, .author-profile-enrichment > summary { min-height:48px; padding:13px 16px; font:600 .88rem/1.5 var(--sans); }
+.author-profile-optional-group > :not(summary), .author-profile-enrichment > :not(summary) { margin-inline:16px; }
+.author-profile-optional-group > .author-profile-field:last-child { margin-bottom:17px; }
+.author-profile-optional-group .author-profile-group { margin-bottom:19px; }
+.author-profile-optional-group > label { padding-bottom:10px; }
+.author-profile-enrichment .desk-note { margin-top:0; }
+.author-profile-enrichment-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-bottom:16px; }
+.author-profile-section-link { position:relative; display:flex; flex-direction:column; gap:4px; min-height:72px; padding:12px 33px 12px 13px; background:#f8faf6; border:1px solid var(--line); border-radius:6px; color:var(--ink); text-align:left; font:.78rem/1.5 var(--sans); cursor:pointer; }
+.author-profile-section-link:hover { border-color:var(--teal); }
+.author-profile-section-link strong { color:var(--teal); font-size:.86rem; }
+.author-profile-section-link > span:not(.author-profile-link-arrow) { color:var(--muted); }
+.author-profile-link-arrow { position:absolute; right:13px; top:14px; color:var(--teal); }
+.author-profile-editor .author-profile-collection { border:1px solid var(--line); border-radius:8px; background:white; margin-top:13px; padding:17px; }
+.author-profile-editor .author-profile-collection[data-empty=true] { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; }
+.author-profile-collection[data-empty=true] > :is(.author-profile-visibility,.desk-note,.author-profile-entries) { display:none; }
+.author-profile-editor .author-profile-collection[data-empty=true] > h4 { margin:0; font-size:.93rem; }
+.author-profile-collection[data-empty=true] > .btn { max-width:200px; }
+.author-profile-editor .author-profile-required-review { margin:4px 0 26px; padding:17px; border:1px solid var(--line); border-radius:8px; background:#f8faf6; }
+.author-profile-required-review h4 { margin:0 0 12px; font:650 .93rem/1.45 var(--sans); color:var(--ink); }
+.author-profile-required-review ul { list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px 18px; padding:0; margin:0; }
+.author-profile-required-review li { display:flex; align-items:center; gap:7px; min-width:0; font:.77rem/1.4 var(--sans); }
+.author-profile-check-mark { color:#a43c24; font-size:1rem; }
+.is-complete .author-profile-check-mark { color:var(--teal); }
+.author-profile-check-link { padding:5px 0; min-height:34px; border:0; background:transparent; color:var(--teal); text-decoration:underline; text-underline-offset:3px; text-align:left; font:600 .78rem/1.4 var(--sans); cursor:pointer; }
+.author-profile-check-state { margin-left:auto; color:var(--muted); font-size:.69rem; }
+.author-profile-review-checklist { padding-left:20px; font:.84rem/1.75 var(--sans); color:var(--muted); }
+.author-profile-review-checklist li { padding-left:3px; margin:5px 0; }
+.author-profile-editor .author-profile-review-note { margin:11px 0 0; font:.79rem/1.6 var(--sans); color:var(--muted); }
+.author-profile-editor .author-profile-error:not([hidden]) { padding:13px 16px; border:1px solid #d8b3a5; border-radius:7px; background:#fff7f1; }
+.author-profile-error-link { display:inline-block; border:0; padding:7px 0; margin-left:10px; color:#923a27; background:transparent; text-decoration:underline; font:600 .8rem var(--sans); cursor:pointer; }
+.author-profile-footer { gap:10px; margin-top:25px; }
+.author-profile-footer > .btn { min-height:44px; }
+.author-profile-footer > .btn:first-child:disabled { display:none; }
+.author-profile-footer .author-profile-submit { background:var(--teal); border-color:var(--teal); color:white; }
 @media (max-width:540px) {
   .author-profile-editor .author-profile-visibility { min-height:44px; }
   .author-profile-editor-heading { flex-wrap:wrap; align-items:flex-start; }
@@ -68,5 +131,32 @@
   .author-profile-preview-head { align-items:flex-start; gap:13px; }
   .author-profile-preview-head .desk-portrait { width:56px; height:56px; }
   .author-profile-footer .btn { min-height:44px; padding:9px 12px; }
+  .author-profile-guide { padding:15px 13px; margin-top:17px; }
+  .author-profile-editor .author-profile-step-label { font-size:.63rem; margin-bottom:10px; }
+  .author-profile-journey { gap:3px; }
+  .author-profile-step { padding:7px 5px; gap:5px; font-size:.73rem; min-height:46px; }
+  .author-profile-step-number { width:21px; height:21px; font-size:.67rem; }
+  .author-profile-essentials { gap:8px 12px; margin-top:12px; }
+  .author-profile-essentials progress { width:85px; }
+  .author-profile-editor .author-profile-essentials p { font-size:.73rem; }
+  .author-profile-editor .author-profile-guide-note { font-size:.72rem; }
+  .author-profile-editor-heading { gap:12px; flex-wrap:nowrap; align-items:center; margin-top:14px; padding-bottom:15px; }
+  .author-profile-editor-heading .btn { width:auto; font-size:.74rem; padding:7px 10px; min-height:40px; }
+  .author-profile-editor .author-profile-section > h3 { font-size:1.5rem; }
+  #author-profile-basics > h3 { margin-bottom:18px; }
+  .author-profile-editor .desk-picture { padding:13px; }
+  .author-profile-editor .desk-picture-row { flex-direction:row; align-items:center; text-align:left; gap:12px; }
+  .author-profile-editor .desk-picture-preview { width:64px; height:64px; font-size:.74rem; }
+  .author-profile-editor .desk-picture-row > div:last-child { min-width:0; }
+  .author-profile-editor .desk-picture-row .btn { padding:8px 12px; font-size:.76rem; min-height:44px; }
+  .author-profile-editor .desk-picture-row .desk-note { font-size:.71rem; line-height:1.6; margin-bottom:0; }
+  .author-profile-enrichment-actions, .author-profile-required-review ul { grid-template-columns:minmax(0,1fr); }
+  .author-profile-editor .author-profile-collection { padding:13px; }
+  .author-profile-editor .author-profile-collection[data-empty=true] { grid-template-columns:minmax(0,1fr); gap:9px; }
+  .author-profile-collection[data-empty=true] > .btn { justify-self:start; font-size:.76rem; max-width:100%; }
+  .author-profile-footer { gap:8px; }
+  .author-profile-footer > .btn { font-size:.77rem; }
+  .author-profile-footer > .btn:last-child:not(:first-child) { flex:1; }
+  .author-profile-check-link { min-height:44px; }
 }
 @media (prefers-reduced-motion:reduce) { .author-profile-editor * { scroll-behavior:auto; } }

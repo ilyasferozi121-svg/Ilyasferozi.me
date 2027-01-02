@@ -1,8 +1,8 @@
 import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=profiles-2';
 import { watchAccess } from './desk-access.js?v=profiles-2';
-import { accountFor } from './account-model.js?v=universal-2';
-import { createAccountNavigation } from './settings-navigation.js?v=universal-2';
-import { deskPath, afterSignIn } from './desk-routes.js?v=navigation-1';
+import { accountFor } from './account-model.js?v=guided-1';
+import { createAccountNavigation } from './settings-navigation.js?v=guided-1';
+import { deskPath, afterSignIn } from './desk-routes.js?v=guided-1';
 
 const marker = 'ilyas.account.active';
 function hasHint(local) {
@@ -253,8 +253,12 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
       const signedIn = input === profileRemember;
       const message = signedIn ? document.querySelector('#profile-duration') : notice;
       const enabled = input.checked;
+      const focused = document.activeElement === input;
       input.disabled = true;
-      if (!signedIn) login.disabled = true;
+      if (signedIn) {
+        message.textContent = 'Updating sign-in…';
+        message.removeAttribute('data-error');
+      } else login.disabled = true;
       try {
         desk ||= await sharedDesk(local);
         await desk.connection.remember(enabled);
@@ -266,9 +270,11 @@ export async function mountAccount({ ready, beforeSignOut, clear, canRefresh } =
         message.textContent = !signedIn ? '' : enabled ? 'Sign-in saved on this device.' : 'Signed in for this tab only.';
       } catch {
         input.checked = local;
+        if (signedIn) message.dataset.error = 'true';
         message.textContent = 'Could not change sign-in duration. Check your browser storage settings.';
       } finally {
         input.disabled = false;
+        if (focused && document.activeElement === document.body) input.focus({preventScroll:true});
         if (!signedIn) login.disabled = false;
       }
     }

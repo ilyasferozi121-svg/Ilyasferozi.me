@@ -1,10 +1,13 @@
-import { mountAccount, avatar } from './account-session.js?v=universal-2';
-import { articleGroups, labels, publisherState } from './account-model.js?v=universal-2';
+import { mountAccount, avatar } from './account-session.js?v=guided-1';
+import { articleGroups, labels, publisherState } from './account-model.js?v=guided-1';
 import { read } from './desk-access.js?v=profiles-2';
 
 const welcome = document.querySelector('#profile-welcome');
 const page = document.querySelector('#private-profile');
-const articles = [...document.querySelector('#published-index').content.children];
+const home = document.querySelector('#profile-home');
+const preferences = document.querySelector('#account-settings');
+const title = document.title;
+const settingsTitle = 'Account settings · Perspectives';
 const paths = {
   pen:'m14 5 5 5M4 20l4-1L21 6l-4-4L4 15z',
   folder:'M2 6V4h7l2 3h11v13H2zM2 10h20',
@@ -78,6 +81,9 @@ function identity(account) {
     bio.append(el('summary','About me'),el('p',data.bio));
     info.append(bio);
   }
+  const settings = link('', '/profile/#settings', 'profile-settings-link');
+  settings.append(icon('settings'),el('span','Account settings'));
+  info.append(settings);
   head.append(photo,info);
   if (account.ready && (account.author || account.owner))
     head.append(link(account.owner ? '+ Personal article' : '+ New article',
@@ -102,8 +108,8 @@ function staffCards(owner) {
     card('Administration', [
       ['Dashboard','/admin/','dashboard'],[owner ? 'Publishing queue' : 'My publishing queue','/admin/#queue','queue'],
       ['User accounts','/admin/#accounts','team'],owner && ['Administrators','/admin/#admins','shield'],
-      ['Settings','/admin/#settings','settings'],['Activity log','/admin/#activity','log'],
-      ['Account security','/admin/?security#settings','shield']
+      ['Publication settings','/admin/#settings','settings'],['Activity log','/admin/#activity','log'],
+      [owner ? 'Security and access' : 'Protect your account','/admin/?security#settings','shield']
     ],'Access, publishing and site settings.')
   ].filter(Boolean);
 }
@@ -119,7 +125,7 @@ function authorCards(account, request) {
       [locked ? 'View profile request' : 'Edit profile','/contribute/#profile','user'],
       !locked && ['Change profile picture','/contribute/#photo','camera'],
       account.admin ? ['New submission','/contribute/#new','pen'] :
-        ['Account security','https://myaccount.google.com/security','shield']
+        ['Google account security','https://myaccount.google.com/security','shield']
     ],'Your introduction to readers and editors.')
   ];
 }
@@ -130,7 +136,7 @@ function applicationBox(request, settings) {
   box.append(el('h2','Author application'),el('span',labels[request?.status] || 'Not started','profile-role'));
   const description = locked ? 'Your profile is with the editors. Check here for a decision.' :
     settings?.applications === false ? 'Applications are paused. You can still save a draft.' :
-    'Add your photo, introduction and affiliation. Once approved, you can submit articles under your own name.';
+    'Start with a picture and a short introduction. Save a private draft, then send it for review when you’re ready. Approval lets you submit articles.';
   box.append(el('p',description));
   if (request?.feedback) box.append(el('p','Editor feedback — ' + request.feedback,'profile-feedback'));
   box.append(link(locked ? 'View application' : request ? 'Continue application' : 'Complete your profile',
@@ -181,8 +187,9 @@ function writingList(group, groups, published) {
 }
 
 let current;
-async function render(desk, account) {
-  current = desk;
+async function buildHome(desk, account) {
+  const articles = [...document.querySelector('#published-index').content.children];
+  let showList;
   const cards = el('div','','profile-grid');
   const stats = el('div','','profile-stats');
   const content = [identity(account),stats,cards];
@@ -221,7 +228,7 @@ async function render(desk, account) {
       if (settings?.articles === false) content.push(el('p','Article submissions are paused. You can still save drafts.'));
       const lists = el('div');
       content.push(lists);
-      function openList() {
+      showList = () => {
         if (current !== desk) return;
         lists.replaceChildren();
         const key = location.hash.slice(1);
@@ -230,21 +237,160 @@ async function render(desk, account) {
         lists.append(section);
         section.focus({preventScroll:true});
         section.scrollIntoView({block:'start'});
-      }
-      window.addEventListener('hashchange',openList);
-      requestAnimationFrame(openList);
+      };
     } else if (!account.admin) {
       cards.append(applicationBox(request,settings),card('Account',[
-        ['Account security','https://myaccount.google.com/security','shield'],
+        ['Google account security','https://myaccount.google.com/security','shield'],
         ['Contact the editor','https://ilyasferozi.me/contact/','note']
       ]));
     }
     cards.append(...editorialCards);
   }
-  page.replaceChildren(...content);
-  page.hidden = false;
-  welcome.hidden = true;
+  home.replaceChildren(...content);
+  return showList;
 }
+
+function describeProfile(account) {
+  const box = preferences.querySelector('.profile-preferences');
+  box.hidden = !account.ready;
+  if (!account.ready) return;
+  const heading = box.querySelector('h2');
+  const description = box.querySelector('#public-info-description');
+  const actions = box.querySelector('.preference-actions');
+  actions.replaceChildren();
+  if (account.owner) {
+    heading.textContent = 'Your portfolio';
+    description.textContent = 'Your public profile is on your portfolio. Manage submissions and article topics separately for Perspectives.';
+    actions.append(link('View portfolio',account.publicUrl,'btn secondary'));
+  } else {
+    heading.textContent = account.author ? 'Public author profile' : 'Become an author';
+    description.textContent = account.author
+      ? 'Review your public details, update your photo or edit your biography. Changes go to an editor before publication.'
+      : 'Create a profile to apply to write. You can save a draft and check what readers will see before sending it to the editors.';
+    actions.append(link(account.author ? 'Manage author profile' : 'Open author application','/contribute/#profile','btn'));
+    if (account.publicUrl) actions.append(link('View public profile',account.publicUrl,'preference-link'));
+  }
+  if (account.admin) actions.append(link('Publication settings','/admin/#settings','preference-link'));
+}
+
+// Public pages share this browser preference. The private desk always uses its own palette.
+function readingPreferences(signal) {
+  const key = 'ilyas.appearance';
+  const group = preferences.querySelector('.preference-appearance');
+  const notice = document.querySelector('#appearance-status');
+  const inputs = [...group.querySelectorAll('input')];
+  function select(value) {
+    for (const input of inputs) input.checked = input.value === value;
+  }
+  function load() {
+    try {
+      select(localStorage.getItem(key) === 'dark' ? 'dark' : 'light');
+      group.disabled = false;
+      notice.textContent = '';
+      notice.removeAttribute('data-error');
+    } catch {
+      select('light');
+      group.disabled = true;
+      notice.dataset.error = 'true';
+      notice.textContent = 'Browser storage is off. You can still switch colors on individual articles.';
+    }
+  }
+  load();
+  group.addEventListener('change', event => {
+    const input = event.target;
+    if (!inputs.includes(input)) return;
+    try {
+      localStorage.setItem(key, input.value);
+      notice.removeAttribute('data-error');
+      notice.textContent = (input.value === 'dark' ? 'Dark' : 'Light') + ' appearance saved in this browser.';
+    } catch {
+      load();
+      notice.dataset.error = 'true';
+      notice.textContent = 'Could not save the appearance. Check browser storage and try again.';
+    }
+  }, {signal});
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) load();
+  }, {signal});
+}
+
+let view;
+async function render(desk, account) {
+  current = desk;
+  view = new AbortController();
+  const {signal} = view;
+  const picture = preferences.querySelector('.account-avatar');
+  avatar(picture,account);
+  document.querySelector('#settings-name').textContent = account.name;
+  document.querySelector('#settings-role').textContent = account.role;
+  describeProfile(account);
+  readingPreferences(signal);
+
+  // A direct settings visit needs no private draft list or publication counters.
+  let dashboard;
+  let revision = 0;
+  async function showSection() {
+    const turn = ++revision;
+    const hash = location.hash;
+    const active = hash === '#settings';
+    const wasActive = !preferences.hidden;
+    document.title = active ? settingsTitle : title;
+    preferences.hidden = !active;
+    home.hidden = active;
+    if (active) {
+      page.hidden = false;
+      welcome.hidden = true;
+      window.scrollTo({top:0,behavior:'instant'});
+      document.querySelector('#settings-heading').focus({preventScroll:true});
+      return;
+    }
+    if (!dashboard) {
+      home.replaceChildren(el('p','Opening your profile…','profile-loading'));
+      dashboard = buildHome(desk,account);
+    }
+    let showList;
+    try { showList = await dashboard; }
+    catch (error) {
+      if (turn !== revision || signal.aborted) return;
+      throw error;
+    }
+    if (turn !== revision || signal.aborted) return;
+    page.hidden = false;
+    welcome.hidden = true;
+    if (wasActive) {
+      window.scrollTo({top:0,behavior:'instant'});
+      home.querySelector('.profile-settings-link')?.focus({preventScroll:true});
+    }
+    showList?.();
+  }
+  window.addEventListener('hashchange', () => {
+    showSection().catch(() => {
+      if (signal.aborted || home.hidden) return;
+      dashboard = null;
+      const retry = el('button','Try again','btn secondary');
+      retry.type = 'button';
+      retry.onclick = () => location.reload();
+      home.replaceChildren(el('p','Could not load your profile. Check your connection.'),retry);
+    });
+  }, {signal});
+  await showSection();
+}
+
+const loginHeading = welcome.querySelector('h1');
+const loginIntro = welcome.querySelector('.profile-introduction');
+const defaultHeading = loginHeading.textContent;
+const defaultIntro = loginIntro.textContent;
+function describeSignIn() {
+  const settings = location.hash === '#settings';
+  if (!page.hidden) return;
+  document.title = settings ? settingsTitle : title;
+  loginHeading.textContent = settings ? 'Account settings' : defaultHeading;
+  loginIntro.textContent = settings
+    ? 'Sign in to manage this device, reading appearance and your author profile.'
+    : defaultIntro;
+}
+describeSignIn();
+window.addEventListener('hashchange',describeSignIn);
 
 try {
   const path = sessionStorage.getItem('ilyas.account.return');
@@ -260,7 +406,15 @@ mountAccount({
   clear() {
     current = null;
     page.hidden = true;
-    page.replaceChildren();
+    view?.abort();
+    view = null;
+    describeSignIn();
+    home.replaceChildren();
+    preferences.hidden = true;
+    preferences.querySelector('.account-avatar').replaceChildren();
+    document.querySelector('#settings-name').textContent = '';
+    document.querySelector('#settings-role').textContent = '';
+    preferences.querySelector('.preference-actions').replaceChildren();
     welcome.hidden = false;
   }
 });

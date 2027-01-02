@@ -299,6 +299,8 @@ description: A sample for the test
     assert f'content="0; url={ORIGIN}/publish/"' in page(live, "perspectives/write-for-us")
     assert f'content="0; url={ORIGIN}/publish/"' in page(live, "perspectives/publish")
     assert f'href="{ORIGIN}/"' in page(live, "")
+    assert f'href="{ORIGIN}/profile/#settings"' in page(live, "")
+    assert 'href="/profile/#settings"' in page(publication, "")
     assert f'href="{ORIGIN}/blogs/guest-essay/"' in page(publication, "profile")
     assert f'href="{PORTFOLIO}/blogs/owner-last/"' in page(publication, "admin")
     for build_dir, journal in [(fallback, "/perspectives"), (live, ORIGIN)]:

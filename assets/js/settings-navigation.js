@@ -1,4 +1,4 @@
-import { accountDestinations } from './account-model.js?v=universal-2';
+import { accountDestinations } from './account-model.js?v=guided-1';
 import { bindAccountGestures } from './account-gestures.js?v=universal-1';
 
 const preference = 'ilyas.account.menu.collapsed';
@@ -22,6 +22,7 @@ const paths = {
   'admins':'M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6',
   'activity':'M3 12h4l3-8 4 16 3-8h4',
   'settings':'M3 6h7m4 0h7M3 12h2m4 0h12M3 18h12m4 0h2M10 4h4v4h-4zM5 10h4v4H5zM15 16h4v4h-4z',
+  'preferences':'M10 2h4l1 3 2 1 3-.5 2 3.5-2 2v2l2 2-2 3.5-3-.5-2 1-1 3h-4l-1-3-2-1-3 .5L2 15l2-2v-2L2 9l2-3.5 3 .5 2-1zM12 8a4 4 0 1 0 .01 8A4 4 0 0 0 12 8',
   'inbox':'M3 14l3-10h12l3 10v6H3zM3 14h5l2 3h4l2-3h5',
 };
 
@@ -104,8 +105,13 @@ export function createAccountNavigation({toggle, panel, account, avatar}) {
 
   const profile = destinations.find(item => item.id === 'public');
   if (profile) identity.append(row(profile));
+  const preferences = destinations.find(item => item.id === 'preferences');
   const settings = destinations.find(item => item.id === 'settings');
-  if (settings) footer.append(row(settings));
+  const settingsLinks = node('nav', 'account-menu-settings');
+  settingsLinks.setAttribute('aria-label', 'Settings');
+  if (preferences) settingsLinks.append(row(preferences));
+  if (settings) settingsLinks.append(row(settings));
+  footer.append(settingsLinks);
   const signOut = row({id:'out', label:'Sign out'});
   signOut.dataset.signOut = '';
   footer.append(signOut);
@@ -145,7 +151,7 @@ export function createAccountNavigation({toggle, panel, account, avatar}) {
     if (sections.length) addGroup(title, sections);
     const groups = new Map();
     for (const item of destinations) {
-      if (item === profile || item === settings || omit.includes(item.id)) continue;
+      if (item === profile || item === preferences || item === settings || omit.includes(item.id)) continue;
       if (item.id === 'new') {
         scroll.append(row(item));
         continue;
@@ -205,9 +211,9 @@ export function createAccountNavigation({toggle, panel, account, avatar}) {
     if (media.matches) panel.showModal();
     else panel.show();
     toggle.setAttribute('aria-expanded', 'true');
-    dismiss.focus({preventScroll:true});
     scroll.scrollTop = 0;
     setActive(contextActive ? current : routeId());
+    (items.get(current) || items.get('profile') || dismiss).focus({preventScroll:true});
   }
 
   function close({restoreFocus = true} = {}) {

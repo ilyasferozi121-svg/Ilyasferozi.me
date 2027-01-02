@@ -14,18 +14,16 @@ noindex: true
     <div class="profile-landscape" aria-hidden="true"></div>
     <div class="profile-invitation">
       <p class="eyebrow">Writing desk</p>
-      <h1 id="welcome-heading">Welcome.</h1>
-      <p class="profile-introduction">One account for your writing, author profile and editorial tools.</p>
+      <h1 id="welcome-heading">Welcome to Perspectives</h1>
+      <p class="profile-introduction">Sign in to manage your account, author profile and writing.</p>
       {% include account-login.html id="profile-google" %}
-      <p class="account-footnote">New here? Sign in to create your author profile and apply to contribute. We may email you about your application and submissions.</p>
+      <p class="account-footnote">New here? You can save a profile draft before applying. Signing in alone doesn’t publish your details. We may email you about applications and submissions.</p>
       <noscript>Enable JavaScript to sign in with Google.</noscript>
     </div>
   </section>
-  <section id="private-profile" aria-label="My profile" hidden></section>
-  <div class="profile-session">
-    <label class="remember-device"><input id="profile-remember" type="checkbox" autocomplete="off" aria-describedby="profile-device-help" disabled>Remember me on this device</label>
-    <p id="profile-device-help" class="profile-session-hint">Keep this off when you use a shared device.</p>
-    <span id="profile-duration" role="status"></span>
-  </div>
+  <section id="private-profile" aria-label="My profile" hidden>
+    <div id="profile-home"></div>
+    {% include account-settings.html %}
+  </section>
   <template id="published-index">{% for post in site.posts %}<a data-section="{% if post.author_handle or post.author_credit %}guest-articles{% else %}articles{% endif %}" href="{% if post.author_handle or post.author_credit %}{{ site.perspectives_url }}{% elsif site.perspectives_build %}{{ site.url }}{% endif %}{{ post.url | relative_url | escape }}" data-author="{{ post.author_handle | escape }}">{{ post.title | escape }}</a>{% endfor %}</template>
 </div>
