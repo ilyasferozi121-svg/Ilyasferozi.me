@@ -1,0 +1,15 @@
+{%- comment -%}Only explicitly public fields. Never serialize an entire post or author record.{%- endcomment -%}
+"articles":[
+{%- for entry in guest_posts -%}
+  {%- include post-author.html post=entry -%}
+  {%- unless forloop.first -%},{%- endunless -%}
+  {"url":{{ entry.url | relative_url | jsonify }},"title":{{ entry.title | jsonify }},"handle":{{ entry.author_handle | default: '' | jsonify }},"author":{{ author_name | jsonify }},"date":{{ entry.date | date_to_xmlschema | jsonify }},"domain":{{ entry.domain | default: '' | jsonify }},"summary":{{ entry.description | default: '' | truncate: 400 | jsonify }}{% if include.search %},"tags":{{ entry.tags | jsonify }}{% endif %}}
+{%- endfor -%}
+],"authors":[
+{%- assign separator = '' -%}
+{%- for writer in site.authors -%}
+  {%- if writer.noindex or writer.private or writer.hidden or writer.unlisted or writer.draft or writer.public == false or writer.listed == false -%}{%- continue -%}{%- endif -%}
+  {{- separator -}}{"handle":{{ writer.handle | jsonify }},"name":{{ writer.title | jsonify }},"url":{{ writer.url | relative_url | jsonify }},"headline":{{ writer.headline | default: '' | jsonify }}}
+  {%- assign separator = ',' -%}
+{%- endfor -%}
+]

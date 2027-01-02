@@ -162,6 +162,10 @@ description: A sample for the test
             assert '/topics/#browse-tags"' in header and header.count('aria-current="page"') == 1
             assert '/articles/?domain=Environment+%26+Climate"' in header
             assert 'class="account-toggle"' in header and 'public-account.js' in html
+        index = (site / prefix / "search.json").read_text()
+        assert "Private Work" not in index and "Personal Work" not in index and "Title owner" not in index
+        assert {item["url"] for item in json.loads(index)["articles"]} == {
+            "/blogs/guest-essay/", "/blogs/guest-markdown/", "/blogs/retained/"}
         archive = page(site, (prefix + "/articles").strip("/"))
         srcset = 'srcset="/source-assets/blog/2024/01/cover-480w.webp 480w"'
         assert srcset + ' sizes="(max-width: 740px) 90vw, 200px"' in archive
@@ -271,7 +275,7 @@ description: A sample for the test
     assert "© 2024 Former Author" in page(publication, "blogs/retained")
     assert 'Title owner' not in article
     assert urls(publication) == {ORIGIN + route for route in [
-        "/", "/articles/", "/topics/", "/about/", "/publish/", "/authors/", "/authors/writer/",
+        "/", "/articles/", "/topics/", "/topics/ports-and-coastal-livelihoods/", "/about/", "/publish/", "/authors/", "/authors/writer/",
         "/blogs/guest-essay/", "/blogs/guest-markdown/", "/blogs/retained/"]}
 
     cutover = base / "cutover.yml"
@@ -283,6 +287,7 @@ description: A sample for the test
     ]:
         check_search_metadata(site, custom, origin, suffix, seo_title, seo_description)
         check_search_metadata(site, default, origin, suffix, "Title " + default, "A sample for the test")
+    assert json.loads((live / "perspectives/search.json").read_text()) == {}
     assert PORTFOLIO + "/blogs/owner-last/" in urls(live)
     assert not any("restricted-" in url for url in urls(live))
     assert "Excluded " not in page(live, "blogs")

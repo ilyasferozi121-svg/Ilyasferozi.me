@@ -26,6 +26,12 @@
       <a href="{{ include.base }}/about/"{% if section == 'about' %} aria-current="page"{% endif %}>About</a>
     </nav>
     <div class="pub-actions">
+      {% if include.discovery %}
+      <div class="pub-tools">
+        <button type="button" class="pub-find" title="Search Perspectives" aria-label="Search Perspectives" aria-haspopup="dialog" aria-controls="journal-search" aria-keyshortcuts="Control+K Meta+K" hidden>{% include p-icon.html icon="search" %}</button>
+        <a class="pub-saved" href="{{ include.base }}/reading-list/" aria-label="Reading list" title="Reading list">{% include p-icon.html icon="bookmark" %}</a>
+      </div>
+      {% endif %}
       <a class="pub-write" href="{{ include.base }}/publish/"{% if section == 'publish' %} aria-current="page"{% endif %}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M20.5 3.5a5.4 5.4 0 0 0-7.7 0L5 11.3 4 20l8.7-1 4-4H13l5.5-1.8 2-2a5.4 5.4 0 0 0 0-7.7ZM2 22 15 9"/>

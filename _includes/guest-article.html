@@ -9,9 +9,22 @@
   <div data-reader-article data-reader-url="{{ page.url | relative_url | escape }}" data-reader-title="{{ page.title | escape }}" data-reader-handle="{{ page.author_handle | escape }}" data-reader-name="{{ author_name | escape }}" data-reader-date="{{ page.date | date_to_xmlschema }}" hidden></div>
 </header>
 {% include post-body.html %}
+{% assign article_origin = site.perspectives_url | default: site.url %}
+{% assign article_link = page.url | prepend: article_origin %}
+{% assign byline_mark = author_name | strip | slice: -1 %}
+{% assign final_mark = page.title | strip | slice: -1 %}
+<section class="article-citation" aria-labelledby="citation-heading">
+  <h2 id="citation-heading">Cite this article</h2>
+  <p data-reader-citation>{{ author_name | escape }}{% unless byline_mark == '.' %}.{% endunless %} “{{ page.title | escape }}{% unless '.?!…' contains final_mark %}.{% endunless %}” <cite>Perspectives</cite>, {{ page.date | date: '%-d %B %Y' }}. <a href="{{ article_link | escape }}">{{ article_origin | escape }}<wbr>{{ page.url | escape }}</a></p>
+  <div class="reader-actions" data-reader-exports hidden></div>
+</section>
 <div class="prose closing">
   <p><strong>© {{ page.date | date: '%Y' }} {{ author_name | escape }}</strong><br>The author retains all rights to this article. The views expressed are the author’s own.</p>
-<a href="{{ journal }}/articles/">← All articles</a></div>
+  <div class="article-links">
+    <a href="{{ journal }}/articles/">← All articles</a>
+    <a href="{{ site.url }}/contact/?topic=privacy&amp;article={{ article_link | url_encode }}#form-heading" referrerpolicy="no-referrer">Suggest a correction</a>
+  </div>
+</div>
 {% include post-author.html post=page %}
 {% if contributor %}
 <section class="reader-author-cta" aria-label="Follow the author">

@@ -4,7 +4,10 @@
     <h3 class="story-title"><a href="{{ include.post.url }}">{{ include.post.title | escape }}</a></h3>
     {% include byline.html post=include.post %}
     {% if include.post.description %}<p>{{ include.post.description | truncatewords: 32 | escape }}</p>{% endif %}
-    {% include story-tags.html post=include.post %}
+    <div class="story-footer">
+      {% include story-tags.html post=include.post %}
+      {% include story-save.html post=include.post %}
+    </div>
   </div>
   {% if include.post.cover_image and include.post.cover_image != '' %}
     <a class="story-image" href="{{ include.post.url }}" aria-label="Read {{ include.post.title | escape }}"><img src="{{ include.post.cover_image | escape }}" alt="{{ include.post.cover_alt | escape }}"

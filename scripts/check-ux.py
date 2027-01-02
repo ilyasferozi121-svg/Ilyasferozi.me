@@ -157,6 +157,12 @@ def check_topics(page, origin):
         page.goto(origin + '/contact/?topic=pitch')
         expect(page.locator('#form-heading')).to_contain_text('Pitch')
         expect(page.locator('#contact-message')).to_have_value('')
+        article = 'https://perspectives.ilyasferozi.me/blogs/sample-essay/'
+        page.goto(origin + '/contact/?topic=privacy&article=' + article + '#form-heading')
+        expect(page.locator('#form-heading')).to_have_text('Suggest an article correction')
+        expect(page.locator('#contact-message')).to_have_value(article + '\n\n')
+        page.goto(origin + '/contact/?topic=privacy&article=https://example.org/blogs/sample/')
+        expect(page.locator('#contact-message')).to_have_value('')
 
 
 def check_contact(page, origin):

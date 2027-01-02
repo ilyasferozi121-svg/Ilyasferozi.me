@@ -1,5 +1,7 @@
 # Publishing Perspectives
 
+See the [journal benchmark and reader guide](JOURNAL-REVIEW.md) for the search index, pitch builder, collection settings, citations and verification checklist.
+
 [Perspectives](https://perspectives.ilyasferozi.me/) has its own navigation, guest articles, topics, author profiles and guidelines. The portfolio homepage lists the two most recent personal articles. [My Writing](https://ilyasferozi.me/blogs/) lists all of Mohammad Ilyas’s personal writing.
 
 ## One writing desk

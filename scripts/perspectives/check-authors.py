@@ -111,6 +111,10 @@ with TemporaryDirectory() as temporary:
     assert ORIGIN + "/contribute/" not in sitemap
     assert not any("restricted" in url for url in sitemap)
     assert "SECRET ARTICLE" not in (exported / "feed.xml").read_text()
+    public_index = (exported / "search.json").read_text()
+    for private in ("SECRET ARTICLE", "private-contact@example.org", "PRIVATE EDUCATION"):
+        assert private not in public_index
+    assert len(json.loads(public_index)["articles"]) == 13
     if destination := os.environ.get("AUTHOR_PROFILE_CHECK_DIR"):
         shutil.copytree(exported, Path(destination), dirs_exist_ok=True)
     print("Author profiles: all five pages, complete catalog, legacy data, privacy, and export checks passed.")

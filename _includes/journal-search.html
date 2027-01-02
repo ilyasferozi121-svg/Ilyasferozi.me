@@ -1,0 +1,20 @@
+<dialog id="journal-search" aria-labelledby="journal-search-label" data-index="{% if site.perspectives_build %}/search.json{% else %}/perspectives/search.json{% endif %}">
+  <div class="find-head">
+    <label for="find-query" id="journal-search-label">Search Perspectives</label>
+    <button type="button" class="find-close" aria-label="Close search"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 4 16 16m0-16L4 20"/></svg></button>
+  </div>
+  <div class="find-field">
+    {% include p-icon.html icon="search" %}
+    <input type="search" id="find-query" placeholder="Articles, topics, authors or guides" autocomplete="off" maxlength="160" spellcheck="false" autofocus>
+  </div>
+  <p class="find-status" aria-live="polite" aria-atomic="true"></p>
+  <button type="button" class="find-retry" hidden>Try again</button>
+  <ul id="find-results" aria-label="Search results"></ul>
+  <button type="button" class="find-more" hidden>Show more results</button>
+  <nav class="find-nav" aria-label="Explore Perspectives">
+    <a href="{{ journal }}/topics/">Topics</a>
+    <a href="/authors/">Authors</a>
+    <a href="{{ journal }}/publish/">Contributor guide</a>
+    <a href="{{ journal }}/reading-list/">{% include p-icon.html icon="bookmark" %} Reading list</a>
+  </nav>
+</dialog>

@@ -1,0 +1,53 @@
+---
+layout: perspectives
+permalink: /perspectives/topics/ports-and-coastal-livelihoods/
+section: topics
+title: Ports and coastal livelihoods
+description: A guide to the first Perspectives collection, with reporting questions, public sources and a way to pitch an essay on changing ports and coastal communities.
+---
+{% include publication-posts.html %}
+<header class="lead collection-lead">
+  <div>
+    <a href="{{ journal }}/topics/" class="label">Topics · Collection guide</a>
+    <h1>Ports and <em>coastal livelihoods</em></h1>
+    <p class="lead-introduction">What changes for people who live and work beside a port as it grows? We welcome essays from the Makran coast and other port communities.</p>
+    <div class="journal-actions"><a class="action" href="#questions">Explore questions {% include p-icon.html %}</a><a class="journal-text-link" href="#sources">Find sources ↓</a></div>
+  </div>
+  <img src="/assets/perspectives/coast-768.webp"
+    srcset="/assets/perspectives/coast-480.webp 480w, /assets/perspectives/coast-768.webp 768w, /assets/perspectives/coast-1100.webp 1100w"
+    sizes="(max-width: 740px) 90vw, (max-width: 1348px) 45.24vw, 610px"
+    alt="A sailboat between headlands on the Makran coast at sunset" width="1500" height="1080" fetchpriority="high">
+</header>
+<section class="block" id="questions">
+  <div class="row"><h2>Three questions to take to the coast</h2></div>
+  <div class="collection-angles">
+    <div><span>01 &nbsp; / &nbsp; Fishing</span><h3>Who can still reach the water?</h3><p>Trace one fishing boat’s route from home to landing site. Ask the crew about travel time, fuel costs and access before and after a change at the port.</p><a class="journal-text-link" href="{{ journal }}/publish/?topic=maritime-security#pitch-builder">Pitch a maritime story →</a></div>
+    <div><span>02 &nbsp; / &nbsp; Work</span><h3>Which jobs stay local?</h3><p>Compare a public hiring promise with a worker’s experience. Separate short construction contracts from lasting jobs and ask who receives training.</p><a class="journal-text-link" href="{{ journal }}/publish/?topic=economy-development#pitch-builder">Pitch a labour story →</a></div>
+    <div><span>03 &nbsp; / &nbsp; Water</span><h3>Who gets water in a dry month?</h3><p>Follow a household’s water bill through a dry season. Compare supply records with the experience of residents and ask the local water provider to respond.</p><a class="journal-text-link" href="{{ journal }}/publish/?topic=environment-climate#pitch-builder">Pitch a climate story →</a></div>
+  </div>
+</section>
+<section class="block" id="sources">
+  <div class="row"><h2>Where to start your research</h2></div>
+  <p class="journal-intro">Use public data for context. Check the years and geography before drawing conclusions about a particular town.</p>
+  <ul class="guide-sources">
+    <li><a href="https://www.fao.org/voluntary-guidelines-small-scale-fisheries/en/">FAO · Small-scale fisheries guidelines {% include p-icon.html icon="external" %}</a><span>Use the guidelines to frame questions about access, participation and livelihoods.</span></li>
+    <li><a href="https://www.pbs.gov.pk/labour-force-statistics/">Pakistan Bureau of Statistics · Labour force {% include p-icon.html icon="external" %}</a><span>Look up labour survey definitions before comparing job figures across years.</span></li>
+    <li><a href="https://data.worldbank.org/indicator/IS.SHP.GOOD.TU">World Bank · Container port traffic {% include p-icon.html icon="external" %}</a><span>Compare national container volumes. These totals alone cannot establish a local change in employment.</span></li>
+  </ul>
+</section>
+{% assign collection_count = 0 %}
+{% assign collection_urls = site.data.perspectives.coastal_collection | uniq %}
+{% capture collection_stories %}
+  {% for address in collection_urls %}
+    {% assign story = guest_posts | where: 'url', address | first %}
+    {% if story %}{% include story.html post=story %}{% assign collection_count = collection_count | plus: 1 %}{% endif %}
+  {% endfor %}
+{% endcapture %}
+{% if collection_count > 0 %}
+<section class="block"><div class="row"><h2>In this collection</h2></div>{{ collection_stories }}</section>
+{% endif %}
+<section class="journal-callout">
+  <div><p class="label">Contribute</p><h2>Start with one place you know.</h2><p>Tell us what changed, whose experience you can document and how you will check it. Ask permission before naming people or sharing their photographs.</p></div>
+  <div class="journal-callout-actions"><a class="action" href="{{ journal }}/publish/?topic=maritime-security#pitch-builder">Draft a pitch {% include p-icon.html %}</a><a class="journal-text-link" href="{{ journal }}/publish/">Read the contributor guidelines →</a></div>
+</section>
+{% include publication-follow.html %}

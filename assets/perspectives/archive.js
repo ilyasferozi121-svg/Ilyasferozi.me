@@ -48,6 +48,7 @@
       for (const [month,children] of groups) month.replaceChildren(...children);
       list.replaceChildren(...groups.keys());
       visible = cards;
+      list.dispatchEvent(new Event('archive:render'));
       if (focused) (focused.isConnected ? focused : count).focus({preventScroll:true});
     }
     for (const entry of visible) {
@@ -61,31 +62,33 @@
     }
   }
 
-  function showTags(required) {
-    const signature = JSON.stringify(required);
+  function showRefinements(primary, required) {
+    const signature = JSON.stringify([primary,required]);
     if (selectedKey === signature) return;
     selectedKey = signature;
     const remaining = [...tags].filter(([id]) => !selected.has(id));
-    const prompt = !tags.size ? 'No tags yet' : !remaining.length ? 'All tags selected' :
-      selected.size ? 'Add another tag' : 'All tags';
+    const prompt = !tags.size ? 'No tags yet' : !remaining.length ? 'All selected' :
+      selected.size ? 'Add tag' : 'All tags';
     picker.replaceChildren(new Option(prompt, ''), ...remaining.map(([, label]) => new Option(label, label)));
     picker.disabled = !remaining.length;
     picker.closest('label').hidden = !tags.size;
     domain.closest('label').hidden = !domains.size;
     active.replaceChildren();
-    for (const id of required) {
+    function chip(label, name, reset, fallback) {
+      const index = active.children.length;
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.setAttribute('aria-label', 'Remove filter ' + tags.get(id));
-      remove.textContent = tags.get(id) + ' ×';
+      remove.setAttribute('aria-label', name + label);
+      remove.textContent = label + ' ×';
       remove.addEventListener('click', () => {
-        const index = required.indexOf(id);
-        selected.delete(id);
+        reset();
         update();
-        (active.children[index] || active.lastElementChild || picker).focus();
+        (active.children[index] || active.lastElementChild || fallback).focus();
       });
       active.append(remove);
     }
+    if (primary) chip(domain.value, 'Remove domain ', () => { domain.value = ''; }, domain);
+    for (const id of required) chip(tags.get(id), 'Remove filter ', () => selected.delete(id), picker);
   }
 
   function pageLink(link, number, last) {
@@ -118,7 +121,7 @@
     const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested,last) : 1;
     const start = (page-1) * pageSize;
     showCards(matches.slice(start,start+pageSize),primary);
-    showTags(required);
+    showRefinements(primary,required);
     if (primary || selected.size || phrase) controlsOpened = true;
     filters.hidden = !controlsOpened;
     clear.disabled = !primary && !selected.size && !phrase;
@@ -154,6 +157,12 @@
 
   domain.addEventListener('change', () => update());
   query.addEventListener('input', () => update(true));
+  query.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      count.focus();
+    }
+  });
   picker.addEventListener('change', () => {
     if (!picker.value) return;
     selected.add(key(picker.value));
