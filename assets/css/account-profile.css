@@ -206,3 +206,16 @@
   .profile-preferences { padding-bottom:18px }
   .profile-settings-link { font-size:.83rem }
 }
+
+#reading-sync { border-top:1px solid var(--line); margin-top:4px }
+#reading-sync summary {
+  cursor:pointer; color:var(--teal); font-size:.92rem; line-height:1.45; font-weight:650;
+  min-height:44px; padding:12px 0;
+}
+#reading-sync summary:hover, #reading-clear:hover { text-decoration:underline }
+.reading-sync-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; margin:14px 0 4px }
+#reading-clear {
+  min-height:44px; padding:0; color:#963922; background:none; border:0;
+  font:600 .88rem/1.5 var(--sans); cursor:pointer;
+}
+#reading-sync button:disabled { cursor:wait; opacity:.65 }

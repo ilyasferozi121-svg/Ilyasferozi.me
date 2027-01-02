@@ -157,3 +157,7 @@
   #workspace { gap:13px; }
   .ed-line { flex-wrap:wrap; }
 }
+
+.publishing-notice { padding:14px 16px; border-radius:8px; border:1px solid #e3c49b; background:#fff8ed; color:#713c14; }
+.editorial .publishing-notice p { color:inherit; margin-top:4px; }
+.publishing-notice .quiet { text-decoration:underline; text-underline-offset:3px; }

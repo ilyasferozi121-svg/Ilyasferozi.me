@@ -1,10 +1,11 @@
-import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=profiles-2';
-import { friendlyGoogleError } from './contributor-firebase.js?v=profiles-2';
+import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=reliable-1';
+import { friendlyGoogleError } from './contributor-firebase.js?v=reliable-1';
 import { read } from './desk-access.js?v=profiles-2';
-import { mountAccount } from './account-session.js?v=guided-1';
+import { mountAccount } from './account-session.js?v=reliable-1';
 import { writingSteps } from './writing-steps.js?v=1';
 import { articleTopics } from './article-topics.js?v=profiles-2';
 import { labels } from './account-model.js?v=guided-1';
+import { mediaPictures, embedMedia, mediaPayload } from './article-media.js?v=1';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=profiles-2';
 
 const byId = id => document.getElementById(id);
@@ -186,7 +187,7 @@ function articleGuide(form, formData, launcher, save, submit, downloadCopy) {
     if (summary.value.trim()) preview.append(node('p', summary.value.trim(), 'desk-abstract'));
     if (state.profile?.data?.name) preview.append(node('p', 'By ' + state.profile.data.name, 'desk-byline'));
     try {
-      const text = formData().body.trim();
+      const text = formData(true).body.trim();
       preview.append(text ? articlePreview(text) : node('p', 'Your article will appear here as you write.', 'desk-note'));
     } catch (error) {
       preview.append(node('p', error.message, 'desk-feedback'));
@@ -286,13 +287,15 @@ function fieldForm(fields, data, editable, reviewTopics) {
       input.placeholder = 'https://';
     }
     field.append(input);
-    if (name === 'body') field.append(node('span', 'Use Markdown here or open the editor for formatting and images.', 'desk-note'));
+    if (name === 'body') field.append(node('span', desk.separateMedia
+      ? 'Use Markdown or open the editor. Up to eight pictures are stored separately from your text.'
+      : 'Use Markdown here or open the editor for formatting and images.', 'desk-note'));
     form.append(field);
   }
   return form;
 }
 
-function show(item) {
+function show(item, photos) {
   if (!discard()) return;
   profileEditor?.dispose();
   profileEditor = null;
@@ -312,7 +315,23 @@ function show(item) {
   if (profile && !editable) work.append(node('p', admin ? 'Check the picture and profile details before publishing.' :
     'Your picture and profile details will be public after approval. Leave out private information.', 'desk-note'));
 
-  const article = editable && !profile ? unpackPictures(item.data.body || '') : null;
+  // Keep queues text-only. Load private media just for the opened revision.
+  if (!profile && item.data.mediaVersion && !photos) {
+    const waiting = node('p','Opening article pictures…','desk-note');
+    work.append(waiting);
+    read(desk,'deskSubmissions',item.id,'media','current').then(record => {
+      if (waiting.isConnected) show(item,mediaPictures(item.data,record));
+    }).catch(() => {
+      if (!waiting.isConnected) return;
+      waiting.textContent = 'Could not load the pictures for this version. Refresh the desk before reviewing or editing.';
+      work.append(button('Try again',() => show(item),'btn secondary'));
+    });
+    return true;
+  }
+  const article = editable && !profile
+    ? photos ? {text:item.data.body,pictures:photos} : unpackPictures(item.data.body || '') : null;
+  if (article) article.pictures.separate = !!photos || desk.separateMedia;
+  const readable = photos ? {...item.data,body:embedMedia(item.data.body,photos)} : item.data;
   const reviewTopics = admin && !profile && item.status === 'pending' && item.uid !== state.user.id &&
     !item.restricted && desk.canPublish;
   let activeProfileEditor;
@@ -339,7 +358,7 @@ function show(item) {
       history.replaceState(null, '', location.pathname + location.search + hash);
       previousHash = hash;
     }
-  })).form : node('div') : fieldForm(fields, article ? { ...item.data, body: article.text } : item.data, editable, reviewTopics);
+  })).form : node('div') : fieldForm(fields, article ? { ...item.data, body: article.text } : readable, editable, reviewTopics);
   if (profile && !editable) {
     work.append(form);
     renderAuthorProfileReview(form, item.data);
@@ -358,11 +377,14 @@ function show(item) {
     }
   }
   if (!profile && (editable || reviewTopics)) form.addEventListener('input', () => { dirty = true; });
-  function formData() {
+  function formData(embedded = false) {
     if (activeProfileEditor) return activeProfileEditor.collect(false);
     const data = Object.fromEntries(new FormData(form));
     if (article) {
-      try { data.body = packPictures(data.body, article.pictures); }
+      try {
+        if (article.pictures.separate) mediaPayload(data.body,article.pictures);
+        if (embedded || !article.pictures.separate) data.body = packPictures(data.body,article.pictures);
+      }
       catch (error) { throw new Problem(400, error.message); }
     }
     return data;
@@ -387,14 +409,15 @@ function show(item) {
   }
   const actions = node('div', '', 'actions');
   const downloadCopy = button('Download readable copy', () => {
-    try { download('my-' + item.kind + '.json', editable ? formData() : item.data); }
+    try { download('my-' + item.kind + '.json', editable ? formData(true) : readable); }
     catch (error) { notify(error.message, true); }
   }, article ? 'desk-action' : 'btn secondary');
   if (editable) {
     let guide, launcher;
     const saveItem = async (submit, data = validate(item.kind, formData(), submit)) => {
       const current = desk;
-      const saved = await current.prepare(item, data, submit);
+      const saved = await current.prepare(item, data, submit,
+        article?.pictures.separate ? article.pictures : undefined);
       if (desk !== current) return;
       dirty = false;
       // Keep the new ID and Firestore version when saving repeatedly without
@@ -407,7 +430,7 @@ function show(item) {
         if (busy || !desk) return;
         const current = desk;
         try {
-          const { openWritingRoom } = await import('./writing-room.js?v=9');
+          const { openWritingRoom } = await import('./writing-room.js?v=reliable-1');
           if (desk !== current || !form.isConnected || busy) return;
           const savedLabel = 'Saved to your account';
           let saved = false;
@@ -636,6 +659,7 @@ function render(target = '') {
     openRequested();
     (session.classList.contains('desk-composing') ? session : work).scrollIntoView({block:'start'});
   } else if (items.length) show(items[0]);
+  else if (user.admin && state.next) work.replaceChildren(node('h2', 'More to review'), node('p', 'Choose Load more to continue through the inbox.'));
   else if (user.admin) work.replaceChildren(node('h2', 'All caught up.'), node('p', 'New submissions will appear here for review.'));
   else editProfile();
 }
@@ -650,16 +674,55 @@ function renderItems(items = state.items) {
     if (item.handle) choice.append(node('span', '@' + item.handle));
     list.append(choice);
   }
+  if (state.next || state.lazy) {
+    const more = button(state.lazy ? 'Load articles' : 'Load more', async () => {
+      let first;
+      await run(async () => {
+        const before = state;
+        const page = await desk.itemPage(before.view,before.next);
+        if (before !== state) return '';
+        const known = new Set(state.items.map(item=>item.id));
+        const extra = page.items.filter(item=>!known.has(item.id));
+        const start = state.items.length;
+        state.items.push(...extra);
+        state.next = page.next;
+        state.lazy = false;
+        renderItems();
+        first = list.querySelectorAll('.desk-item')[start];
+        return extra.length ? 'More entries loaded.' : 'All entries loaded.';
+      });
+      first?.focus();
+    }, 'desk-action');
+    list.append(more);
+  }
 }
 
-async function refresh(target) {
+// Direct links fetch the requested document and the profile state. The rest
+// of an author's article history is optional while writing or applying.
+async function initialItems(current,target) {
+  if (current.user.admin) {
+    const view = target.slice(1);
+    return {...await current.itemPage(view),view};
+  }
+  const view = 'articles';
+  const requested = /^#item-[a-f0-9-]{36}$/.test(target) ? target.slice(1) : '';
+  const lazy = !!current.approvedProfile && !!target && target !== '#desk';
+  const [application,articles] = await Promise.all([
+    current.itemPage('profile'),
+    requested ? current.itemPage(requested) : current.approvedProfile && !lazy ? current.itemPage(view) : {items:[]}
+  ]);
+  const items = [...application.items,...articles.items].sort((a,b) => b.updated.toMillis() - a.updated.toMillis());
+  return {items,view,lazy,next:requested ? null : articles.next};
+}
+
+async function refresh(target = location.hash) {
   const current = desk;
   const { user } = current;
   const profile = user.admin || user.status ? null : await current.profile();
-  const items = user.status || profile?.status ? [] : await current.items();
+  const page = user.status || profile?.status ? {items:[]} : await initialItems(current,target);
   if (current !== desk) return;
   dirty = false;
-  state = { user, profile, items };
+  state = { user, profile, ...page };
   render(target);
 }
 
@@ -674,10 +737,10 @@ function deskFor(target) {
   return /^#(desk|profile(?:\/[a-z]+)?|photo|new|item-[a-f0-9-]+)$/.test(target) ? personalDesk : signedInDesk;
 }
 
-function showDesk(next, items, target) {
+function showDesk(next, page, target) {
   desk = next;
   previousHash = target;
-  state = { user:desk.user, profile:desk.user.admin ? null : desk.approvedProfile, items };
+  state = { user:desk.user, profile:desk.user.admin ? null : desk.approvedProfile, ...page };
   render(target);
   notify('');
 }
@@ -691,9 +754,11 @@ window.addEventListener('hashchange', async () => {
   dirty = false;
   const target = location.hash;
   if (signedInDesk.user.admin && target === '#authors') { location.replace('/admin/#authors'); return; }
-  // Same desk, different tool. Keep the current session and loaded drafts.
+  // Keep loaded drafts when changing tools, except for bookmarks outside
+  // the current page. Inbox filters always start their own scoped query.
   const next = deskFor(target);
-  if (next === desk) {
+  const missing = target.startsWith('#item-') && !state.items.some(item => item.id === target.slice(6));
+  if (next === desk && !desk.user.admin && !missing && !(target === '#desk' && state.lazy)) {
     previousHash = target;
     render(target);
     return;
@@ -702,7 +767,7 @@ window.addEventListener('hashchange', async () => {
   const current = desk;
   await run(async () => {
     try {
-      const items = await next.items();
+      const items = await initialItems(next,target);
       if (current !== desk) return;
       showDesk(next,items,target);
     } catch (error) {
@@ -723,14 +788,16 @@ mountAccount({
     personalDesk = account.admin && account.author ? current.authorView() : current;
     const target = location.hash;
     const next = deskFor(target);
-    const [settings, items, articleTools, profileTools] = await Promise.all([
-      read(current,'deskSystem','settings'), next.items(), import('./writing/markdown.js?v=4'),
-      import('./author-profile-editor.js?v=guided-1')
+    const [settings, items, articleTools, profileTools, separateMedia] = await Promise.all([
+      read(current,'deskSystem','settings'), initialItems(next,target), import('./writing/markdown.js?v=reliable-1'),
+      import('./author-profile-editor.js?v=guided-1'),
+      current.supports('articleMedia').catch(() => false)
     ]);
     ({articleBody, unpackPictures, packPictures} = articleTools);
     ({createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles} = profileTools);
     if (current !== signedInDesk) return;
     personalDesk.settings = current.settings = settings;
+    personalDesk.separateMedia = current.separateMedia = separateMedia;
     showDesk(next,items,target);
   },
   beforeSignOut() {

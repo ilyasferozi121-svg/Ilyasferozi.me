@@ -121,7 +121,7 @@ export function profileFile({ handle, sha, updated }, fields) {
     })) };
 }
 
-export async function googlePublication(item, profile, updated) {
+export async function googlePublication(item, profile, updated, pictures) {
   const data = validate(item.kind, item.data, true);
   let handle = profile?.handle;
   if (!profile && item.kind === 'profile') {
@@ -133,10 +133,10 @@ export async function googlePublication(item, profile, updated) {
     return profileFile({ handle, sha: profile?.sha, updated }, data);
   }
   if (!/^[a-f0-9-]{36}$/.test(item.id)) throw new Problem(400, 'Invalid article reference.');
-  const { articleBody } = await import('./writing/markdown.js?v=4');
+  const { articleBody } = await import('./writing/markdown.js?v=reliable-1');
   const date = item.updated.toDate().toISOString().slice(0, 10);
   return { handle, path: '_posts/' + date + '-essay-' + item.id + '.html',
     text: frontMatter({ layout: 'post', title: data.title, description: data.summary,
       author_handle: handle, domain: data.domain, tags: parseTags(data.topics) })
-      + articleBody(data.body) };
+      + articleBody(pictures ? (await import('./article-media.js?v=1')).embedMedia(data.body,pictures) : data.body) };
 }

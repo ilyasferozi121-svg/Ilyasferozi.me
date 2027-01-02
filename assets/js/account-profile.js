@@ -1,6 +1,7 @@
-import { mountAccount, avatar } from './account-session.js?v=guided-1';
+import { mountAccount, avatar } from './account-session.js?v=reliable-1';
 import { articleGroups, labels, publisherState } from './account-model.js?v=guided-1';
 import { read } from './desk-access.js?v=profiles-2';
+import { mountReadingSync } from './reading-sync.js?v=reading-1';
 
 const welcome = document.querySelector('#profile-welcome');
 const page = document.querySelector('#private-profile');
@@ -146,7 +147,7 @@ function applicationBox(request, settings) {
 
 // Approved submissions and deployed articles are distinct. Published writing
 // comes from Jekyll's current post index, scoped to the approved author handle.
-function writingList(group, groups, published) {
+function writingList(group, groups, published, hasMore) {
   const views = {
     drafts:['My drafts',groups.drafts,'No drafts yet.'],
     submissions:['Submitted articles',groups.submissions,'No submitted articles yet.'],
@@ -158,7 +159,8 @@ function writingList(group, groups, published) {
   section.tabIndex = -1;
   const [title,items,empty] = views[group];
   section.append(el('h2',title));
-  if (!items.length) {
+  if (!items.length && hasMore) section.append(el('p','No feedback in the loaded entries. Check more entries below.'));
+  else if (!items.length) {
     const messages = {
       drafts:'Start an article and save a draft to return to it here.',
       submissions:'Articles you send to the editors will appear here.',
@@ -198,12 +200,12 @@ async function buildHome(desk, account) {
       el('p','The owner needs to finish setting up the writing desk.'));
   } else {
     const personal = account.admin && account.author ? desk.authorView() : desk;
-    const [items,settings] = await Promise.all([
-      personal.user.admin ? [] : personal.items(),
+    const [application,settings] = await Promise.all([
+      personal.user.admin ? null : personal.itemPage('profile'),
       personal.user.admin ? null : read(desk,'deskSystem','settings')
     ]);
     if (current !== desk) return;
-    const request = items.find(row => row.kind === 'profile');
+    const request = application?.items[0];
     let editorialCards = [];
     if (account.admin) {
       if (account.owner) cards.classList.add('owner-tools');
@@ -220,10 +222,15 @@ async function buildHome(desk, account) {
     if (account.author) {
       if (account.admin) content.splice(2,0,el('p','Your own articles and profile changes go to another editor for review.','profile-context-note'));
       const published = articles.filter(a => a.dataset.author === account.profile.handle);
-      const groups = articleGroups(items);
-      if (!account.admin) stats.append(metric('Drafts',groups.drafts.length,'#drafts'),
-        metric('In review',groups.submissions.filter(i=>['pending','publishing'].includes(i.status)).length,'#submissions'),
-        metric('Published',published.length,'#published'));
+      if (!account.admin) {
+        for (const [label,group,href] of [['Drafts','drafts','#drafts'],['In review','review','#submissions']]) {
+          const total = metric(label,'…',href);
+          stats.append(total);
+          personal.itemCount(group).then(value => { total.firstChild.textContent = value; })
+            .catch(() => { total.firstChild.textContent = '—'; });
+        }
+        stats.append(metric('Published',published.length,'#published'));
+      }
       cards.append(...authorCards(account,request));
       if (settings?.articles === false) content.push(el('p','Article submissions are paused. You can still save drafts.'));
       const lists = el('div');
@@ -233,10 +240,39 @@ async function buildHome(desk, account) {
         lists.replaceChildren();
         const key = location.hash.slice(1);
         if (!['drafts','submissions','feedback','published'].includes(key)) return;
-        const section = writingList(key,groups,published);
-        lists.append(section);
-        section.focus({preventScroll:true});
-        section.scrollIntoView({block:'start'});
+        const entries = new Map();
+        const more = el('button','Loading…','btn secondary');
+        more.type = 'button';
+        const load = async cursor => {
+          more.disabled = true;
+          more.textContent = 'Loading…';
+          try {
+            const page = key === 'published' ? {items:[]} : await personal.itemPage(key,cursor);
+            if (current !== desk || !more.isConnected || location.hash.slice(1) !== key) return;
+            for (const item of page.items) entries.set(item.id,item);
+            const section = writingList(key,articleGroups([...entries.values()]),published,page.next);
+            const offset = lists.querySelectorAll('.profile-tool').length;
+            lists.replaceChildren(section);
+            if (page.next) {
+              more.textContent = 'Load more';
+              more.onclick = () => load(page.next);
+              section.append(more);
+            }
+            more.disabled = false;
+            const first = section.querySelectorAll('.profile-tool')[offset];
+            if (!cursor) {
+              section.focus({preventScroll:true});
+              section.scrollIntoView({block:'start'});
+            } else (first || (page.next ? more : section)).focus();
+          } catch {
+            more.textContent = 'Could not load entries. Try again';
+            more.onclick = () => load(cursor);
+            more.disabled = false;
+            if (!cursor) more.focus();
+          }
+        };
+        lists.append(more);
+        load();
       };
     } else if (!account.admin) {
       cards.append(applicationBox(request,settings),card('Account',[
@@ -325,6 +361,7 @@ async function render(desk, account) {
   document.querySelector('#settings-role').textContent = account.role;
   describeProfile(account);
   readingPreferences(signal);
+  if (account.ready) mountReadingSync(desk,account.name,signal);
 
   // A direct settings visit needs no private draft list or publication counters.
   let dashboard;

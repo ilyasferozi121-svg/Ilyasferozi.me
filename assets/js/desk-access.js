@@ -173,7 +173,7 @@ export async function decide(desk, item, action, feedback, taxonomy) {
     if (publish && row.kind === 'post') {
       // Keep the author's submission frozen until the publisher commits the
       // review. A failed approval must restore the original pending version.
-      const { validate } = await import('./contributor-data.js?v=profiles-2');
+      const { validate } = await import('./contributor-data.js?v=reliable-1');
       const source = taxonomy ?? row.data;
       const {domain, topics} = validate('post', { ...row.data, domain:source.domain, topics:source.topics }, true);
       payload.taxonomy = {domain, topics};

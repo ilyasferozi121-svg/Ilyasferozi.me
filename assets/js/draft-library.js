@@ -1,6 +1,7 @@
 // Local export only. Never start another Google login, send draft data across
 // origins, or enumerate other accounts' storage on a shared computer.
-import { sharedDesk } from './contributor-firebase.js?v=profiles-2';
+import { sharedDesk } from './contributor-firebase.js?v=reliable-1';
+import { recoveryKeys } from './draft-cloud.js?v=drafts-1';
 
 const message = document.querySelector('#archive-status');
 const files = document.querySelector('#archive-files');
@@ -55,7 +56,12 @@ async function restore() {
   desk.connection.observe(current => { if (current !== id) files.replaceChildren(); });
   const key = 'ilyasferozi.library.v3.' + id;
   exportFile(key,'Download drafts','portfolio-drafts',desk);
-  exportFile(key + '.conflict','Download conflicting copy','portfolio-conflict',desk);
+  const copies = recoveryKeys(localStorage,key);
+  copies.forEach((name,index) => {
+    const number = copies.length > 1 ? index+1 : '';
+    exportFile(name, 'Download conflicting copy' + (number ? ' ' + number : ''),
+      'portfolio-conflict' + (number ? '-'+number : ''),desk);
+  });
   if (owner) {
     exportFile('ilyasferozi.blog-drafts.v2','Download earlier library','earlier-drafts',desk);
     exportFile('ilyasferozi.blog-draft.v1','Download original draft','original-draft',desk);

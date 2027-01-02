@@ -115,6 +115,45 @@ export function friendlyGoogleError(error) {
 const submissions = 'deskSubmissions';
 const profiles = 'deskProfiles';
 
+const record = snap => ({...snap.data(), id:snap.id});
+const pageSize = 20;
+
+// Read one extra record to know whether to offer another page. Cursors avoid
+// rereading all the preceding pages on subsequent requests.
+// An optional ordered query may need a composite index. Keep the same access
+// filters and use Firestore's default ID order on installations without it.
+export async function readPage(desk, collection, filters, after, order, size = pageSize) {
+  const s = desk.store;
+  const source = s.collection(desk.db,collection);
+  const read = sorted => s.getDocs(s.query(source, ...filters,
+    ...(sorted ? [s.orderBy(...order)] : []), ...(after ? [s.startAfter(after.doc)] : []), s.limit(size+1)));
+  let sorted = after?.sorted ?? !!order;
+  let snapshot;
+  try { snapshot = await read(sorted); }
+  catch (error) {
+    if (after || !sorted || error.code !== 'failed-precondition') throw error;
+    sorted = false;
+    snapshot = await read(false);
+  }
+  const docs = snapshot.docs;
+  return {items:docs.slice(0,size).map(record),sorted,
+    next:docs.length > size ? {doc:docs[size-1],sorted} : null};
+}
+
+// Join only the visible page. A single ID lookup can select an absent row
+// without changing access or introducing one network round trip per account.
+export async function recordsById(desk, collection, ids) {
+  const s = desk.store;
+  const keys = [...new Set(ids.filter(Boolean))];
+  const result = new Map();
+  for (let i=0;i<keys.length;i+=pageSize) {
+    const matches = await s.getDocs(s.query(s.collection(desk.db,collection),
+      s.where(s.documentId(),'in',keys.slice(i,i+pageSize))));
+    for (const doc of matches.docs) result.set(doc.id,record(doc));
+  }
+  return result;
+}
+
 export class GoogleDesk {
   #closed = false;
 
@@ -186,29 +225,60 @@ export class GoogleDesk {
     return author;
   }
 
-  async items() {
-    const s = this.store;
-    const filter = this.user.admin ? s.where('status', 'in', ['pending', 'publishing']) : s.where('uid', '==', this.user.id);
-    const snapshot = await s.getDocs(s.query(s.collection(this.db, submissions), filter));
-    const entries = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+  itemFilters(view) {
+    const {where,documentId} = this.store;
     if (this.user.admin) {
-      const authors = new Map();
-      for (const item of entries) {
-        if (!authors.has(item.uid)) authors.set(item.uid, this.profile(item.uid));
-      }
-      await Promise.all(entries.map(async item => {
-        const account = await authors.get(item.uid);
-        if (item.kind === 'post') item.author = account?.data?.name;
-        item.restricted = !!account?.status;
-      }));
+      const filters = [where('status','in',['pending','publishing'])];
+      if (view === 'applications' || view === 'submissions') filters.push(where('kind','==',view === 'applications' ? 'profile' : 'post'));
+      return filters;
     }
-    return entries.sort((a, b) => b.updated.toMillis() - a.updated.toMillis());
+    const filters = [where('uid','==',this.user.id)];
+    if (view === 'profile') filters.push(where('kind','==','profile'));
+    if (view.startsWith('item-')) filters.push(where(documentId(),'==',view.slice(5)));
+    if (['drafts','submissions','review','articles'].includes(view)) filters.push(where('kind','==','post'));
+    const states = {drafts:['draft','changes'],review:['pending','publishing'],
+      submissions:['changes','pending','publishing','approved','declined']};
+    if (Object.hasOwn(states,view)) filters.push(where('status','in',states[view]));
+    return filters;
   }
 
-  async prepare(item, fields, submit) {
+  async itemCount(view) {
+    const s = this.store;
+    const result = await s.getCount(s.query(s.collection(this.db,submissions),...this.itemFilters(view)));
+    return result.data().count;
+  }
+
+  async itemPage(view = '', after = null) {
+    const single = !this.user.admin && (view === 'profile' || view.startsWith('item-'));
+    const page = await readPage(this,submissions,this.itemFilters(view),after,single ? null : ['updated','desc'],single ? 1 : pageSize);
+    if (this.user.admin) {
+      const authors = await recordsById(this,profiles,page.items.map(item => item.uid));
+      for (const item of page.items) {
+        const author = authors.get(item.uid);
+        if (item.kind === 'post') item.author = author?.data?.name;
+        item.restricted = !!author?.status;
+      }
+    }
+    if (!single && !page.sorted) page.items.sort((a,b) => b.updated.toMillis() - a.updated.toMillis());
+    return page;
+  }
+
+  // Older callers expect every matching row. Interactive views use itemPage.
+  async items() {
+    const items = [];
+    let next;
+    do {
+      const page = await this.itemPage('',next);
+      items.push(...page.items);
+      next = page.next;
+    } while (next);
+    return items.sort((a,b)=>b.updated.toMillis() - a.updated.toMillis());
+  }
+
+  async prepare(item, fields, submit, pictures) {
     if (this.user.admin || this.#closed) throw new Problem(403, 'Only signed-in contributors can submit work.');
     const [{ submissionData, validate }, account] = await Promise.all([
-      import('./contributor-data.js?v=profiles-2'), this.profile()
+      import('./contributor-data.js?v=reliable-1'), this.profile()
     ]);
     if (account?.status) throw new Problem(403, 'This account cannot submit work. Contact the editor.');
     if (item.kind === 'post' && !account) throw new Problem(403, 'An approved profile is required.');
@@ -218,14 +288,30 @@ export class GoogleDesk {
     const data = submit ? submissionData(item.kind, fields) : validate(item.kind, fields, false);
     const next = { uid: this.user.id, kind: item.kind, data,
       status: submit ? 'pending' : 'draft', feedback: '', version: (item.version || 0) + 1, updated: s.serverTimestamp() };
+    const attached = item.kind === 'post' && item.data?.mediaVersion;
+    let photos;
+    if (item.kind === 'post' && pictures) {
+      const {mediaPayload} = await import('./article-media.js?v=1');
+      photos = mediaPayload(data.body, pictures);
+      if (photos) data.mediaVersion = next.version;
+    } else if (attached) {
+      throw new Problem(409,'Reopen the draft with its pictures before saving.');
+    }
     // Firestore rules enforce version increments and freeze submitted snapshots.
     try {
       await withMail(this, mail => {
-        if (!mail || !submit) return s.setDoc(ref, next);
+        if ((!mail || !submit) && !photos && !attached) return s.setDoc(ref, next);
         const batch = s.writeBatch(this.db);
         batch.set(ref, next);
-        queueMail(this, batch, 'submitted', id, next);
-        queueMail(this, batch, 'review', id, next);
+        if (photos || attached) {
+          const media = s.doc(this.db,submissions,id,'media','current');
+          if (photos) batch.set(media,{photos,version:next.version});
+          else batch.delete(media);
+        }
+        if (mail && submit) {
+          queueMail(this, batch, 'submitted', id, next);
+          queueMail(this, batch, 'review', id, next);
+        }
         return batch.commit();
       });
     } catch (error) {

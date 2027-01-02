@@ -1,8 +1,8 @@
-import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=profiles-2';
+import { friendlyGoogleError, readPage, recordsById, rulesForOwner } from './contributor-firebase.js?v=reliable-1';
 import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=profiles-2';
 import { publisherState, mayEditArticle } from './account-model.js?v=guided-1';
-import { mountAccount } from './account-session.js?v=guided-1';
-import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=profiles-2';
+import { mountAccount } from './account-session.js?v=reliable-1';
+import { digest, Problem, validate, validateDomains } from './contributor-data.js?v=reliable-1';
 import { articleTopics } from './article-topics.js?v=profiles-2';
 
 const $ = id => document.getElementById(id);
@@ -62,21 +62,43 @@ const badge = state => el('span',state,'ed-state '+state);
 const date = value => value?.toDate?.().toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}) || '';
 const newest = key => (a,b) => (b[key]?.toMillis() || 0) - (a[key]?.toMillis() || 0);
 const again = () => button('Refresh',render,'quiet');
-function searchable(title,items,placeholder) {
+function searchable(title,items,placeholder,load = null) {
   const box = panel(title);
   const search = el('input');
   search.type = 'search';
   search.placeholder = placeholder;
   search.setAttribute('aria-label',placeholder);
   const list = el('div');
+  const progress = el('p');
+  progress.setAttribute('role','status');
+  const more = button('Load more',async () => {
+    const query = search.value.trim().toLowerCase();
+    // Never scan a large directory on each keystroke. An explicit search
+    // advances at most five pages before asking whether to continue.
+    let remaining = 5;
+    do {
+      const page = await load();
+      if (!box.isConnected) return;
+      items.push(...page.items);
+      if (!page.next) load = null;
+      filter();
+    } while (--remaining && load && query && query === search.value.trim().toLowerCase() && !matches(query).length);
+  });
+  const matches = query => items.filter(node => node.firstChild.textContent.toLowerCase().includes(query));
   function filter() {
     const query = search.value.toLowerCase().trim();
-    const matches = items.filter(node => node.firstChild.textContent.toLowerCase().includes(query));
-    list.replaceChildren(...(matches.length ? matches : [el('p',query ? 'No matches.' : 'Nothing here yet.')]));
+    const found = matches(query);
+    list.replaceChildren(...found);
+    progress.textContent = load
+      ? (query ? found.length + ' matches in the loaded entries.' : items.length + ' entries shown.')
+      : found.length ? '' : query ? 'No matches.' : 'Nothing here yet.';
+    progress.hidden = !progress.textContent;
+    more.hidden = !load;
+    more.textContent = query ? 'Search more entries' : 'Load more';
   }
   search.oninput = filter;
   filter();
-  box.append(search,list);
+  box.append(search,list,progress,more);
   return box;
 }
 
@@ -233,11 +255,26 @@ async function setup() {
   return box;
 }
 async function directory() {
-  const [accounts,profiles] = await Promise.all([rows(desk,'deskAccounts'),rows(desk,'deskProfiles')]);
-  const byId = new Map(profiles.map(p=>[p.id,p]));
-  return Promise.all(accounts.map(async a => ({
-    ...a, profile:byId.get(a.id), owner:await digest('reviewer/'+a.id) === desk.config.reviewerHash
-  })));
+  const current = desk, tab = section;
+  const authors = tab === 'authors';
+  let cursor;
+  async function load() {
+    const page = await readPage(current,authors ? 'deskProfiles' : 'deskAccounts',[],cursor,
+      [authors ? 'data.name' : 'name','asc']);
+    const related = await recordsById(current,authors ? 'deskAccounts' : 'deskProfiles',page.items.map(a=>a.id));
+    const accounts = [];
+    for (const item of page.items) {
+      const other = related.get(item.id);
+      if (authors && !other) continue;
+      const owner = await digest('reviewer/'+item.id) === current.config.reviewerHash;
+      accounts.push({...(authors ? other : item), owner, profile:authors ? item : other});
+    }
+    cursor = page.next;
+    return {items:current===desk ? people(accounts,tab) : [],next:cursor};
+  }
+  const first = await load();
+  return searchable(tab === 'admins' ? 'Administrators and eligible authors' : 'Directory',
+    first.items,'Search by name or email',first.next ? load : null);
 }
 async function setRole(account, change) {
   const action = change.role ? (change.role === 'admin' ? 'Appoint as administrator' : 'Remove administrator privileges')
@@ -250,6 +287,7 @@ async function setRole(account, change) {
 function editFields(title,data,fields,save) {
   const form = panel(title);
   const inputs = {};
+  if (data.mediaVersion) form.append(el('p','Keep the #picture references in the article to retain the author’s images. Removing a reference removes the image from the article.','settings-help'));
   for (const [key,label] of Object.entries(fields)) {
     if (key === 'topics') {
       Object.assign(inputs, articleTopics(form, data));
@@ -313,42 +351,48 @@ async function removeProfile(account) {
   await enqueue(desk,'remove',{uid:account.id,sha,confirm:handle,removePosts:choice==='DELETE'});
   location.hash='queue';
 }
-function people(accounts) {
+function people(accounts,tab) {
   const results = [];
-  for (const a of accounts.sort((a,b)=>a.name.localeCompare(b.name))) {
+  for (const a of accounts) {
     const p = a.profile;
     const staff = a.owner || a.role === 'admin';
     const closed = p?.status === 'removed';
-    if (section === 'authors' && !p?.handle) continue;
-    if (section === 'admins' && !staff && (!p?.handle || a.blocked)) continue;
+    if (tab === 'authors' && !p?.handle) continue;
+    if (tab === 'admins' && !staff && (!p?.handle || a.blocked)) continue;
     const name = p?.data?.name || a.name;
     const role = a.owner ? 'Owner' : staff ? 'Administrator' : p?.handle ? 'Author' : 'Member';
     const actions = [];
     if (p?.handle) actions.push(link('Profile','/authors/'+p.handle+'/','quiet'));
     if (closed || a.blocked) actions.push(badge(closed ? 'removed':'blocked'));
     if (!a.owner && !closed && a.id !== desk.user.id) {
-      if (section === 'admins' && desk.user.owner) {
+      if (tab === 'admins' && desk.user.owner) {
         actions.push(button(staff ? 'Demote' : 'Appoint admin',()=>setRole(a,{role:staff?'member':'admin'})));
-      } else if (section === 'authors' && !staff) {
+      } else if (tab === 'authors' && !staff) {
         actions.push(button('Edit',()=>editProfile(a)),button('Remove',()=>removeProfile(a),'btn danger'));
       }
       if (!staff || desk.user.owner) actions.push(button(a.blocked?'Reactivate':'Suspend',()=>setRole(a,{blocked:!a.blocked})));
     }
     results.push(row(name, [role,a.email].filter(Boolean).join(' · '),...actions));
   }
-  return searchable(section==='admins'?'Administrators and eligible authors':'Directory',results,'Search by name or email');
+  return results;
 }
 
 const published = key => [...document.querySelectorAll('#article-index a')].filter(post => post.dataset.section === key);
 async function articles() {
   const posts = published(section);
-  const guests = posts.some(p=>p.dataset.path.endsWith('.html')) ?
-    await rows(desk,'deskSubmissions',desk.store.where('status','==','approved')) : [];
+  const current = desk, version = generation;
   return searchable('Published articles',posts.map(post => {
     const path = post.dataset.path;
-    const guest = guests.find(g=>g.kind==='post' && path.endsWith('-essay-'+g.id+'.html'));
+    const id = path.match(/-essay-([a-f0-9-]{36})\.html$/)?.[1];
+    async function approvedArticle() {
+      const s = current.store;
+      const [item] = await rows(current,'deskSubmissions',s.where(s.documentId(),'==',id),s.where('status','==','approved'));
+      if (item?.kind !== 'post' || !mayEditArticle(current,post.dataset.author,item.uid))
+        throw new Problem(409,'This submission is unavailable for editing. Refresh the library.');
+      return item;
+    }
     const actions = [link('View',post.href,'quiet')];
-    if (!mayEditArticle(desk,post.dataset.author,guest?.uid)) {
+    if (!mayEditArticle(desk,post.dataset.author)) {
       const note = post.dataset.author ? 'Another editor must manage your article.' : 'Only the owner can change this archived credit.';
       return row(post.textContent,note,...actions);
     }
@@ -357,19 +401,22 @@ async function articles() {
       if (!result.ok) throw new Problem(409,'Refresh the library before changing this article.');
       return (await result.json()).sha;
     }
-    if (guest) actions.push(button('Edit',async()=>{
-      const sha = await currentSHA();
+    if (id) actions.push(button('Edit',async()=>{
+      const [sha,guest] = await Promise.all([currentSHA(),approvedArticle()]);
+      if (current !== desk || generation !== version) return;
       editFields(post.textContent,guest.data,{title:'Title',summary:'Summary',topics:'Topics',body:'Article'},
         data=>enqueue(desk,'guest',{id:guest.id,version:guest.version,sha,data:validate('post',data,true)}));
     }));
     else if (!path.endsWith('.html')) actions.push(link('Edit','/write/?article='+encodeURIComponent(path),'btn secondary'));
     actions.push(button('Delete',async()=>{
+      if (id && !current.user.owner) await approvedArticle();
       const sha = await currentSHA();
+      if (current !== desk || generation !== version) return;
       if (prompt('Type the exact filename to delete this article.\n'+path.slice(7)) !== path.slice(7)) return;
       await enqueue(desk,'delete',{path,sha,confirm:path.slice(7)});
       location.hash='queue';
     },'btn danger'));
-    return row(post.textContent,[post.dataset.credit,guest?.data.domain,parseTags(guest?.data.topics).join(', ')].filter(Boolean).join(' · '),...actions);
+    return row(post.textContent,[post.dataset.credit,post.dataset.domain,post.dataset.tags].filter(Boolean).join(' · '),...actions);
   }),section === 'guest-articles' ? 'Search by title, author, domain or tag' : 'Search title or author');
 }
 function publicationSettings() {
@@ -583,11 +630,34 @@ function publicationSettings() {
     dispose() { disposed = true; }
   };
 }
-function queuePanel(jobs, compact = false) {
-  const box = panel(compact?'Recent publications':'Publishing queue');
+function queuePanel(page, load) {
+  const compact = !load;
+  const box = panel(compact ? 'Publishing activity' : 'Publishing queue');
   const pulse = desk.publisherStatus;
-  const state = 'Publisher · ' + publisherState(pulse);
-  box.append(el('p',state+' · '+(date(pulse?.checked) || 'No check yet')));
+  const state = publisherState(pulse);
+  const attention = [];
+  const visible = page.items;
+  const pending = visible.filter(job => ['queued','processing','committed'].includes(job.state));
+  const failed = visible.filter(job => job.state === 'failed').length;
+  const delayed = pending.some(job => Date.now() - job.created?.toMillis() > 45*60000);
+  const summary = visible.length ? ' · ' + pending.length + ' waiting out of ' + visible.length + ' shown' : '';
+  box.append(el('p','Publisher · ' + state + ' · ' + (date(pulse?.checked) || 'No check yet') + summary));
+  if (state === 'Overdue') attention.push(pulse.checked ? 'The publisher has not checked in for over 45 minutes.' : 'Waiting for the first publisher check.');
+  if (pulse?.failures) attention.push(pulse.failures === 1 ? 'The last publishing check failed. An automatic retry is pending.' :
+    pulse.failures + ' consecutive publishing checks failed.');
+  if (pulse?.saturated) attention.push('The last check reached the batch limit. More requests may still be waiting.');
+  if (pulse?.oldestPendingMinutes >= 30) attention.push('The oldest request had waited ' + pulse.oldestPendingMinutes + ' minutes when the last check started.');
+  if (pulse?.failedJobs && !failed) attention.push('Some requests failed in the last publishing check.');
+  if (delayed && !(pulse?.oldestPendingMinutes >= 30)) attention.push('Some work has been waiting over 45 minutes.');
+  if (failed) attention.push(failed === 1 ? 'One displayed request failed.' : failed + ' displayed requests failed.');
+  if (attention.length) {
+    const alert = el('div','','publishing-notice');
+    alert.setAttribute('role','status');
+    alert.append(el('strong','Check publishing'),el('p',attention.join(' ')));
+    if (compact) alert.append(link('Review publishing queue','#queue','quiet'));
+    else if (!desk.user.owner) alert.append(el('p','Refresh after the next check. If a delay continues, contact the site owner.'));
+    box.append(alert);
+  }
   if (!compact) {
     box.append(el('p','GitHub schedules checks every 10 minutes. Committed work is saved in GitHub. Deployed means the public site has caught up.'));
     if (desk.user.owner) {
@@ -596,25 +666,43 @@ function queuePanel(jobs, compact = false) {
       actions.append(link('Editorial publishing',repo+'/actions/workflows/publish.yml'),
         link('Publish Perspectives','https://github.com/ilyasferozi121-svg/Perspectives/actions/workflows/publish.yml'),
         link('Backup timer setup',repo+'/blob/main/docs/BACKUP-TIMER.md'));
-      help.open = ['Overdue','Retry pending'].includes(publisherState(pulse));
+      help.open = attention.length > 0;
       help.append(el('summary','Delayed publication?'),
         el('p','For queued work, open Editorial publishing and choose Run workflow on main. If a guest article or profile is waiting for deployment, run Publish Perspectives. Refresh here after the next check.'),actions);
       box.append(help);
     }
   }
-  if (!jobs.length) box.append(el('p','No publication requests yet.'));
-  for (const job of jobs.slice(0,compact?5:50)) {
+  if (!visible.length) box.append(el('p','No publication requests yet.'));
+  if (!page.sorted && page.next) box.append(el('p','Dates are sorted within each page. Other pages may include newer requests.'));
+  function jobRow(job) {
     const title = {article:'Article',review:'Approved submission',delete:'Article removal',picture:'Picture',
       profile:'Profile update',remove:'Profile removal',guest:'Contributor article',domains:'Article domains'}[job.kind];
-    const p = job.payload;
+    const p = job.payload || {};
     const label = p.values?.title || p.data?.title || p.data?.name || p.path?.split('/').pop();
     const retry = job.state === 'failed' && !['review','picture','domains'].includes(job.kind) &&
       job.actor === desk.user.id && (desk.user.owner || !['article','delete','guest'].includes(job.kind));
-    box.append(row(title+(label?' · '+label:''),[date(job.created),job.message].filter(Boolean).join(' · '),
+    return row(title+(label?' · '+label:''),[date(job.created),job.message].filter(Boolean).join(' · '),
       badge(job.state), job.commit && job.state !== 'processing' && link('Commit',repo+'/commit/'+job.commit,'quiet'),
-      retry && button('Retry',async()=>{await enqueue(desk,job.kind,p); await render();})));
+      retry && button('Retry',async()=>{await enqueue(desk,job.kind,p); await render();}));
   }
+  box.append(...visible.map(jobRow));
   const actions = el('div','','ed-actions');
+  if (!compact && page.next) {
+    let cursor = page.next;
+    const more = button('Load more',async()=>{
+      const results = await load(cursor);
+      if (!box.isConnected) return;
+      const entries = results.items.map(jobRow);
+      actions.before(...entries);
+      cursor = results.next;
+      more.hidden = !cursor;
+      if (entries.length) {
+        entries[0].tabIndex = -1;
+        entries[0].focus({preventScroll:true});
+      }
+    });
+    actions.append(more);
+  }
   actions.append(again());
   if (compact) actions.append(link('View queue','#queue'));
   box.append(actions);
@@ -623,22 +711,26 @@ function queuePanel(jobs, compact = false) {
 async function pageContent() {
   const s = desk.store;
   if (!desk.unified) return [await setup(),securitySettings()];
-  async function latest() {
+  const current = desk;
+  async function latest(after) {
     const cap = section === 'overview' ? 5 : 50;
-    if (desk.user.owner) return rows(desk,'deskJobs',s.orderBy('created','desc'),s.limit(cap));
-    // A single equality filter also works without installing a composite index.
-    const own = await rows(desk,'deskJobs',s.where('actor','==',desk.user.id));
-    return own.sort(newest('created')).slice(0,cap);
+    const filters = current.user.owner ? [] : [s.where('actor','==',current.user.id)];
+    const page = await readPage(current,'deskJobs',filters,after,['created','desc'],cap);
+    if (!page.sorted) page.items.sort(newest('created'));
+    return page;
   }
   if (section === 'articles' || section === 'guest-articles') return [await articles()];
-  if (section === 'queue') return [queuePanel(await latest())];
-  if (['accounts','authors','admins'].includes(section)) return [people(await directory())];
+  if (section === 'queue') return [queuePanel(await latest(),latest)];
+  if (['accounts','authors','admins'].includes(section)) return [await directory()];
   if (section === 'activity') {
-    const [events,jobs,accounts] = await Promise.all([rows(desk,'deskEvents',s.orderBy('time','desc'),s.limit(50)),latest(),directory()]);
-    const name = id => accounts.find(a=>a.id===id)?.name || 'Account';
-    const feed = [...events,...jobs.map(job=>({...job,time:job.created,action:job.kind+' · '+job.state}))];
+    const [events,jobs] = await Promise.all([rows(desk,'deskEvents',s.orderBy('time','desc'),s.limit(50)),latest()]);
+    const feed = [...events,...jobs.items.map(job=>({...job,time:job.created,action:job.kind+' · '+job.state}))]
+      .sort(newest('time')).slice(0,50);
+    const accounts = await recordsById(desk,'deskAccounts',feed.flatMap(e => [e.actor,e.action.startsWith('member-') || e.action.startsWith('admin-') ? e.target : null]));
+    const name = id => accounts.get(id)?.name || 'Account';
     const box = panel('Recent actions');
-    for (const item of feed.sort(newest('time')).slice(0,50)) {
+    if (!jobs.sorted && jobs.next) box.append(el('p','Open the publishing queue for more requests. This activity list shows a sample of your publishing history.'));
+    for (const item of feed) {
       const target = item.action.startsWith('member-') || item.action.startsWith('admin-') ? ' · '+name(item.target) : '';
       box.append(row(item.action.replaceAll('-',' ')+target,name(item.actor)+' · '+date(item.time)));
     }
@@ -649,23 +741,28 @@ async function pageContent() {
     settingsEditor = publicationSettings();
     return [settingsEditor.node];
   }
-  const [accounts,items,jobs] = await Promise.all([directory(),desk.items(),latest()]);
+  const count = (collection,filter) => s.getCount(s.query(s.collection(desk.db,collection),filter))
+    .then(result=>result.data().count).catch(()=>null);
+  const [profiles,pending,jobs] = await Promise.all([
+    count('deskProfiles',s.where('handle','>','')),
+    count('deskSubmissions',s.where('status','==','pending')),
+    latest()
+  ]);
   const cards = el('div','','metrics');
-  const pending = items.filter(row=>row.status==='pending');
   for (const [label,count,url] of [
     ...(desk.user.owner ? [['My Writing',published('articles').length,'#articles']] : []),
     ['Guest articles',published('guest-articles').length,'#guest-articles'],
-    ['Active authors',accounts.filter(a=>a.profile?.handle && !a.blocked).length,'#authors'],
-    ['Awaiting review',pending.length,'/contribute/#review']
+    ['Author profiles',profiles ?? '—','#authors'],
+    ['Awaiting review',pending ?? '—','/contribute/#review']
   ]) {
     const metric = link(label,url);
     metric.append(el('strong',String(count)));
     cards.append(metric);
   }
   const reviews = panel('Review inbox');
-  reviews.append(row(pending.length ? pending.length+' waiting for a decision' : 'You’re up to date',
+  reviews.append(row(pending === null ? 'Open the inbox to check submissions' : pending ? pending+' waiting for a decision' : 'You’re up to date',
     'Review author profiles and guest articles.',link('Open inbox','/contribute/#review','btn secondary')));
-  const result = [cards,reviews,queuePanel(jobs,true)];
+  const result = [cards,reviews,queuePanel(jobs)];
   if (desk.user.owner && !desk.publisherStatus?.ready) result.unshift(await setup());
   return result;
 }

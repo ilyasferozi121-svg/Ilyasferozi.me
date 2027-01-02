@@ -19,7 +19,7 @@ function article(input, origin) {
   const url = publicReadingPath(input?.url,origin);
   const title = clean(input?.title,300);
   if (!url || !title) return null;
-  return {url,title,handle:handles.test(input.handle || '') ? input.handle : '',author:clean(input.author,120),
+  return {url,title,handle:typeof input.handle === 'string' && handles.test(input.handle) ? input.handle : '',author:clean(input.author,120),
     date:clean(input.date,40),savedAt:clean(input.savedAt,40)};
 }
 function author(input, origin) {
@@ -30,19 +30,37 @@ function author(input, origin) {
 }
 function unique(values,key) { return [...new Map(values.filter(Boolean).map(value => [value[key],value])).values()]; }
 
+function parseList(raw,origin,strict = false) {
+  let value;
+  try { if (typeof raw === 'string' && raw.length <= 400000) value = JSON.parse(raw); } catch {}
+  if (!value || value.version !== 1 || !Array.isArray(value.articles) || !Array.isArray(value.authors))
+    throw failure('Your reading list could not be read. Existing browser data has not been changed.','invalid-data');
+  const state = {version:1,articles:unique(value.articles.slice(0,200).map(item => article(item,origin)),'url'),
+    authors:unique(value.authors.slice(0,100).map(item => author(item,origin)),'handle')};
+  // Public pages can display valid references even when a record is corrupt.
+  // A merge must never overwrite either copy with a truncated subset.
+  if (strict && (state.articles.length !== value.articles.length || state.authors.length !== value.authors.length))
+    throw failure('A reading list contains invalid or repeated entries.','invalid-data');
+  return state;
+}
+
+export function mergeReadingLists(browser,account,origin) {
+  const local = browser === null ? empty() : parseList(browser,origin,true);
+  const remote = account === null ? empty() : parseList(account,origin,true);
+  const articles = unique([...remote.articles,...local.articles],'url');
+  const authors = unique([...remote.authors,...local.authors],'handle');
+  if (articles.length > 200 || authors.length > 100)
+    throw failure('The combined reading list is too large.','list-full');
+  return {version:1,articles,authors};
+}
+
 export function createReadingStore({storage,origin} = {}) {
   function read() {
     let raw;
     try { raw = storage?.getItem(readingKey); }
     catch { throw failure('Browser storage is unavailable. Enable local storage to save reading on this device.'); }
     if (!storage) throw failure('Browser storage is unavailable. Enable local storage to save reading on this device.');
-    if (!raw) return empty();
-    let value;
-    try { if (raw.length > 400000) throw new Error(); value = JSON.parse(raw); } catch {}
-    if (!value || value.version !== 1 || !Array.isArray(value.articles) || !Array.isArray(value.authors))
-      throw failure('Your reading list could not be read. Existing browser data has not been changed.','invalid-data');
-    return {version:1,articles:unique(value.articles.slice(0,200).map(value => article(value,origin)),'url'),
-      authors:unique(value.authors.slice(0,100).map(value => author(value,origin)),'handle')};
+    return raw ? parseList(raw,origin) : empty();
   }
   function change(edit) {
     const state = read();

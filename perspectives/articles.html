@@ -21,7 +21,7 @@ description: Browse essays and commentary by contributing authors. Find an artic
   </div>
   <p id="archive-help">Search by title, author or keyword. Add a domain and tags to narrow your reading. Articles must match every selected tag.</p>
   <div id="archive-active"></div>
-  <div class="archive-results"><span id="archive-count" role="status" aria-live="polite" aria-atomic="true"></span><button type="button" id="archive-clear">Clear filters</button></div>
+  <div class="archive-results"><span id="archive-count" tabindex="-1" role="status" aria-live="polite" aria-atomic="true"></span><button type="button" id="archive-clear">Clear filters</button></div>
 </div>
 <noscript><p>Showing all articles. <a href="{{ journal }}/topics/">Browse by domain or tag</a> on the Topics page.</p></noscript>
 {% endif %}
@@ -38,6 +38,13 @@ description: Browse essays and commentary by contributing authors. Find an artic
     {% if forloop.last %}</section>{% endif %}
   {% endfor %}
 </div>
+{% if guest_posts.size > 0 %}
+<nav id="archive-pages" aria-label="Article pages" hidden>
+  <a rel="prev" aria-label="Previous page">Previous</a>
+  <span></span>
+  <a rel="next" aria-label="Next page">Next</a>
+</nav>
+{% endif %}
 <div id="archive-empty" hidden>
   <h2>No articles match these filters</h2>
   <p>Try a broader search, remove a tag or choose a different domain.</p>

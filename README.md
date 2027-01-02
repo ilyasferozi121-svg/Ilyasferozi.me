@@ -11,7 +11,7 @@ The portfolio at **https://ilyasferozi.me** uses GitHub Pages and Jekyll. Each n
 - `/privacy/` — information about both sites
 - `/blogs/` — My Writing, the owner’s articles and reading guide
 - `/feed.xml` — a separate RSS feed on each domain
-- `/reading-list/` on Perspectives — device-local saved articles and followed authors
+- `/reading-list/` on Perspectives — browser-local saved articles and followed authors with an optional account merge
 - `/perspectives/` — [Perspectives, independent authors and subdomain setup](docs/PERSPECTIVES.md)
 - `/authors/` — author directory and individual public homepages
 - `/profile/` — shared Google sign-in and private tools for the current user
@@ -43,6 +43,8 @@ Open **Perspectives** from the portfolio and choose **Sign in** to open [My prof
 New users can apply to write. Approved contributors can edit their profile, save drafts, check feedback and submit articles. Administrators also get the editorial dashboard and publishing tools. Only the owner can appoint administrators or change personal portfolio articles. Administrators submit their own articles and profile changes for another editor to review. Each approved author has a homepage at `/authors/<handle>/`.
 
 See [Perspectives email](docs/EMAIL.md) to enable welcome messages, submission receipts, editorial feedback and publication links through Resend.
+
+Start with [Reliability and activation](docs/RELIABILITY.md) for the database backup, publishing listener and deployment checklist.
 
 Use the [Google Apps Script backup timer](docs/BACKUP-TIMER.md) to catch delayed publishing runs. Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. See the [contributor guide](docs/CONTRIBUTORS.md) for Google sign-in, applications and reviews.
 

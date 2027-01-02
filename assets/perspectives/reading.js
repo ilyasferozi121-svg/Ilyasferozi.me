@@ -1,4 +1,4 @@
-import {createReadingStore,publicReadingPath,readingKey} from './reading-store.js?v=reader-1';
+import {createReadingStore,publicReadingPath,readingKey} from './reading-store.js?v=reliable-1';
 
 const node = (tag,text = '',className = '') => {
   const item = document.createElement(tag);

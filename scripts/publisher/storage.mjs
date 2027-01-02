@@ -42,7 +42,7 @@ export function firestore(project, token, host='https://firestore.googleapis.com
   const url = host + '/v1/' + root;
   const doc = d => d && ({ path:d.name.slice(root.length+1), time:d.updateTime, data:fromFields(d.fields) });
   function name(path) {
-    if (!/^desk[A-Za-z]+\/[\w-]+(?:\/parts\/\d+)?$/.test(path)) throw new Conflict('Invalid document path');
+    if (!/^desk[A-Za-z]+\/[\w-]+(?:\/parts\/\d+|\/media\/current)?$/.test(path)) throw new Conflict('Invalid document path');
     return root + '/' + path;
   }
   return {

@@ -43,6 +43,7 @@ async function failed(db,job,message) {
     for (let i=0;i<16;i++) changes.push({path:job.path+'/parts/'+i});
   }
   await db.write(...changes);
+  return 'failed';
 }
 
 // Only a validated, independent review can produce these events. Commit the
@@ -70,8 +71,7 @@ export async function processJob(db,git,job,ownerHash,mailEnabled=false) {
       result = await planChanges(db,snapshot,job,ownerHash);
     } catch (error) {
       if (error instanceof RemoteError || error.name === 'TimeoutError' || error.cause?.code) throw error;
-      await failed(db,job,error instanceof Conflict ? error.message : 'Content validation failed. Review the source and try again.');
-      return;
+      return failed(db,job,error instanceof Conflict ? error.message : 'Content validation failed. Review the source and try again.');
     }
     if (!commit || job.data.parent !== snapshot.head) {
       commit = await git.prepare(snapshot,result.changes,id);
@@ -128,6 +128,12 @@ async function confirmDeployments(db, git, jobs, mailEnabled) {
   return deployed;
 }
 
+export function queueHealth(queued,committed,now = Date.now()) {
+  const ages = [...queued,...committed].map(({data}) => now - data.created).filter(Number.isFinite);
+  return {saturated:queued.length >= 100 || committed.length >= 100,
+    oldestPendingMinutes:Math.floor(Math.max(0,...ages) / 60000)};
+}
+
 export async function run(db,git,ownerHash,mailEnabled=false) {
   const status = await db.read(heartbeat);
   if (!status?.data.ready) {
@@ -136,18 +142,26 @@ export async function run(db,git,ownerHash,mailEnabled=false) {
   }
   // Committed jobs waiting for the CDN must never crowd out new approvals.
   const jobs = await db.query('deskJobs','state',['processing','queued'],100);
-  let deferred, deployed = 0;
+  let deferred, deployed = 0, failedJobs = 0, pending = [];
   const priority = row => row.data.state === 'processing' ? 0 : row.data.kind === 'picture' ? 1 : 2;
   jobs.sort((a,b)=>priority(a)-priority(b) || a.data.created-b.data.created);
   try {
-    const pending = await db.query('deskJobs','state',['committed'],100);
-    for (const job of jobs) await processJob(db,git,job,ownerHash,mailEnabled);
+    pending = await db.query('deskJobs','state',['committed'],100);
+    for (const job of jobs) {
+      if (await processJob(db,git,job,ownerHash,mailEnabled) === 'failed') failedJobs++;
+    }
     deployed = await confirmDeployments(db,git,pending,mailEnabled);
   } catch (error) {
     // Never include request bodies, author identities or tokens in Actions logs.
     deferred = error instanceof PublisherError ? error.message : 'connection or revision conflict';
   }
-  await db.write({path:heartbeat,data:{ready:true,checked:new Date(),failures:deferred ? 1 : 0}});
+  // The age is a sample at the start of this run. Never log article data or identities.
+  const health = queueHealth(jobs,pending);
+  await db.write({path:heartbeat,data:{ready:true,checked:new Date(),failedJobs,...health,
+    failures:deferred ? (status?.data.failures || 0) + 1 : 0}});
+  if (failedJobs) console.warn('::warning title=Editorial publishing::Review failed jobs in the publishing queue.');
+  if (health.saturated || health.oldestPendingMinutes >= 30)
+    console.warn('::warning title=Publishing delay::Check the queue and both deployment workflows.');
   if (deferred) throw new PublisherError('Publisher must retry a deferred job. ' + deferred);
   return {checked:jobs.length,deployed};
 }

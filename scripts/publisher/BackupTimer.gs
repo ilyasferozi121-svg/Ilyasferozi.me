@@ -41,7 +41,12 @@ function liveRevision_() {
 function checkWorkflow_(repo, dryRun) {
   const path = 'actions/workflows/publish.yml';
   const runs = github_(repo, path + '/runs?branch=main&per_page=10').workflow_runs;
-  if (runs.some(run => run.status !== 'completed')) return repo + ' already running or queued';
+  const active = runs.filter(run => run.status !== 'completed');
+  if (active.length) {
+    if (active.some(run => Date.now() - Date.parse(run.created_at) > 45 * MINUTE))
+      throw new Error(repo + ' publishing has been waiting for over 45 minutes. Check GitHub Actions.');
+    return repo + ' already running or queued';
+  }
   const last = runs[0];
   const properties = PropertiesService.getScriptProperties();
   const key = 'lastDispatch.' + repo;
@@ -50,7 +55,13 @@ function checkWorkflow_(repo, dryRun) {
   const elapsed = Date.now() - lastStart;
   // A lock and cooldown also cover delays before a dispatch appears in the API.
   const cooldown = repo === PRIMARY ? 9 : 4;
-  if (!Number.isFinite(elapsed) || elapsed < cooldown * MINUTE) return repo + ' recently checked';
+  if (!Number.isFinite(elapsed) || elapsed < cooldown * MINUTE) {
+    // Trigger failure summaries are delivered by Apps Script. Still allow a
+    // fresh dispatch on the next eligible run instead of suppressing retries.
+    if (['failure','timed_out'].includes(last?.conclusion))
+      throw new Error(repo + ' publishing failed. Check the most recent run in GitHub Actions.');
+    return repo + ' recently checked';
+  }
   if (repo === JOURNAL) {
     const head = github_(PRIMARY, 'commits/main').sha;
     if (!/^[a-f0-9]{40}$/.test(head)) throw new Error('Unexpected portfolio revision.');

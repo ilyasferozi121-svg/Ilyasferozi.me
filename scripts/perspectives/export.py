@@ -19,7 +19,7 @@ JS = ("theme", "article", "article-topics", "account-data", "account-model", "ac
       "contributor-data", "contributor-firebase", "contributor-photo", "contributors",
       "desk-access", "desk-routes", "draft-cloud", "editor", "editor-content", "editor-media",
       "interactions", "library-index", "navigation", "public-account", "writing-details", "writing-library", "writing-room", "writing-controls", "writing-tools", "writing-steps")
-JS += ("author-profile-data", "author-profile-editor", "settings-navigation", "account-gestures")
+JS += ("reading-sync", "article-media", "author-profile-data", "author-profile-editor", "settings-navigation", "account-gestures")
 
 
 class Page(HTMLParser):

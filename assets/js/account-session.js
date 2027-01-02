@@ -1,4 +1,4 @@
-import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=profiles-2';
+import { sharedDesk, friendlyGoogleError } from './contributor-firebase.js?v=reliable-1';
 import { watchAccess } from './desk-access.js?v=profiles-2';
 import { accountFor } from './account-model.js?v=guided-1';
 import { createAccountNavigation } from './settings-navigation.js?v=guided-1';
