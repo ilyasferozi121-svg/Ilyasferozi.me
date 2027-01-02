@@ -23,7 +23,29 @@ export function articleCitation({title,author,date,url},origin) {
     const day = new Date(date.slice(0,10) + 'T12:00:00Z');
     if (Number.isFinite(day.getTime())) published = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(day);
   }
-  return [author ? author + '.' : '',title ? '“' + title + '.”' : '', 'Perspectives' + (published ? ', ' + published : '') + '.',new URL(url,origin).href].filter(Boolean).join(' ');
+  const byline = author ? author + (author.endsWith('.') ? '' : '.') : '';
+  const headline = title ? '“' + title + (/[.?!…]$/.test(title) ? '' : '.') + '”' : '';
+  return [byline,headline,'Perspectives' + (published ? ', ' + published : '') + '.',new URL(url,origin).href].filter(Boolean).join(' ');
+}
+
+// Keep the public byline intact. Readers may use a pen name or a group credit.
+function citationDownloads({author,title,date},url) {
+  const day = date.slice(0,10).replaceAll('-','/');
+  const year = day.slice(0,4);
+  const key = 'perspectives-' + year + '-' + new URL(url).pathname.split('/')[2].replace(/[^a-z0-9-]/gi,'');
+  const singleLine = text => text.replace(/\s+/g,' ').trim();
+  const tex = text => singleLine(text).replace(/[\\{}%&#_$~^]/g,char =>
+    ({'\\':'\\textbackslash{}','~':'\\textasciitilde{}','^':'\\textasciicircum{}'})[char] || '\\' + char);
+  const ris = ['TY  - JOUR','TI  - ' + singleLine(title),'AU  - ' + singleLine(author),
+    'T2  - Perspectives','PY  - ' + year,'DA  - ' + day,'UR  - ' + url,'ER  - ',''].join('\r\n');
+  const bib = ['@article{' + key + ',', '  title = {{' + tex(title) + '}},', '  author = {{' + tex(author) + '}},',
+    '  journal = {Perspectives},','  year = {' + year + '},','  url = {' + url + '}','}',''].join('\n');
+  function file(label,type,extension,contents) {
+    const anchor = link('Download ' + label,'data:' + type + ';charset=utf-8,' + encodeURIComponent(contents));
+    anchor.download = key + extension;
+    return anchor;
+  }
+  return [file('RIS','application/x-research-info-systems','.ris',ris),file('BibTeX','application/x-bibtex','.bib',bib)];
 }
 
 export function enhanceReading(doc = document) {
@@ -119,16 +141,26 @@ export function enhanceReading(doc = document) {
         const canonical = new URL(doc.querySelector('link[rel=canonical]')?.href);
         if (canonical.protocol === 'https:' && canonical.pathname === path) publishedOrigin = canonical.origin;
       } catch {}
-      controls.append(button('Copy citation',() => copy(articleCitation(record,publishedOrigin),message,'Citation')));
+      const url = new URL(path,publishedOrigin).href;
+      const citation = doc.querySelector('[data-reader-citation]')?.textContent || articleCitation(record,publishedOrigin);
+      controls.append(button('Copy citation',() => copy(citation,message,'Citation')));
+      const downloads = doc.querySelector('[data-reader-exports]');
+      if (downloads) {
+        const print = button('Print',() => doc.defaultView.print());
+        print.setAttribute('aria-label','Print article');
+        downloads.append(...citationDownloads(record,url),print);
+        downloads.hidden = false;
+      }
       controls.append(button('Share article',async () => {
-        const url = new URL(path,publishedOrigin).href;
         if (doc.defaultView.navigator.share) {
           try {await doc.defaultView.navigator.share({title:record.title,url});notice(message,'Sharing opened.');}
           catch (error) {if (error.name !== 'AbortError') await copy(url,message,'Article link');}
         } else await copy(url,message,'Article link');
       }));
       controls.append(link('Reading list','/reading-list/'));
-      host.append(controls,node('p','Saved here, without an account.','reader-scope'),message);
+      host.append(controls);
+      if (!storageError) host.append(node('p','Save to this browser without an account.','reader-scope'));
+      host.append(message);
     } else host.append(controls,message);
     if (storageError) notice(message,storageError);
     host.hidden = false;

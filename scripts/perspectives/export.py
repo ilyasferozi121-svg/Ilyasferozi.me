@@ -1,6 +1,7 @@
 """Export public Perspectives pages and the client-side writing desk from the standalone Jekyll build."""
 from html.parser import HTMLParser
 from pathlib import Path
+import json
 import re
 import shutil
 import sys
@@ -114,6 +115,14 @@ def export(root, dest):
         if not link.startswith(ORIGIN + "/blogs/") or link.removeprefix(ORIGIN) not in pages:
             raise ValueError(f"Unexpected article in feed: {link}")
     shutil.copyfile(feed, dest / "feed.xml")
+
+    catalogue = root / "perspectives/search.json"
+    records = json.loads(catalogue.read_text())
+    for group, prefix in [("articles", "/blogs/"), ("authors", "/authors/")]:
+        for item in records[group]:
+            if not item["url"].startswith(prefix) or item["url"] not in pages:
+                raise ValueError("Unpublished page in search catalogue")
+    shutil.copyfile(catalogue, dest / "search.json")
 
     files = [f"assets/css/{name}.css" for name in CSS]
     files.extend(f"assets/js/{name}.js" for name in JS)

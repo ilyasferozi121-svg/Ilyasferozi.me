@@ -4,6 +4,11 @@
     <a rel="author" href="{{ author_path }}">{% unless page.section == 'articles' %}{% include author-photo.html author=contributor size=34 %} {% endunless %}{{ author_name | escape }}</a>
   {% else %}<strong>{{ author_name | escape }}</strong>{% endif %}
   <time datetime="{{ include.post.date | date_to_xmlschema }}">{{ include.post.date | date: '%-d %B %Y' }}</time>
+  {% if include.post.last_modified_at and page.url != include.post.url %}
+    {% assign issued = include.post.date | date: '%Y-%m-%d' %}
+    {% assign revised = include.post.last_modified_at | date: '%Y-%m-%d' %}
+    {% if revised > issued %}<span>Updated <time datetime="{{ include.post.last_modified_at | date_to_xmlschema }}">{{ include.post.last_modified_at | date: '%-d %B %Y' }}</time></span>{% endif %}
+  {% endif %}
   {% assign body = include.post.content | default: content %}
   <span>{{ body | strip_html | number_of_words | plus: 199 | divided_by: 200 | at_least: 1 }} min read</span>
 </div>

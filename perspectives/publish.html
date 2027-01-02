@@ -5,10 +5,19 @@ section: publish
 title: Publish on Perspectives
 description: Bring an idea, build a public author profile and submit original writing for editorial review. Read the contributor brief or discuss a pitch before registering.
 ---
-{% include publication-posts.html %}
+{% include discovery.html %}
 {% assign brief = site.data.perspectives.contributor_brief %}
 <div class="publication-guidelines">
-  <header class="intro publication-guide-intro"><p class="label">An invitation to write</p><h1>{{ page.title }}</h1><p class="journal-intro">A question from your community. An argument you want to test. An international issue that deserves a closer look. New and experienced writers are welcome.</p><div class="journal-actions"><a class="action" href="https://ilyasferozi.me/contact/?topic=pitch">Discuss a pitch {% include p-icon.html %}</a><a class="journal-secondary" href="/contribute/#profile">Create your profile {% include p-icon.html %}</a></div><p class="journal-note">You can ask about an idea before creating an account. Publishing an article requires an approved author profile and editorial review.</p></header>
+  <header class="intro publication-guide-intro">
+    <p class="label">An invitation to write</p>
+    <h1>{{ page.title }}</h1>
+    <p class="journal-intro">Start with a question from your community or an argument you want to test. You can discuss an idea with the editor before creating an account.</p>
+    <div class="journal-actions">
+      <a class="action" href="#pitch-builder">Prepare a pitch {% include p-icon.html %}</a>
+      <a class="journal-secondary" href="/contribute/#profile">Create your profile {% include p-icon.html %}</a>
+    </div>
+    <p class="journal-note">Returning author? <a href="/contribute/#new">Open the writing desk</a> or <a href="/profile/#feedback">check editorial feedback</a>.</p>
+  </header>
   <section class="block" aria-labelledby="contributor-brief-heading">
     <div class="row"><h2 id="contributor-brief-heading">Before you begin</h2><a href="{{ journal }}/topics/">Explore subjects {% include p-icon.html %}</a></div>
     <p class="journal-intro">We welcome writing that connects international affairs, politics and society with clear arguments and sources readers can check. Essays connecting Balochistan and Pakistan with wider debates are part of that conversation.</p>
@@ -21,12 +30,7 @@ description: Bring an idea, build a public author profile and submit original wr
       <div><dt>Your rights</dt><dd>You publish under your own name and retain all rights to your original writing. Editorial review and publication do not transfer your copyright.</dd></div>
     </dl>
   </section>
-  <section class="block" aria-labelledby="pitch-brief-heading">
-    <h2 id="pitch-brief-heading">A short pitch is enough to start.</h2>
-    <p class="journal-intro">Use the contact form to introduce your idea. A few clear paragraphs are more useful than a finished article before you have discussed the fit.</p>
-    <ul class="publication-checklist"><li>A working title and the question or argument you want to explore.</li><li>Why the subject matters to readers, and what perspective you can bring.</li><li>The sources, reporting or experience you would draw on.</li><li>Your proposed format, approximate length and language.</li><li>A short introduction to you and any timing or terms you need to discuss.</li></ul>
-    <a class="journal-text-link" href="https://ilyasferozi.me/contact/?topic=pitch">Send your idea to the editor →</a>
-  </section>
+  {% include pitch-builder.html %}
   <section class="block" aria-labelledby="publishing-steps-heading">
     <h2 id="publishing-steps-heading">From profile to publication</h2>
     <ol class="publication-steps" role="list">
@@ -45,7 +49,7 @@ description: Bring an idea, build a public author profile and submit original wr
   <section class="block" aria-labelledby="editorial-guidelines-heading">
     <h2 id="editorial-guidelines-heading">Editorial guidelines</h2>
     <ul class="publication-checklist"><li>Send original writing. Credit quotations, data and ideas, and link to reliable sources.</li><li>Make a clear argument. Distinguish verified facts from your interpretation.</li><li>Use images you own or have permission to publish. Include a credit and a short description for screen readers.</li><li>Respect the privacy of people you write about and disclose relevant conflicts of interest.</li><li>Choose one primary domain and use specific tags for the places, people or issues discussed.</li></ul>
-    <p class="journal-note">Already an approved author? <a href="/contribute/#new">Start writing</a> or return to <a href="/profile/">your profile</a> for drafts, submissions and feedback.</p>
+    <p class="journal-note">Find your saved drafts, submitted articles and editorial feedback in <a href="/profile/">your profile</a>.</p>
   </section>
 </div>
 {% include publication-follow.html %}

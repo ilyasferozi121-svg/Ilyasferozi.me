@@ -65,7 +65,18 @@
   <script type="module" src="/assets/js/public-account.js?v={{ site.time | date: '%s' }}"></script>
   <link rel="stylesheet" href="/assets/perspectives/masthead.css?v={{ site.time | date: '%s' }}">
   <script defer src="/assets/perspectives/journal.js?v={{ site.time | date: '%s' }}"></script>
+  <script defer src="/assets/perspectives/search.js?v={{ site.time | date: '%s' }}"></script>
+  {% if page.section == 'publish' %}
+  <link rel="stylesheet" href="/assets/perspectives/pitch.css?v={{ site.time | date: '%s' }}">
+  <script defer src="/assets/perspectives/pitch.js?v={{ site.time | date: '%s' }}"></script>
+  {% endif %}
   {% if page.section == 'articles' %}<script defer src="/assets/perspectives/archive.js?v={{ site.time | date: '%s' }}"></script>{% endif %}
+  {% if page.section == 'articles' or content contains 'class="story-save"' %}
+  <link rel="stylesheet" href="/assets/perspectives/card-actions.css?v={{ site.time | date: '%s' }}">
+  {% endif %}
+  {% if content contains 'class="story-save"' %}
+  <script type="module" src="/assets/perspectives/card-actions.js?v={{ site.time | date: '%s' }}"></script>
+  {% endif %}
   {% assign section = page.section %}
   {% if page.collection == 'authors' %}{% assign section = 'authors' %}{% endif %}
   {% if page.layout == 'author-section' %}{% assign section = 'authors' %}{% endif %}
@@ -76,12 +87,14 @@
     <link rel="stylesheet" href="/assets/css/article.css">
     <script src="/assets/js/article.js" defer></script>
     {% include article-schema.html %}
+    {% include article-citation-meta.html %}
   {% endif %}
   <link rel="stylesheet" href="/assets/css/theme.css?v={{ site.time | date: '%s' }}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-{% include publication-nav.html base=journal %}
+{% include publication-nav.html base=journal discovery=true %}
+{% include journal-search.html %}
 <main class="width" id="main">{{ content }}</main>
 {% if page.reader_list %}{% include reading-index.html %}{% endif %}
 <footer><div class="width foot">

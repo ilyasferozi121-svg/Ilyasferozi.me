@@ -6,6 +6,8 @@ publish_label: Publish your work
 # paths are ignored. An empty feature uses the latest public guest article.
 featured_article: ""
 editor_selections: []
+# Curate the ports guide with published guest article paths, in reading order.
+coastal_collection: []
 # Set an actual HTTPS subscription page to offer email updates. RSS is always available.
 newsletter_signup_url: ""
 # Editable contributor defaults. Clear a field to invite a discussion with the
@@ -20,26 +22,33 @@ starter_tags: [Pakistan, Balochistan, Diplomacy, China, South Asia, Water Securi
 # Optional illustrations and introductions. The current list lives in domains.json.
 domain_details:
   international-relations:
+    question: How does a change in border policy affect families who live on either side?
     text: Diplomacy, international institutions and cooperation across borders.
     icon: globe
   security-geopolitics:
+    question: What changes for local traders when a regional trade route closes?
     text: How power, geography and conflict shape relations between states.
     icon: compass
   politics-governance:
+    question: Who gets a say in how a town spends its development budget?
     text: Elections, public policy and the institutions that shape civic life.
     icon: assembly
   economy-development:
+    question: When a port expands, which jobs go to people already living nearby?
     text: Trade, livelihoods and the effects of economic change.
     icon: growth
   environment-climate:
+    question: How do coastal towns decide who gets water during a shortage?
     text: Climate change, water security and the stewardship of shared resources.
     icon: leaf
   society-culture:
+    question: What happens to local languages when schools change the language of instruction?
     text: The languages, traditions and ideas that shape our communities.
     icon: pen
   maritime-security:
+    question: How do new shipping lanes affect the routes small fishing boats can use?
     text: How oceans, coastlines and maritime routes connect security, communities and trade.
-    icon: compass
+    icon: waves
 # Keep incoming bookmarks usable before an article carries one of these tags.
 legacy_topics:
   - international-relations

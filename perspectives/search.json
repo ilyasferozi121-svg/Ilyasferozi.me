@@ -1,0 +1,21 @@
+---
+layout: null
+permalink: /perspectives/search.json
+---
+{%- if site.perspectives_url and site.perspectives_build != true -%}
+{}
+{%- else -%}
+{%- include discovery.html -%}
+{
+  {% include reader-catalogue.html search=true %},
+  "topics":[
+    {%- for domain in reader_domains -%}
+      {%- assign slug = domain | slugify -%}
+      {%- assign detail = site.data.perspectives.domain_details[slug] -%}
+      {% unless forloop.first %},{% endunless %}
+      {"name":{{ domain | jsonify }},"slug":{{ slug | jsonify }},"text":{{ detail.text | jsonify }},"question":{{ detail.question | jsonify }}}
+    {%- endfor -%}
+  ],
+  "tags":{{ published_tags | jsonify }}
+}
+{%- endif -%}

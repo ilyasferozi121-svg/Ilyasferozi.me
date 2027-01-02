@@ -15,6 +15,13 @@
     document.querySelector('#form-heading').textContent = pitch ? 'Pitch an idea to Perspectives' : 'Privacy or correction request';
     message.placeholder = pitch ? 'What is your question, which sources will you use, and why does it matter?' : 'Include the page link and describe the change you need. Avoid sensitive details.';
     prefix = pitch ? '[Perspectives pitch] ' : '[Privacy] ';
+    // Only carry a public Perspectives article address into a correction request.
+    const article = new URLSearchParams(location.search).get('article');
+    if (!pitch && article && /^https:\/\/perspectives\.ilyasferozi\.me\/blogs\/[a-zA-Z0-9_-]{1,240}\/$/.test(article)) {
+      document.querySelector('#form-heading').textContent = 'Suggest an article correction';
+      if (!message.value) message.value = article + '\n\n';
+      prefix = '[Perspectives correction] ';
+    }
     message.maxLength -= prefix.length;
   }
   const controls = [...form.querySelectorAll('input:not([type="hidden"]), #contact-message')];

@@ -1,3 +1,5 @@
+---
+---
 @font-face{font-family:Newsreader;src:url(newsreader.woff2) format('woff2');font-weight:200 800;font-display:swap}
 @font-face{font-family:Newsreader;src:url(italic.woff2) format('woff2');font-style:italic;font-weight:200 800;font-display:swap}
 @font-face{font-family:"DM Sans";src:url(dm-sans.woff2) format('woff2');font-weight:100 1000;font-display:swap}
@@ -112,7 +114,7 @@ footer { margin-top:72px; border-top:1px solid var(--line); }
   min-width:0;
   padding:6px 11px;
   border-radius:4px;
-  background:#efede3;
+  background:var(--wash,#efede3);
   color:var(--ink);
   font:550 .875rem/1.45 var(--sans);
   overflow-wrap:anywhere;
@@ -274,3 +276,5 @@ footer { margin-top:72px; border-top:1px solid var(--line); }
   .story .story-image { order:-1; width:100%; max-width:100%; }
   .story-image img { aspect-ratio:2; }
 }
+
+{% include_relative discover.css %}

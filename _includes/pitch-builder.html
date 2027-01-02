@@ -1,0 +1,64 @@
+<section class="block" id="pitch-builder" aria-labelledby="pitch-brief-heading">
+  <div class="row">
+    <h2 id="pitch-brief-heading">Prepare a pitch</h2>
+    <a href="#contributor-brief-heading">Review the brief ↑</a>
+  </div>
+  <p class="journal-intro">A few paragraphs are enough. Explain what you want to explore, why it matters and what you can bring to the story.</p>
+  <div id="pitch-outline">
+    <ul class="publication-checklist">
+      <li>Give your piece a working title and a central question or argument.</li>
+      <li>Introduce yourself and the sources, reporting or experience you would draw on.</li>
+      <li>Include your proposed format, approximate length, language and any deadlines.</li>
+    </ul>
+    <a class="journal-text-link" href="https://ilyasferozi.me/contact/?topic=pitch">Discuss your idea with the editor {% include p-icon.html %}</a>
+  </div>
+  <div id="pitch-workspace" hidden>
+    <p class="journal-note pitch-privacy">Your draft stays in this tab. Copy or download it before leaving.</p>
+    <div class="pitch-layout">
+      <div class="pitch-fields">
+        <div>
+          <label for="pitch-topic">Subject</label>
+          <select id="pitch-topic" autocomplete="off" aria-describedby="pitch-question">
+            <option value="">Open topic</option>
+            {% for domain in reader_domains %}
+              {% assign key = domain | slugify %}
+              {% assign question = site.data.perspectives.domain_details[key].question %}
+              <option value="{{ key | escape }}"{% if question %} data-question="{{ question | escape }}"{% endif %}>{{ domain | escape }}</option>
+            {% endfor %}
+          </select>
+          <p class="journal-note" id="pitch-question" aria-live="polite"></p>
+        </div>
+        <label>Working title
+          <input id="pitch-title" type="text" maxlength="180" autocomplete="off" placeholder="Give your idea a short headline">
+        </label>
+        <label>Your argument and why it matters
+          <textarea id="pitch-idea" rows="4" maxlength="3500" autocomplete="off" placeholder="What would a reader learn from this piece?"></textarea>
+        </label>
+        <label>Your perspective and sources
+          <textarea id="pitch-sources" rows="3" maxlength="2500" autocomplete="off" placeholder="Introduce yourself. Which people or records could inform the piece?"></textarea>
+        </label>
+        <label>Format, length and language
+          <input id="pitch-format" type="text" maxlength="300" autocomplete="off" placeholder="Essay, about 1,000 words, English">
+        </label>
+      </div>
+      <div class="pitch-sheet">
+        <div class="pitch-heading">
+          <label for="pitch-preview" class="label">Pitch preview</label>
+          <span id="pitch-count"></span>
+        </div>
+        <textarea id="pitch-preview" rows="9" readonly autocomplete="off" aria-describedby="pitch-instructions" placeholder="Your pitch will appear here as you write."></textarea>
+        <div class="pitch-actions">
+          <button class="action" id="pitch-copy" type="button" disabled>Copy pitch</button>
+          <button class="journal-secondary" id="pitch-download" type="button" disabled>Download .txt</button>
+        </div>
+        <p id="pitch-status" role="status"></p>
+        <p class="journal-note" id="pitch-instructions">Ready to share? Copy your pitch, paste it into <strong>Your message</strong> on the contact form and add your name and email there.</p>
+        <a class="journal-text-link" href="https://ilyasferozi.me/contact/?topic=pitch" target="_blank" rel="noopener noreferrer">Open contact form in a new tab {% include p-icon.html icon="external" %}</a>
+      </div>
+    </div>
+  </div>
+  <div class="pitch-next">
+    <h3>After you send your idea</h3>
+    <p>Check the email address you gave on the contact form for a reply. A pitch starts a conversation. To submit the full article for review, you’ll need an approved author profile.</p>
+  </div>
+</section>

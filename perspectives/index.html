@@ -7,7 +7,10 @@ title: Perspectives
 {% include discovery.html %}
 {% assign requested_feature = site.data.perspectives.featured_article | default: '' %}
 {% assign lead = guest_posts | where: 'url', requested_feature | first | default: guest_posts.first %}
-<section class="lead">
+{% unless lead %}
+<div class="journal-mission"><span>{{ site.data.perspectives.subtitle }}</span><span>Founded and edited by <a href="{{ site.url }}/about/">{{ site.data.perspectives.editor }}</a></span></div>
+{% endunless %}
+<section class="lead{% unless lead %} opening-lead{% endunless %}">
   <div>
     {% if lead %}
       <p class="label">Featured article</p>
@@ -16,13 +19,16 @@ title: Perspectives
       {% include byline.html post=lead %}
       <p>{{ lead.description | default: lead.excerpt | strip_html | truncatewords: 30 | escape }}</p>
       {% include story-tags.html post=lead %}
-      <a class="action" href="{{ lead.url }}">Read article {% include p-icon.html %}</a>
+      <div class="journal-actions"><a class="action" href="{{ lead.url }}">Read article {% include p-icon.html %}</a>
+      {% include story-save.html post=lead %}</div>
     {% else %}
-      <p class="label">From the editor</p>
-      <h1>Independent <em>voices</em> <span class="lead-phrase">on international</span> affairs, politics and society.</h1>
-      <p class="credit">Founded and edited by <a href="{{ site.url }}/about/">Mohammad Ilyas</a></p>
-      <p class="lead-introduction">We’re inviting pitches for our first collection on ports and coastal livelihoods. What changes for the people who live and work beside a port as it grows?</p>
-      <div class="journal-actions"><a class="action" href="https://ilyasferozi.me/contact/?topic=pitch">Send a pitch {% include p-icon.html %}</a><a class="journal-text-link" href="{{ journal }}/publish/">Writing guidelines →</a></div>
+      <p class="label">Opening collection</p>
+      <h1>When a port grows, <em>who benefits?</em></h1>
+      <p class="lead-introduction">We’re inviting essays on how ports shape work, fishing and everyday life along the Makran coast and beyond.</p>
+      <div class="journal-actions">
+        <a class="action" href="{{ journal }}/topics/ports-and-coastal-livelihoods/">Explore the brief {% include p-icon.html %}</a>
+        <a class="journal-text-link" href="{{ journal }}/publish/?topic=maritime-security#pitch-builder">Draft a pitch →</a>
+      </div>
     {% endif %}
   </div>
   {% assign lead_sizes = '(max-width: 740px) 90vw, (max-width: 1348px) 45.24vw, 610px' %}
@@ -67,14 +73,20 @@ title: Perspectives
 {% endif %}
 <section class="block">
   <div class="row"><h2>{% if guest_posts.size > 0 %}Explore domains{% else %}Questions worth exploring{% endif %}</h2><a href="{{ journal }}/topics/">All topics {% include p-icon.html %}</a></div>
-  {% if guest_posts.size == 0 %}<p class="journal-note">These are the subjects we welcome ideas about. Explore a domain to find an angle for your own writing.</p>{% endif %}
-  <div class="topics">
+  <div class="journal-questions">
     {% for domain in site.data.domains %}
       {% assign key = domain | slugify %}
       {% assign detail = site.data.perspectives.domain_details[key] %}
       {% assign domain_articles = guest_posts | where: 'domain', domain %}
-      <a href="{% if domain_articles.size > 0 %}{{ journal }}/articles/?domain={{ domain | url_encode | escape }}{% else %}{{ journal }}/topics/#domain-{{ key | escape }}{% endif %}">{% include p-icon.html icon=detail.icon %}{{ domain | escape }}</a>
+      <a href="{% if domain_articles.size > 0 %}{{ journal }}/articles/?domain={{ domain | url_encode | escape }}{% else %}{{ journal }}/topics/#domain-{{ key | escape }}{% endif %}">
+        <span>{% include p-icon.html icon=detail.icon %}{{ domain | escape }}</span>
+        <strong>{% if domain_articles.size > 0 %}{{ domain_articles.first.title | escape }}{% else %}{{ detail.question | default: detail.text | default: 'What change in your community deserves a closer look?' | escape }}{% endif %}</strong>
+        <small>{% if domain_articles.size > 0 %}See {{ domain_articles.size }} {% if domain_articles.size == 1 %}article{% else %}articles{% endif %}{% else %}Explore subject{% endif %} {% include p-icon.html %}</small>
+      </a>
     {% endfor %}
+    <a class="questions-brief" href="{{ journal }}/topics/ports-and-coastal-livelihoods/">
+      <span>{% include p-icon.html icon="waves" %}Collection guide</span><strong>Ports and coastal livelihoods</strong><small>Read the brief {% include p-icon.html %}</small>
+    </a>
   </div>
 </section>
 {% if published_tags.size > 0 %}
@@ -84,5 +96,5 @@ title: Perspectives
 {% if contributors.size > 0 %}
 <section class="block journal-contributors"><div class="row"><h2>The people behind the writing</h2><a href="/authors/">Meet the authors {% include p-icon.html %}</a></div><div class="journal-people">{% for writer in contributors limit:3 %}<a class="person" href="{{ writer.url }}">{% include author-photo.html author=writer size=64 lazy=true %}<span><strong>{{ writer.title | escape }}</strong><span>{{ writer.headline | escape }}</span></span></a>{% endfor %}</div></section>
 {% endif %}
-{% include publication-pitch.html %}
+{% if lead %}{% include publication-pitch.html %}{% endif %}
 {% include publication-follow.html %}

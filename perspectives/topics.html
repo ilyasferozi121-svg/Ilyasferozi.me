@@ -8,11 +8,12 @@ description: Explore Perspectives by domain and discover the places and issues c
 {% include discovery.html %}
 <header class="intro">
   <p class="label">Browse by subject</p>
-  <div class="row"><h1>Topics</h1>{% if guest_posts.size > 0 %}<a href="{{ journal }}/articles/">All articles {% include p-icon.html %}</a>{% else %}<a href="https://ilyasferozi.me/contact/?topic=pitch">Pitch an idea {% include p-icon.html %}</a>{% endif %}</div>
-  <p class="journal-intro">{% if guest_posts.size > 0 %}Follow a subject into the writing, or bring a new angle of your own.{% else %}Explore the questions we welcome writing about. Our first articles have yet to be published. Each domain is an invitation to contribute.{% endif %}</p>
+  <div class="row"><h1>Topics</h1>{% if guest_posts.size > 0 %}<a href="{{ journal }}/articles/">All articles {% include p-icon.html %}</a>{% else %}<a href="{{ journal }}/publish/#pitch-builder">Draft a pitch {% include p-icon.html %}</a>{% endif %}</div>
+  <p class="journal-intro">{% if guest_posts.size > 0 %}Follow a subject into the writing, or bring a new angle of your own.{% else %}Our first articles are still to come. Pick a question below or bring your own. You can draft a pitch without an account.{% endif %}</p>
+  <a class="journal-text-link" href="{{ journal }}/topics/ports-and-coastal-livelihoods/">Collection guide · Ports and coastal livelihoods {% include p-icon.html %}</a>
 </header>
 <section class="block">
-  <div class="row"><h2>Domains</h2>{% if published_tags.size > 0 %}<a href="#browse-tags">Jump to tags ↓</a>{% endif %}</div>
+  <div class="row"><h2>Subjects</h2>{% if published_tags.size > 0 %}<a href="#browse-tags">Jump to tags ↓</a>{% endif %}</div>
   <div class="domain-directory">
     {% for domain in reader_domains %}
       {% assign key = domain | slugify %}
@@ -33,16 +34,18 @@ description: Explore Perspectives by domain and discover the places and issues c
         {% if detail.text %}<p>{{ detail.text | escape }}</p>{% endif %}
         {% if matches > 0 %}
           <details><summary>{{ matches }} {% if matches == 1 %}article{% else %}articles{% endif %}</summary><ul>{{ titles }}</ul></details>
-        {% else %}
-          <p class="domain-open-note">No articles in this domain yet.</p><a href="https://ilyasferozi.me/contact/?topic=pitch">Pitch a perspective {% include p-icon.html %}</a>
+        {% elsif detail.question %}
+          <p class="domain-question">{{ detail.question | escape }}</p>
         {% endif %}
+        <a href="{{ journal }}/publish/?topic={{ key | url_encode }}#pitch-builder">Draft a pitch on this subject {% include p-icon.html %}</a>
       </section>
     {% endfor %}
   </div>
 </section>
-<section class="block" id="browse-tags">
-  <div class="row"><h2>Tags</h2>{% if published_tags.size > 0 %}<a href="{{ journal }}/articles/">Combine filters {% include p-icon.html %}</a>{% endif %}</div>
-  {% assign anchors = 'main,browse-tags,pub-nav,account-panel,desk-firebase-config' | split: ',' %}
+<div class="{% if published_tags.size > 0 %}block{% endif %}" id="browse-tags">
+  {% if published_tags.size > 0 %}<div class="row"><h2>Tags</h2><a href="{{ journal }}/articles/">Combine filters {% include p-icon.html %}</a></div>
+  {% endif %}
+  {% assign anchors = 'main,browse-tags,pub-nav,account-panel,desk-firebase-config,journal-search,journal-search-label,find-query,find-results' | split: ',' %}
   {% for tag in published_tags %}
     {% assign key = tag | slugify %}
     {% assign identity = tag | downcase %}
@@ -60,12 +63,11 @@ description: Explore Perspectives by domain and discover the places and issues c
         {% endfor %}
       </div>
     </section>
-  {% else %}
-    <p class="muted">Tags will appear with published articles. Have an idea about a place, person or issue? <a href="https://ilyasferozi.me/contact/?topic=pitch">Discuss it with the editor</a>.</p>
+
   {% endfor %}
   {% for key in site.data.perspectives.legacy_topics %}
     {% unless anchors contains key %}<span id="{{ key }}" aria-hidden="true"></span>{% endunless %}
   {% endfor %}
-</section>
+</div>
 
 {% include publication-follow.html %}
