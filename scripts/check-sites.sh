@@ -10,6 +10,8 @@ python3 scripts/perspectives/export.py "$out/raw" "$out/public"
 npm test --prefix scripts/firebase
 python3 -m unittest discover -s scripts/backup
 python3 -m unittest discover -s scripts/listener
+node --test scripts/daily/check-daily.mjs
+python3 scripts/daily/check-setup.py
 node --test scripts/check-{reading-sync,settings-navigation,profile-editor,account,author-management,author-profiles,author-public,backup-timer,contributors,library,writing-rendering,writing,analytics,portfolio-runtime}.mjs scripts/publisher/*.test.mjs scripts/contact/*.test.mjs
 node scripts/check-authoring.cjs
 python3 scripts/perspectives/check.py

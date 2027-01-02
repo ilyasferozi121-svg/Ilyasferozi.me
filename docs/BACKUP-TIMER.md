@@ -2,7 +2,7 @@
 
 The site owner can run this private timer without keeping a computer on. It checks the portfolio and Perspectives once a minute. It can request an editorial check about every three minutes and a Perspectives build after the portfolio revision changes. Both ten-minute GitHub schedules remain available if the timer stops. Build times and service delays vary.
 
-The timer requests the existing workflows on main. Approval, publication permissions and deployment confirmation stay in the existing publisher. For encrypted database copies, see [Data backup and recovery](DATA-BACKUP.md).
+The timer requests the existing workflows on main. Approval, publication permissions and deployment confirmation stay in the existing publisher. For encrypted database copies, see [Daily encrypted backups](DAILY-BACKUP.md).
 
 ## Upgrade an existing publishing timer
 
