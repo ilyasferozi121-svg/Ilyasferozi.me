@@ -1,6 +1,6 @@
 // Only carry recognized sections and public article paths through sign-in and migration.
 const sections = {
-  '/profile/': /^(drafts|published|feedback|submissions)$/,
+  '/profile/': /^(drafts|published|feedback|submissions|settings)$/,
   '/admin/': /^(overview|articles|guest-articles|authors|accounts|admins|queue|activity|settings)$/,
   '/contribute/': /^(desk|photo|profile(?:\/(?:basics|about|background|work|recognition|connect|review))?|new|review|applications|submissions|authors|item-[a-f0-9-]{1,150})$/,
   '/write/': /^(drafts|new)$/

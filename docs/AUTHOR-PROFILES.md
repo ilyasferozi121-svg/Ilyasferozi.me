@@ -4,13 +4,13 @@ The author profile is a professional portfolio within Perspectives. Readers can 
 
 ## Create or update a profile
 
-Sign in with Google, open your profile picture in the top right and choose **Edit profile** or **My application**. Existing **Complete your profile**, **Edit profile** and **Change profile picture** links open the same editor.
+Sign in with Google, open your profile picture in the top right and choose **Edit profile** or **Author application**. Existing **Complete your profile**, **Edit profile** and **Change profile picture** links open the same editor.
 
 Open your profile picture again to switch sections. On mobile, you can also swipe left from the picture to open the drawer and swipe right across its header to dismiss it. The close button, tapping outside and Escape also work. On desktop, **Collapse sidebar** switches to icons and **Expand sidebar** restores the labels. Your browser remembers that choice.
 
 Selecting a section keeps the same form and focuses the new heading. **Back to writing desk** returns to your tools. When an administrator edits someone else's profile, the menu identifies the author below the signed-in account and offers **Back to Authors**. Leaving the editor still checks for unsaved changes.
 
-You can visit the seven sections in any order.
+For the shortest path, follow **Basics → About → Review**. Use the progress indicator to check what is left and the review checklist to return to a missing detail. You can still visit all seven sections in any order.
 
 1. **The basics:** public name, headline, portrait and a short introduction.
 2. **About you:** professional introduction, preferred byline, subjects, methods, skills, languages and disclosures.
@@ -49,9 +49,9 @@ Removing an author also removes that author's generated profile pages. Existing 
 Deploy the reviewed website and publisher changes together. The expanded optional `details` map requires the updated Firestore rules; older rules will reject it.
 
 1. Back up the current published rules in the dedicated Firebase project.
-2. As the owner, open **Editorial dashboard → Settings → Account security → Check Firestore rules**.
+2. As the owner, open **Publication settings → Advanced publication settings → Security and access → Check Firestore rules**.
 3. Choose **Copy owner rules**. Review the personalized rules and publish them in the existing default database. Do not publish the raw template containing `REVIEWER_UID`.
-4. Refresh Account security. The expanded author profile capability should be detected. Compare the full published rules with the tested template.
+4. Refresh Publication settings and reopen the advanced section. The expanded author profile capability should be detected. Compare the full published rules with the tested template.
 5. Try a private profile draft using a separate author account. Submit an intended change and review it using an independent editor account. Confirm the publishing queue and deployed profile pages.
 
 Existing records do not require a bulk rewrite. The validator reads the original fields and the optional version 2 details. The publisher writes a filtered public projection, while the private draft retains visibility settings and hidden information. No live database rule changes are performed by the website build.

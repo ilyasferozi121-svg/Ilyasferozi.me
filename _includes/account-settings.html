@@ -1,0 +1,52 @@
+<section id="account-settings" aria-labelledby="settings-heading" hidden>
+  <a href="/profile/" class="settings-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> My profile</a>
+  <header class="preferences-heading">
+    <h1 id="settings-heading" tabindex="-1">Account settings</h1>
+    <p class="preferences-who"><span class="account-avatar" aria-hidden="true"></span><span id="settings-name"></span><span class="profile-role" id="settings-role"></span></p>
+  </header>
+  <div class="preference-grid">
+    <div class="preference-column">
+      <section class="preference-card profile-session" aria-labelledby="device-heading">
+        <h2 id="device-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>Sign-in on this device</h2>
+        <label class="remember-device">
+          <span>Remember me on this device</span>
+          <input id="profile-remember" type="checkbox" role="switch" autocomplete="off" aria-describedby="profile-device-help" disabled>
+        </label>
+        <p id="profile-device-help">Using a shared device? Turn this off to stay signed in only in this tab.</p>
+        <p id="profile-duration" role="status"></p>
+        <a class="preference-link" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">Manage Google sign-in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a>
+      </section>
+      <section class="preference-card reading-preferences" aria-labelledby="reading-heading">
+        <h2 id="reading-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></svg>Reading appearance</h2>
+        <p id="theme-help">Choose how public Perspectives pages look in this browser. The writing desk stays light.</p>
+        <fieldset class="preference-appearance" aria-describedby="theme-help">
+          <legend class="visually-hidden">Reading appearance</legend>
+          {% assign modes = 'light,dark' | split: ',' %}
+          {% for mode in modes %}
+            <label>
+              <input type="radio" name="reading-appearance" value="{{ mode }}">
+              <span class="appearance-example example-{{ mode }}" aria-hidden="true">Aa</span>
+              {{ mode | capitalize }}
+            </label>
+          {% endfor %}
+        </fieldset>
+        <p id="appearance-status" role="status"></p>
+        <a class="preference-link" href="{% unless site.perspectives_build %}/perspectives{% endunless %}/reading-list/">Open reading list <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      </section>
+    </div>
+    <div class="preference-column">
+      <section class="preference-card profile-preferences" aria-labelledby="public-info-title" hidden>
+        <p class="eyebrow">Perspectives</p>
+        <h2 id="public-info-title"></h2>
+        <p id="public-info-description"></p>
+        <div class="preference-actions"></div>
+      </section>
+      <section class="preference-card preference-help" aria-labelledby="help-heading">
+        <h2 id="help-heading">Privacy and help</h2>
+        <p>Saved articles and followed authors stay in this browser, even when you sign out.</p>
+        <a class="preference-link" href="{{ site.url }}/privacy/#accounts">How your information is used <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        <a class="preference-link" href="{{ site.url }}/contact/">Contact the editor <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+      </section>
+    </div>
+  </div>
+</section>

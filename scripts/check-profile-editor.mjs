@@ -49,7 +49,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   await page.evaluate(async photo => {
     window.editorModule = await import('/assets/js/author-profile-editor.js');
-    const {createAccountNavigation} = await import('/assets/js/settings-navigation.js?v=universal-1');
+    const {createAccountNavigation} = await import('/assets/js/settings-navigation.js?v=guided-1');
     window.navigation = createAccountNavigation({toggle:document.querySelector('.account-toggle'),panel:document.getElementById('account-panel'),
       account:{name:'Sara Khan',role:'Contributing author',photos:[],author:true,admin:false,owner:false,ready:true,profile:{handle:'sara'},publicUrl:'/authors/sara/'}});
     window.base = {photo,name:'Sara Khan',headline:'Policy researcher',bio:'Research and writing.',education:'Legacy education summary',
@@ -71,12 +71,29 @@ try {
           window.saved.push({data,submit});
         }, ...options});
       document.getElementById('mount').replaceChildren(window.editor.form);
+      const submit = document.createElement('button');submit.type='button';submit.className='btn';submit.textContent='Submit for review';
+      submit.addEventListener('click',() => window.editor.save(true));
+      window.editor.setSubmitControl(submit);
     };
     window.mount();
   },photo);
   assert.equal(await page.locator('.account-toggle').count(),1);
   assert.equal(await page.locator('dialog#account-panel').count(),1);
   assert.equal(await page.locator('.settings-nav-trigger, .settings-nav-dialog, .author-profile-editor-nav').count(),0);
+
+  // A short visible path covers all required details without walking through
+  // the optional sections. Contextual sections remain in the account menu.
+  assert.equal(await page.locator('.author-profile-step[aria-current=step]').textContent(),'1Basics');
+  assert.match(await page.locator('.author-profile-essentials').textContent(),/essential details are ready/);
+  assert.equal(await page.getByRole('button',{name:'Submit for review',exact:true}).isVisible(),false);
+  await page.getByRole('button',{name:'Continue to About you',exact:true}).click();
+  assert.equal(await page.locator('#author-profile-about').isVisible(),true);
+  assert.equal(await page.getByLabel('City or region',{exact:true}).isVisible(),false,'optional fields stay out of the required path');
+  await page.getByRole('button',{name:'Review profile',exact:true}).click();
+  assert.equal(await page.locator('#author-profile-review').isVisible(),true);
+  assert.equal(await page.getByRole('button',{name:'Submit for review',exact:true}).isVisible(),true);
+  assert.equal(await page.locator('.author-profile-required-review li.is-complete').count(),4);
+  await selectProfileSection('basics');
 
   // Drafts retain legacy data and do not require the publication confirmation.
   await page.getByLabel('Public name *', {exact:true}).fill('Sara <script>alert(1)</script>');
@@ -199,8 +216,38 @@ try {
   assert.ok(headingPosition.top >= 96 && headingPosition.bottom <= headingPosition.viewport,
     'selected heading is visible below the sticky publication header');
   assert.equal(await page.evaluate(() => editor.collect(false).name),'Sara Khan');
+
+  // New applicants get actionable required-field guidance; a failed optional
+  // field never silently saves or sends them to another section while typing.
+  await page.evaluate(() => window.mount({data:{},autosave:false}));
+  assert.match(await page.locator('.author-profile-essentials').textContent(),/0 of 4/);
+  await page.locator('.author-profile-step').last().click();
+  assert.equal(await page.locator('.author-profile-required-review li:not(.is-complete)').count(),4);
+  await page.getByRole('button',{name:'Submit for review',exact:true}).click();
+  assert.equal(await page.getByLabel('Public name *',{exact:true}).getAttribute('aria-invalid'),'true');
+  assert.equal(await page.getByLabel('Public name *',{exact:true}).evaluate(input=>input===document.activeElement),true);
+  await page.getByLabel('Public name *',{exact:true}).fill('New applicant');
+  assert.equal(await page.getByLabel('Public name *',{exact:true}).getAttribute('aria-invalid'),null);
+  assert.match(await page.locator('.author-profile-essentials').textContent(),/1 of 4/);
+  await page.evaluate(() => window.mount({autosave:false}));
+  await selectProfileSection('connect');
+  const contact = page.locator('.author-profile-optional-group').filter({has:page.getByText('Professional contact · 1 added',{exact:true})});
+  await contact.locator('summary').click();
+  await page.getByLabel('Public professional email',{exact:true}).fill('invalid-email');
+  assert.equal(await page.evaluate(() => editor.save(false)),false);
+  assert.equal(await page.locator('#author-profile-connect').isVisible(),true);
+  assert.equal(await page.evaluate(() => saved.length),0);
+  await page.getByRole('button',{name:'Check this field',exact:true}).click();
+  assert.equal(await page.getByLabel('Public professional email',{exact:true}).evaluate(input=>input===document.activeElement),true);
+  await page.getByLabel('Public professional email',{exact:true}).fill('writer@example.org');
+  assert.equal(await page.evaluate(() => editor.save(false)),true);
+  for (const width of [320,390,768,1280]) {
+    await page.setViewportSize({width,height:844});
+    await selectProfileSection('basics');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),'guided profile fits '+width);
+  }
   assert.deepEqual(errors,[]);
-  console.log('Profile editor browser checks passed: autosave, legacy data, privacy, safe preview, repeaters, featured writing, confirmation, conflicts and mobile layout.');
+  console.log('Profile editor browser checks passed: guided required path, review-only submission, actionable validation, autosave, legacy data, privacy, safe preview, repeaters, featured writing, confirmation, conflicts and responsive layout.');
 } finally {
   await browser.close();
   await new Promise(done => server.close(done));

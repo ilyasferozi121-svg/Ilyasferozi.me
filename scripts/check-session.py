@@ -38,6 +38,7 @@ fixtures = {
         }
         export function onAuthStateChanged(auth,callback) { callback(auth.currentUser); return ()=>{}; }
         export async function setPersistence(auth,next) {
+          if (window.testFailPersistence) throw new Error('Storage unavailable');
           auth.persistence.removeItem('signedIn');
           if (auth.currentUser) next.signedIn='yes';
           auth.persistence=next;
@@ -52,6 +53,7 @@ fixtures = {
         export const getCount=async()=>({data:()=>({count:0})});
         export const collection=(db,name)=>name, query=name=>name, where=()=>{}, limit=()=>{}, orderBy=()=>{};
         export async function getDocs(name) {
+          (window.testLists ??= []).push(name);
           if (window.testPeer && ['deskAccounts','deskProfiles'].includes(name)) {
             const data = name==='deskAccounts' ? {name:'Sara Khan',role:'member',blocked:false} :
               {handle:'sara',sha:'a'.repeat(40),data:{name:'Sara Khan',headline:'Writer',bio:'Field notes'}};
@@ -82,6 +84,14 @@ fixtures = {
             set:(ref,value)=>writes.set(ref,value),
             async commit() {
               const job = writes.get('deskJobs');
+              if (writes.has('settings') || job?.kind === 'domains') {
+                if (window.testSettingsFailure) throw new Error('Offline');
+                if (window.testHoldSettings) await new Promise(resolve => {
+                  window.testFinishSettings = resolve;
+                });
+                window.testPublicationWrite = Object.fromEntries(writes);
+                return;
+              }
               if (job?.kind !== 'picture' || job.payload.count < 1 || job.payload.count > 11 ||
                   writes.size !== job.payload.count + 1)
                 throw new Error('Expected a picture job and its parts');
@@ -98,6 +108,7 @@ fixtures = {
         });
         export async function getDoc(collection) {
           if (collection.startsWith('library/')) return {data:()=>library.get(collection)};
+          if (collection==='settings' && window.testSettingsFailure) throw new Error('Offline');
           if (collection==='forbidden') throw {code:'permission-denied'};
           if (collection==='publisher') return {data:()=>({ready:true})};
           if (localStorage.offline) throw new Error('Offline');
@@ -165,6 +176,157 @@ def sign_out(page):
     expect(page.locator("main [data-sign-out]")).to_have_count(0)
     panel = open_account_menu(page)
     panel.locator("[data-sign-out]").click()
+
+
+def check_personal_settings(browser):
+    """A new account can reach settings directly, make changes and recover from failures."""
+    context = browser.new_context(viewport={"width": 390, "height": 844},
+                                  reduced_motion="reduce", service_workers="block")
+    context.route("**/*", serve)
+    page = context.new_page()
+    page.goto(site + "/profile/#settings")
+    expect(page.locator("#welcome-heading")).to_have_text("Account settings")
+    page.evaluate("localStorage.applicant='yes'")
+    page.locator("#profile-google").click()
+    expect(page.locator("#settings-heading")).to_be_focused()
+    expect(page.locator("#profile-home")).to_be_hidden()
+    assert page.evaluate("!window.testLists?.length")
+    expect(page.locator("#account-settings a[href='/contribute/#profile']")).to_be_visible()
+    expect(page.locator("a[href='/admin/#settings']")).to_have_count(0)
+    expect(page.locator("#settings-role")).to_have_text("Applicant")
+    switch = page.get_by_role("switch", name="Remember me on this device")
+    for width in [320, 390, 768, 1024, 1440]:
+        page.set_viewport_size({"width": width, "height": 710})
+        expect(switch).to_be_in_viewport(ratio=1)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+
+    page.evaluate("window.testFailPersistence=true")
+    switch.press("Space")
+    expect(page.locator("#profile-duration")).to_contain_text("Could not change")
+    expect(switch).to_be_checked()
+    expect(switch).to_be_focused()
+    page.evaluate("window.testFailPersistence=false")
+    switch.press("Space")
+    expect(page.locator("#profile-duration")).to_contain_text("this tab only")
+    expect(switch).not_to_be_checked()
+    switch.press("Space")
+    expect(page.locator("#profile-duration")).to_contain_text("saved on this device")
+
+    light = page.get_by_role("radio", name="Light")
+    dark = page.get_by_role("radio", name="Dark")
+    page.evaluate("""() => {
+        const save = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) {
+          if (key === 'ilyas.appearance') throw new Error('Storage unavailable');
+          return save.call(this, key, value);
+        };
+        window.restoreSave = () => { Storage.prototype.setItem = save; };
+    }""")
+    dark.click()
+    expect(page.locator("#appearance-status")).to_contain_text("Could not save")
+    expect(light).to_be_checked()
+    page.evaluate("window.restoreSave()")
+    light.press("ArrowRight")
+    expect(dark).to_be_checked()
+    expect(page.locator("#appearance-status")).to_contain_text("Dark appearance saved")
+    page.reload()
+    expect(dark).to_be_checked()
+    assert page.evaluate("!document.documentElement.dataset.appearance")
+    reader = context.new_page()
+    reader.goto(site + ("/" if publication else "/perspectives/"))
+    expect(reader.locator("html")).to_have_attribute("data-appearance", "dark")
+    reader.locator(".theme-switch").first.click()
+    expect(light).to_be_checked()
+    reader.close()
+
+    page.locator(".settings-back").click()
+    expect(page.locator(".profile-settings-link")).to_be_visible()
+    open_account_link(page, "Account settings")
+    expect(page.locator("#settings-heading")).to_be_focused()
+    page.go_back()
+    expect(page.locator(".profile-settings-link")).to_be_focused()
+    page.locator(".profile-settings-link").click()
+    expect(page.locator("#settings-heading")).to_be_focused()
+    context.close()
+    print("Passed applicant settings, sign-in duration, storage failures, reading appearance and keyboard navigation.")
+
+
+def check_publication_settings(browser):
+    """Exercise the two independent publication forms as a non-owner editor."""
+    context = browser.new_context(viewport={"width": 390, "height": 844},
+                                  reduced_motion="reduce", service_workers="block")
+    context.route("**/*", serve)
+    page = context.new_page()
+    page.goto(site + "/profile/")
+    page.evaluate("localStorage.role='admin'")
+    page.locator("#profile-google").click()
+    expect(page.locator("#private-profile")).to_be_visible()
+    open_account_link(page, "Editorial dashboard")
+    expect(page.locator("#workspace .metrics")).to_be_visible()
+    page.evaluate("window.testSettingsFailure=true")
+    select_account_section(page, "settings")
+    expect(page.locator("#heading")).to_have_text("Publication settings")
+    expect(page.locator(".publication-advanced")).to_have_count(0)
+
+    submissions = page.locator("#submission-settings")
+    applications = submissions.locator("input[name=applications]")
+    save = submissions.get_by_role("button", name="Save submission settings")
+    feedback = submissions.locator(".settings-feedback")
+    expect(feedback).to_contain_text("Could not load")
+    expect(applications).to_be_disabled()
+    page.evaluate("window.testSettingsFailure=false")
+    submissions.get_by_role("button", name="Try loading again").click()
+    expect(applications).to_be_checked()
+    applications.uncheck()
+    expect(submissions.locator(".settings-state")).to_have_text("Unsaved changes")
+    library = page.locator("#workspace").get_by_role("link", name="Library", exact=True)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    library.click()
+    expect(page).to_have_url(site + "/admin/#settings")
+    expect(applications).not_to_be_checked()
+    submissions.get_by_role("button", name="Undo changes").click()
+    expect(applications).to_be_checked()
+    expect(save).to_be_disabled()
+
+    applications.uncheck()
+    page.evaluate("window.testSettingsFailure=true")
+    save.click()
+    expect(feedback).to_contain_text("Could not save")
+    expect(applications).not_to_be_checked()
+    page.evaluate("window.testSettingsFailure=false; window.testHoldSettings=true")
+    save.click()
+    expect(save).to_be_disabled()
+    library.click()
+    expect(feedback).to_contain_text("Please wait")
+    page.evaluate("window.testHoldSettings=false; window.testFinishSettings()")
+    expect(feedback).to_contain_text("Submission settings saved")
+    assert page.evaluate("!testPublicationWrite.settings.applications && testPublicationWrite.settings.articles")
+
+    editor = page.locator(".settings-subject-editor")
+    editor.locator("summary").click()
+    subjects = editor.locator("textarea")
+    published = subjects.input_value()
+    queue = editor.get_by_role("button", name="Queue subject changes")
+    subjects.fill("")
+    queue.click()
+    expect(subjects).to_have_attribute("aria-invalid", "true")
+    expect(subjects).to_be_focused()
+    editor.get_by_role("button", name="Undo changes").click()
+    expect(subjects).to_have_value(published)
+    subjects.fill(published + "\nField reports")
+    page.evaluate("window.testSettingsFailure=true")
+    queue.click()
+    message = page.locator("#subject-settings-feedback")
+    expect(message).to_contain_text("Could not queue")
+    expect(subjects).to_have_value(published + "\nField reports")
+    page.evaluate("window.testSettingsFailure=false")
+    queue.click()
+    expect(message).to_contain_text("not live yet")
+    expect(queue).to_be_disabled()
+    assert page.evaluate("testPublicationWrite.deskJobs.payload.domains.at(-1) === 'Field reports'")
+    expect(page.locator(".settings-subject-list")).not_to_contain_text("Field reports")
+    context.close()
+    print("Passed publication settings, undo, navigation guards, read/write retries and queued subject changes.")
 
 
 def check_session_loading(browser):
@@ -997,6 +1159,8 @@ def check_owner(browser):
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
     check_session_loading(browser)
+    check_personal_settings(browser)
+    check_publication_settings(browser)
     check_owner(browser)
     context = browser.new_context(viewport={"width": 360, "height": 780}, service_workers="block")
     context.route("**/*", serve)
@@ -1163,7 +1327,7 @@ with sync_playwright() as playwright:
     page.evaluate("delete localStorage.applicant")
     print("Passed section links, topics, keyboard and author, admin and applicant shortcuts.")
 
-    # The portfolio stays public even with a remembered session. Its single
+    # The portfolio stays public even with a remembered session. Its main
     # Perspectives link must work before and after enabling the subdomain.
     if not publication or cutover:
         origin = portfolio if cutover else site
@@ -1180,6 +1344,11 @@ with sync_playwright() as playwright:
             expect(page).to_have_url(site + home)
             expect(page.locator(".account-toggle")).to_be_visible()
             assert page.evaluate("localStorage.popups==='1'")
+        if cutover:
+            page.goto(origin + "/")
+            page.locator('footer a[href$="/profile/#settings"]').click()
+            expect(page).to_have_url(site + "/profile/#settings")
+            expect(page.locator("#settings-heading")).to_be_focused()
         print("Passed public portfolio and remembered Perspectives navigation on mobile and desktop.")
 
     # Start in another tab with no session storage. Sample every rendered frame,
@@ -1239,6 +1408,9 @@ with sync_playwright() as playwright:
     assert page.url == site + "/profile/#drafts"
     assert page.evaluate("localStorage.popups==='1'")
 
+    open_account_link(page, "Account settings")
+    expect(page).to_have_url(site + "/profile/#settings")
+    expect(page.locator("#settings-heading")).to_be_focused()
     page.locator("#profile-remember").uncheck()
     expect(page.locator("#profile-duration")).to_contain_text("this tab only")
     page.reload()
@@ -1290,6 +1462,7 @@ with sync_playwright() as playwright:
     if cutover:
         cases = [
             ("/recover/?token=private", "/profile/#drafts"),
+            ("/profile/#settings", "/profile/#settings"),
             ("/admin/?security&token=private#settings", "/admin/?security#settings"),
             ("/profile/?next=example.org#feedback", "/profile/#feedback"),
             ("/contribute/#item-ddef-1234", "/contribute/#item-ddef-1234"),

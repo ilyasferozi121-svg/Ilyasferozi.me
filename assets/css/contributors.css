@@ -47,6 +47,12 @@
 .desk-profile-settings .desk-columns > aside { display:none; }
 .desk-profile-settings #desk-work { min-width:0; }
 .desk-profile-settings #desk-work > h2 { font:600 clamp(1.9rem,3.4vw,2.6rem)/1.2 var(--serif); }
+.desk-profile-settings .desk-toolbar { gap:12px; margin-bottom:18px; }
+.desk-profile-settings .desk-toolbar h1 { font-size:clamp(1.7rem,3.4vw,2.5rem); letter-spacing:-.025em; }
+.desk-profile-settings .desk-panel { padding:clamp(18px,3vw,32px); background:#fffefa; border-radius:12px; }
+.desk-profile-settings #desk-work > h2 { margin:0 0 12px; color:#142d36; }
+.desk-profile-settings #desk-work > .desk-note { margin:8px 0; max-width:72ch; }
+.desk-profile-settings #desk-work > .actions:empty { display:none; }
 .desk-tools { display: grid; gap: 12px; margin-bottom: 24px; }
 .desk-tools a { font-size: .9rem; text-align: center; }
 .desk-item { display: grid; width: 100%; padding: 16px; margin-bottom: 8px; text-align: left; border: 1px solid var(--line); background: var(--surface); cursor: pointer; color: var(--muted); font-size: .8rem; }

@@ -37,7 +37,9 @@ export function accountDestinations({admin, owner, author, ready, publicUrl}) {
   function dashboard(group, id, label, heading = label) {
     add(group, id, label, id === 'overview' ? '/admin/' : '/admin/#' + id, heading);
   }
-  add('Account', 'profile', 'My profile', '/profile/');
+  const accountGroup = admin || author ? 'Account' : 'Getting started';
+  add(accountGroup, 'profile', 'My profile', '/profile/');
+  add('Account', 'preferences', 'Account settings', '/profile/#settings');
   if (!ready) {
     if (owner) dashboard('Account', 'overview', 'Owner setup');
   } else {
@@ -54,7 +56,7 @@ export function accountDestinations({admin, owner, author, ready, publicUrl}) {
       add('Writing', 'submissions', 'My submissions', '/profile/#submissions');
       if (admin) add('Writing', 'library', 'Writing library', '/write/#drafts');
     } else {
-      add('Account', 'application', 'My application', '/contribute/#profile');
+      add(accountGroup, 'application', 'Author application', '/contribute/#profile');
     }
     if (admin) {
       dashboard('Perspectives', 'overview', 'Editorial dashboard', 'Overview');
@@ -66,7 +68,7 @@ export function accountDestinations({admin, owner, author, ready, publicUrl}) {
       dashboard('Administration', 'accounts', 'User accounts');
       if (owner) dashboard('Administration', 'admins', 'Administrators');
       dashboard('Administration', 'activity', 'Activity log');
-      dashboard('Administration', 'settings', 'Settings');
+      dashboard('Administration', 'settings', 'Publication settings');
     }
   }
   // The owner's public profile doubles as the portfolio preview.

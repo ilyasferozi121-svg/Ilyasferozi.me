@@ -41,7 +41,7 @@ test('only approved contributors get author links and the published picture', ()
   const applicant = accountFor({ user:member, unified:true });
   assert.equal(applicant.role, 'Applicant');
   assert.deepEqual(applicant.photos, [googlePhoto]);
-  assert.deepEqual(urls(applicant), ['/profile/', '/contribute/#profile']);
+  assert.deepEqual(urls(applicant), ['/profile/', '/profile/#settings', '/contribute/#profile']);
 
   const author = accountFor({ user:member, unified:true, approvedProfile });
   assert.equal(author.name, 'Sara Khan');
@@ -85,7 +85,30 @@ test('an administrator keeps their byline and the owner keeps the site portrait'
   assert.equal(account.publicUrl, '/');
   assert.equal(account.author, false);
   assert.match(account.photos[0], /^\/source-assets\/portrait\//);
-  assert.deepEqual(urls(accountFor({user:owner})), ['/profile/', '/admin/', '/']);
+  assert.deepEqual(urls(accountFor({user:owner})), ['/profile/', '/profile/#settings', '/admin/', '/']);
+});
+
+test('every account gets personal settings while publication settings stay with ready administrators', () => {
+  for (const ready of [false, true]) {
+    for (const [admin, owner, author] of [[false,false,false], [false,false,true], [true,false,false], [true,false,true], [true,true,false]]) {
+      const items = accountDestinations({ready,admin,owner,author});
+      assert.deepEqual(items.find(item => item.id === 'preferences'), {
+        group:'Account', id:'preferences', label:'Account settings', href:'/profile/#settings', heading:undefined
+      });
+      assert.equal(items.filter(item => item.id === 'preferences').length,1);
+      const publication = items.find(item => item.id === 'settings');
+      assert.equal(Boolean(publication),ready && admin);
+      if (publication) {
+        assert.equal(publication.href,'/admin/#settings');
+        assert.equal(publication.label,'Publication settings');
+        assert.equal(publication.heading,'Publication settings');
+      }
+    }
+  }
+  const application = accountDestinations({ready:true,admin:false,owner:false,author:false})
+    .find(item => item.id === 'application');
+  assert.equal(application.group,'Getting started');
+  assert.equal(application.label,'Author application');
 });
 
 test('drafts, submissions and feedback reflect the review state', () => {

@@ -1,7 +1,7 @@
 import { friendlyGoogleError, rulesForOwner } from './contributor-firebase.js?v=profiles-2';
 import { changeAccess, enqueue, read, rows, saveSettings } from './desk-access.js?v=profiles-2';
-import { publisherState, mayEditArticle } from './account-model.js?v=universal-2';
-import { mountAccount } from './account-session.js?v=universal-2';
+import { publisherState, mayEditArticle } from './account-model.js?v=guided-1';
+import { mountAccount } from './account-session.js?v=guided-1';
 import { digest, parseTags, Problem, validate, validateDomains } from './contributor-data.js?v=profiles-2';
 import { articleTopics } from './article-topics.js?v=profiles-2';
 
@@ -10,9 +10,15 @@ const view = $('workspace');
 const repo = 'https://github.com/ilyasferozi121-svg/Ilyasferozi.me';
 const folder = 'M3 5h7l3 3h8v12H3zM3 11h18';
 let tabs, navigation;
-let desk, section, generation = 0, profileEditor, profileDirty = false, profileRevision = 0;
+let desk, section, generation = 0, profileEditor, profileDirty = false, profileRevision = 0, settingsEditor, approvedDeparture = false;
 function discardProfileChanges() {
   return !profileDirty || window.confirm('Discard your unsaved profile changes? Download a copy first if you need to keep them.');
+}
+function discardChanges() {
+  if (approvedDeparture) { approvedDeparture = false; return true; }
+  if (!discardProfileChanges()) return false;
+  if (settingsEditor?.busy) { settingsEditor.wait(); return false; }
+  return !settingsEditor?.dirty || window.confirm('Discard your unsaved publication settings? Saved settings and queued requests will stay in place.');
 }
 function el(tag,text='',cls='') {
   const node = document.createElement(tag);
@@ -91,72 +97,100 @@ async function ownerRules() {
   return rulesForOwner(await response.text(),uid);
 }
 
+function settingsMessage(node, text, error = false) {
+  node.textContent = text;
+  node.classList.toggle('is-error', error);
+  node.setAttribute('role', error ? 'alert' : 'status');
+}
+function externalLink(text, href, cls = 'btn secondary') {
+  const node = link(text, href, cls);
+  node.target = '_blank';
+  node.rel = 'noopener noreferrer';
+  return node;
+}
 function securitySettings() {
-  const box = panel('Account security');
+  const box = panel(desk.user.owner ? 'Security and access' : 'Protect your account');
   box.id = 'account-security';
-  const google = link('Google 2-Step Verification','https://myaccount.google.com/signinoptions/two-step-verification');
-  box.append(row('Google account','Review two-step verification and keep recovery codes offline.',google));
+  box.classList.add('publication-security');
+  box.append(el('p','Google manages your password and two-step verification. Your personal sign-in and device preferences are in Account settings.'));
+  const google = externalLink('Google 2-Step Verification','https://myaccount.google.com/signinoptions/two-step-verification');
+  box.append(google);
   if (!desk.user.owner) return box;
 
-  box.append(row('Editorial email',desk.mailEnabled
-    ? 'Email queue enabled. Check GitHub Actions for delivery results.'
-    : 'Email queue inactive. Check your published rules and delivery settings.',
-    link('Email setup',repo+'/blob/main/docs/EMAIL.md'),
-    link('Delivery runs',repo+'/actions/workflows/publish.yml')));
+  const email = el('section','','settings-technical-section');
+  email.append(el('h3','Editorial email'),el('p',desk.mailEnabled
+    ? 'Email requests are enabled. Check the publishing workflow history for delivery results.'
+    : 'Email requests are not enabled. Follow the setup guide if you want editorial email notifications.'));
+  const delivery = el('div','','ed-actions');
+  delivery.append(externalLink('Email setup',repo+'/blob/main/docs/EMAIL.md'),externalLink('Delivery runs',repo+'/actions/workflows/publish.yml'));
+  email.append(delivery);
+  box.append(email);
 
-  const compare = el('details');
-  const open = link('Open Firestore rules','https://console.firebase.google.com/project/'+desk.config.projectId+'/firestore/rules');
-  open.target = '_blank';
-  open.rel = 'noopener noreferrer';
+  const compare = el('details','','settings-rule-check');
+  const open = externalLink('Open Firestore rules','https://console.firebase.google.com/project/'+desk.config.projectId+'/firestore/rules');
   const label = el('label','Published rules from the default database');
   const input = el('textarea');
-  input.rows = 5;
+  input.rows = 6;
   input.spellcheck = false;
   input.autocomplete = 'off';
-  input.placeholder = 'Paste the published rules here';
+  input.placeholder = 'Paste the full published rules here';
+  input.setAttribute('aria-describedby','rules-comparison-help');
   label.append(input);
-  const result = el('p');
+  const result = el('p','','settings-feedback');
   result.setAttribute('role','status');
+  result.setAttribute('aria-live','polite');
   input.oninput = () => { result.textContent = ''; };
-  const check = button('Compare rules',async()=>{
+  const check = el('button','Compare rules','btn');
+  check.type = 'button';
+  check.onclick = async () => {
     const supplied = input.value.trim().replace(/\r\n/g,'\n');
-    if (!supplied) { result.textContent = 'Paste the full published rules first.'; return; }
-    input.value = '';
-    result.textContent = '';
-    const expected = (await ownerRules()).trim().replace(/\r\n/g,'\n');
-    result.textContent = supplied === expected
-      ? 'The pasted rules match the tested template for your owner account.'
-      : 'The pasted rules differ. Review the published version and owner ID before making changes.';
-  });
-  const hint = el('p','Copy the current published version from Firebase. This comparison stays in your browser and makes no changes. ');
-  hint.append(open);
-  const copy = button('Copy owner rules', async () => {
-    const rules = await ownerRules();
+    if (!supplied) { settingsMessage(result,'Paste the full published rules first.',true); input.focus(); return; }
+    check.disabled = true;
+    settingsMessage(result,'Comparing the pasted copy…');
     try {
-      await navigator.clipboard.writeText(rules);
-      result.textContent = 'Copied your owner rules. Back up the current rules in Firebase before publishing.';
-    } catch {
-      const field = el('textarea');
-      field.readOnly = true;
-      field.setAttribute('aria-label','Owner rules to copy');
-      field.value = rules;
-      result.replaceChildren('Copy the selected rules. Back up the current rules in Firebase before publishing.',field);
-      field.select();
-    }
-  });
-  compare.append(el('summary','Check Firestore rules'),hint,copy,label,check,result);
+      const expected = (await ownerRules()).trim().replace(/\r\n/g,'\n');
+      settingsMessage(result,supplied === expected
+        ? 'The pasted copy matches the tested template for your owner account. This does not check the live Firebase release.'
+        : 'The pasted copy differs from the template. Review the published version and owner ID before making changes.');
+    } catch (error) { settingsMessage(result,'Could not load the template. Your pasted copy is still here. '+friendlyGoogleError(error),true); }
+    finally { check.disabled = false; }
+  };
+  const hint = el('p','Copy the current published rules from Firebase, paste them below, then compare. This check runs in your browser and changes nothing.','settings-help');
+  hint.id = 'rules-comparison-help';
+  const copy = el('button','Copy owner rules','btn secondary');
+  copy.type = 'button';
+  copy.onclick = async () => {
+    copy.disabled = true;
+    try {
+      const rules = await ownerRules();
+      try {
+        await navigator.clipboard.writeText(rules);
+        settingsMessage(result,'Owner rules copied. Back up the existing Firebase rules before you publish an update there.');
+      } catch {
+        const field = el('textarea');
+        field.readOnly = true;
+        field.setAttribute('aria-label','Owner rules to copy');
+        field.value = rules;
+        settingsMessage(result,'Copy the selected owner rules. Back up the existing Firebase rules before publishing.');
+        result.append(field);
+        field.select();
+      }
+    } catch (error) { settingsMessage(result,'Could not prepare the owner rules. '+friendlyGoogleError(error),true); }
+    finally { copy.disabled = false; }
+  };
+  const actions = el('div','','ed-actions');
+  actions.append(open,copy);
+  compare.append(el('summary','Check Firestore rules'),hint,actions,label,check,result);
   if (desk.unified) {
-    // A named permission indicates the rules version. Only a full comparison
-    // can confirm that every rule and the owner ID match the template.
-    const status = el('p','Checking profile, article domain and independent review rules…');
-    status.setAttribute('role','status');
-    box.append(status);
+    const state = el('p','Checking the publication’s database permissions…','settings-feedback');
+    state.setAttribute('role','status');
+    box.append(state);
     Promise.all(['independentReview','articleDomains','authorProfiles'].map(key => read(desk,'deskCheck',key))).then(() => {
-      status.textContent = 'Expanded author profile, article domain and independent review rules detected. Compare the full rules below to verify them.';
+      settingsMessage(state,'Profile, subject and independent-review capabilities responded. Use the full comparison below to check the complete rules.');
     }, error => {
-      status.textContent = error.code === 'permission-denied'
-        ? 'Update Firestore for expanded author profiles, article domains and independent review. Back up your published rules, then open Check Firestore rules below and copy the owner rules into Firebase.'
-        : 'Could not check the rules version. Compare your published rules below.';
+      settingsMessage(state,error.code === 'permission-denied'
+        ? 'Some required database permissions could not be confirmed. Compare the current rules below before preparing an update.'
+        : 'The permissions check is unavailable. You can retry by reopening this page or compare the published copy below.',true);
     });
   }
   box.append(compare);
@@ -165,13 +199,17 @@ function securitySettings() {
 
 function repositorySettings() {
   const box = panel('Publishing repository');
-  const download = link('Download ruleset','/assets/protect-main.json');
+  box.classList.add('publication-security');
+  box.append(el('p','Protect the main branch in GitHub while allowing the publisher to update articles. Download the setup file here and verify your settings in GitHub.'));
+  const steps = el('ol','','settings-steps');
+  for (const text of ['Download the ruleset below.','Open GitHub rulesets and import the downloaded file.','Confirm the target is main and the ruleset is Active, with branch deletion and force pushes blocked.']) steps.append(el('li',text));
+  const download = link('Download ruleset','/assets/protect-main.json','btn secondary');
   download.download = 'protect-main.json';
-  box.append(row('Protect main','Import this ruleset to block branch deletion and force pushes. The publisher can still update articles.',
-      download,link('Open rulesets',repo+'/settings/rules')));
+  const actions = el('div','','ed-actions');
+  actions.append(download,externalLink('Open rulesets',repo+'/settings/rules'));
+  box.append(steps,actions);
   return box;
 }
-
 async function setup() {
   const box = panel('Connect the publishing workflow');
   box.append(el('p','Complete these steps with your existing reviewer account to enable Google publishing.'));
@@ -239,7 +277,7 @@ function editFields(title,data,fields,save) {
 async function editProfile(account) {
   if (!discardProfileChanges()) return;
   const current = desk, version = generation, revision = profileRevision;
-  const { createAuthorProfileEditor, publishedAuthorArticles } = await import('./author-profile-editor.js?v=universal-3');
+  const { createAuthorProfileEditor, publishedAuthorArticles } = await import('./author-profile-editor.js?v=guided-1');
   if (desk !== current || generation !== version || (profileRevision !== revision && !discardProfileChanges())) return;
   const {data,sha} = account.profile;
   profileEditor?.dispose();
@@ -334,24 +372,216 @@ async function articles() {
     return row(post.textContent,[post.dataset.credit,guest?.data.domain,parseTags(guest?.data.topics).join(', ')].filter(Boolean).join(' · '),...actions);
   }),section === 'guest-articles' ? 'Search by title, author, domain or tag' : 'Search title or author');
 }
-function domainSettings() {
-  const box = panel('Article domains');
-  const {domains:previous} = JSON.parse($('article-taxonomy').textContent);
-  const label = el('label','Available domains, one per line');
-  const input = el('textarea');
-  input.rows = Math.min(10, previous.length + 1);
-  input.value = previous.join('\n');
-  label.append(input);
-  box.append(el('p','Authors choose one domain. Removing a domain keeps it on existing articles. Changes appear after publication.'),
-    label, button('Queue domain changes',async () => {
-      const domains = validateDomains(input.value.split('\n').filter(name => name.trim()));
-      if (JSON.stringify(domains) === JSON.stringify(previous)) return status('No domain changes to publish.');
-      const retired = previous.filter(name => !domains.includes(name));
-      if (retired.length && !confirm('Remove these choices for new submissions?\n\n'+retired.join('\n'))) return;
-      await enqueue(desk,'domains',{previous,domains});
-      location.hash = 'queue';
-    },'btn'));
-  return box;
+function publicationSettings() {
+  const currentDesk = desk;
+  let disposed = false, availability, saving = false, loading = false, checking = false, queuing = false, pending = false;
+  const {domains:publishedDomains} = JSON.parse($('article-taxonomy').textContent);
+  const root = el('div','','publication-settings');
+  root.append(el('p','Manage new submissions and the subject choices authors see. These controls apply to the whole publication.','publication-intro'));
+  const shortcuts = el('nav','','publication-shortcuts');
+  shortcuts.setAttribute('aria-label','Writing and personal settings');
+  function shortcut(title,note,href,path) {
+    const item = link('',href,'ed-panel settings-library');
+    const label = el('span',title), description = el('small',note);
+    description.id = title === 'Library' ? 'library-description' : 'account-settings-description';
+    label.append(description);
+    item.setAttribute('aria-label',title);
+    item.setAttribute('aria-describedby',description.id);
+    item.append(icon(path),label,icon('M9 5l7 7-7 7'));
+    return item;
+  }
+  shortcuts.append(shortcut('Library',currentDesk.user.owner ? 'Drafts, articles and backups' : 'Editorial drafts and backups','/write/#drafts',folder),
+    shortcut('Account settings','Sign-in, device, appearance and privacy','/profile/#settings','M12 8a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 22v-3a8 8 0 0 1 16 0v3'));
+  root.append(shortcuts);
+  const grid = el('div','','publication-settings-grid');
+  const submissions = panel('Submissions');
+  submissions.classList.add('publication-setting-card');
+  submissions.id = 'submission-settings';
+  const subState = el('span','Loading…','settings-state');
+  submissions.prepend(subState);
+  submissions.append(el('p','Open or pause new requests. Authors can keep saving drafts while submissions are paused.','settings-help'));
+  const form = el('form','','settings-form');
+  function toggle(key,title,note,accessible) {
+    const label = el('label','','settings-toggle');
+    const input = el('input');
+    input.type = 'checkbox'; input.name = key; input.disabled = true;
+    input.setAttribute('aria-label',accessible);
+    const text = el('span'), description = el('small',note), state = el('span','','settings-toggle-state');
+    description.id = 'submission-'+key+'-help';
+    input.setAttribute('aria-describedby',description.id);
+    state.setAttribute('aria-hidden','true');
+    text.append(el('strong',title),description);
+    label.append(input,text,state);
+    input.onchange = updateAvailability;
+    form.append(label);
+    return {input,state};
+  }
+  const applications = toggle('applications','New author applications','Allow writers to send a profile for review.','Accept new author applications');
+  const articles = toggle('articles','Guest articles','Allow approved authors to send articles for review.','Accept guest articles');
+  const save = el('button','Save submission settings','btn');
+  save.type = 'submit';
+  const undo = el('button','Undo changes','btn secondary');
+  undo.type = 'button'; undo.hidden = true;
+  const subActions = el('div','','ed-actions'); subActions.append(save,undo);
+  const subFeedback = el('p','','settings-feedback'); subFeedback.setAttribute('role','status'); subFeedback.setAttribute('aria-live','polite');
+  const retryLoad = el('button','Try loading again','btn secondary');
+  retryLoad.type = 'button'; retryLoad.hidden = true; retryLoad.onclick = loadAvailability;
+  form.append(subActions,subFeedback,retryLoad); submissions.append(form);
+  function availabilityDirty() {
+    return !!availability && (applications.input.checked !== availability.applications || articles.input.checked !== availability.articles);
+  }
+  function updateAvailability() {
+    const dirty = availabilityDirty();
+    for (const field of [applications,articles]) {
+      field.input.disabled = !availability || loading || saving;
+      field.state.textContent = !availability ? '' : field.input.checked ? 'Open' : 'Paused';
+      field.state.classList.toggle('is-paused',!field.input.checked);
+    }
+    save.disabled = !dirty || saving || loading;
+    undo.hidden = !dirty; undo.disabled = saving;
+    subState.textContent = saving ? 'Saving…' : dirty ? 'Unsaved changes' : availability ? 'Current' : loading ? 'Loading…' : 'Unavailable';
+    subState.classList.toggle('is-pending',dirty);
+    if (dirty && !saving) settingsMessage(subFeedback,'These changes are only in this form. Save them to apply them now.');
+    else if (!saving) subFeedback.textContent = '';
+  }
+  async function loadAvailability() {
+    loading = true; retryLoad.hidden = true; updateAvailability();
+    try {
+      const data = await read(currentDesk,'deskSystem','settings');
+      if (disposed) return;
+      availability = {applications:data?.applications ?? true, articles:data?.articles ?? true};
+      applications.input.checked = availability.applications; articles.input.checked = availability.articles;
+      loading = false; updateAvailability();
+    } catch (error) {
+      if (disposed) return;
+      loading = false; updateAvailability(); retryLoad.hidden = false;
+      settingsMessage(subFeedback,'Could not load submission settings. '+friendlyGoogleError(error),true);
+    }
+  }
+  undo.onclick = () => {
+    applications.input.checked = availability.applications; articles.input.checked = availability.articles;
+    updateAvailability(); applications.input.focus();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (!availabilityDirty() || saving) return;
+    const requested = {applications:applications.input.checked, articles:articles.input.checked};
+    saving = true; submissions.setAttribute('aria-busy','true'); updateAvailability(); settingsMessage(subFeedback,'Saving submission settings…');
+    try {
+      await saveSettings(currentDesk,requested.applications,requested.articles);
+      if (disposed) return;
+      availability = requested; saving = false; updateAvailability(); subState.textContent = 'Saved';
+      settingsMessage(subFeedback,'Submission settings saved. The change applies now.');
+    } catch (error) {
+      if (disposed) return;
+      saving = false; updateAvailability(); settingsMessage(subFeedback,'Could not save. Your changes are still here. '+friendlyGoogleError(error),true);
+    } finally { submissions.removeAttribute('aria-busy'); }
+  };
+
+  const subjects = panel('Article subjects');
+  subjects.classList.add('publication-setting-card');
+  const domainState = el('span','Published choices','settings-state'); subjects.prepend(domainState);
+  subjects.append(el('p','Each article has one main subject, called a domain in the writing desk. Tags add more specific topics.','settings-help'));
+  const choices = el('ul','','settings-subject-list');
+  choices.setAttribute('aria-label','Published article subjects');
+  for (const name of publishedDomains) choices.append(el('li',name));
+  subjects.append(choices);
+  const edit = el('details','','settings-subject-editor'); edit.append(el('summary','Edit subject choices'));
+  const domainForm = el('form','','settings-form');
+  const label = el('label','Available subjects, one per line');
+  const input = el('textarea'); input.rows = 7; input.value = publishedDomains.join('\n'); input.disabled = true;
+  input.setAttribute('aria-describedby','subject-settings-help subject-settings-feedback'); label.append(input);
+  const help = el('p','Keep 1–40 different names, up to 60 characters each. Removing a choice keeps it on existing articles. Changes become available after publication.','settings-help'); help.id = 'subject-settings-help';
+  const queue = el('button','Queue subject changes','btn'); queue.type = 'submit';
+  const reset = el('button','Undo changes','btn secondary'); reset.type = 'button'; reset.hidden = true;
+  const domainActions = el('div','','ed-actions'); domainActions.append(queue,reset);
+  const domainFeedback = el('p','','settings-feedback'); domainFeedback.id = 'subject-settings-feedback'; domainFeedback.setAttribute('role','status'); domainFeedback.setAttribute('aria-live','polite');
+  const retryJobs = el('button','Check requests again','btn secondary'); retryJobs.type = 'button'; retryJobs.hidden = true; retryJobs.onclick = checkRequests;
+  domainForm.append(label,help,domainActions); edit.append(domainForm); subjects.append(edit,domainFeedback,retryJobs);
+  let requestsReady = false;
+  function proposed() { return input.value.split('\n').map(value => value.trim()).filter(Boolean); }
+  function domainsDirty() { return !pending && JSON.stringify(proposed()) !== JSON.stringify(publishedDomains); }
+  function updateDomains() {
+    const dirty = domainsDirty();
+    input.disabled = checking || queuing || !requestsReady;
+    input.readOnly = pending || !currentDesk.publisherStatus?.ready;
+    queue.disabled = checking || queuing || pending || !requestsReady || !dirty || !currentDesk.publisherStatus?.ready;
+    reset.hidden = !dirty || pending; reset.disabled = queuing;
+    domainState.textContent = queuing ? 'Queuing…' : pending ? 'Pending publication' : dirty ? 'Unsaved changes' : 'Published choices';
+    domainState.classList.toggle('is-pending',dirty || pending);
+  }
+  input.oninput = () => {
+    input.removeAttribute('aria-invalid'); updateDomains();
+    settingsMessage(domainFeedback,domainsDirty() ? 'Your proposed choices are only in this form. Queue them when you are ready.' : '');
+  };
+  reset.onclick = () => { input.value = publishedDomains.join('\n'); input.removeAttribute('aria-invalid'); updateDomains(); settingsMessage(domainFeedback,'Changes undone. The published choices are unchanged.'); input.focus(); };
+  async function checkRequests() {
+    checking = true; retryJobs.hidden = true; updateDomains();
+    settingsMessage(domainFeedback,'Checking your publication requests…');
+    try {
+      const {where} = currentDesk.store;
+      const jobs = await rows(currentDesk,'deskJobs',where('actor','==',currentDesk.user.id),where('kind','==','domains'));
+      if (disposed) return;
+      const latest = jobs.filter(job => job.kind === 'domains' && ['queued','processing','committed','deployed'].includes(job.state))
+        .sort(newest('created'))[0];
+      const active = latest && latest.state !== 'deployed' &&
+        JSON.stringify(latest.payload.domains) !== JSON.stringify(publishedDomains);
+      requestsReady = true; checking = false;
+      if (active) { pending = true; input.value = latest.payload.domains.join('\n'); }
+      updateDomains();
+      if (pending) showPending();
+      else if (!currentDesk.publisherStatus?.ready) settingsMessage(domainFeedback,'Publishing is unavailable. Refresh to try again or ask the owner to check the editorial dashboard.');
+      else settingsMessage(domainFeedback,'The choices above are published. Proposed changes go through the publishing queue.');
+    } catch (error) {
+      if (disposed) return;
+      checking = false; updateDomains(); retryJobs.hidden = false;
+      settingsMessage(domainFeedback,'Could not check pending requests. Try again before editing or queuing subject choices. '+friendlyGoogleError(error),true);
+    }
+  }
+  function showPending() {
+    settingsMessage(domainFeedback,'Your subject changes are queued and are not live yet. ');
+    domainFeedback.append(link('View publishing queue','#queue','settings-inline-link'));
+  }
+  domainForm.onsubmit = async event => {
+    event.preventDefault();
+    if (queuing || checking || pending || !requestsReady || !currentDesk.publisherStatus?.ready) return;
+    let domains;
+    try { domains = validateDomains(proposed()); }
+    catch (error) { input.setAttribute('aria-invalid','true'); settingsMessage(domainFeedback,friendlyGoogleError(error),true); input.focus(); return; }
+    if (!domainsDirty()) return;
+    const retired = publishedDomains.filter(name => !domains.includes(name));
+    if (retired.length && !window.confirm('Remove these choices for new submissions? Existing articles keep their current subject.\n\n'+retired.join('\n'))) return;
+    queuing = true; subjects.setAttribute('aria-busy','true'); updateDomains(); settingsMessage(domainFeedback,'Queuing your subject changes…');
+    try {
+      await enqueue(currentDesk,'domains',{previous:publishedDomains,domains});
+      if (disposed) return;
+      pending = true; queuing = false; input.value = domains.join('\n'); updateDomains(); showPending();
+    } catch (error) {
+      if (disposed) return;
+      queuing = false; updateDomains(); settingsMessage(domainFeedback,'Could not queue the changes. Your proposed choices are still here. '+friendlyGoogleError(error),true);
+    } finally { subjects.removeAttribute('aria-busy'); }
+  };
+  grid.append(submissions,subjects); root.append(grid);
+  if (currentDesk.user.owner) {
+    const advanced = el('details','','publication-advanced');
+    const summary = el('summary'), text = el('span','Advanced publication settings');
+    text.append(el('small','Owner tools for delivery, database access and repository protection'));
+    summary.append(icon('M12 8v4m0 4h.01M4 4h16v16H4z'),text);
+    advanced.append(summary,securitySettings(),repositorySettings()); root.append(advanced);
+  } else root.append(securitySettings());
+  loadAvailability(); checkRequests();
+  return {
+    node:root,
+    get dirty() { return availabilityDirty() || domainsDirty(); },
+    get busy() { return saving || queuing; },
+    wait() {
+      navigation.close({restoreFocus:false});
+      const target = saving ? subFeedback : domainFeedback;
+      settingsMessage(target,'Please wait for this save to finish before leaving.');
+      target.tabIndex = -1; target.focus(); target.scrollIntoView({block:'nearest'});
+    },
+    dispose() { disposed = true; }
+  };
 }
 function queuePanel(jobs, compact = false) {
   const box = panel(compact?'Recent publications':'Publishing queue');
@@ -416,33 +646,8 @@ async function pageContent() {
     return [box];
   }
   if (section === 'settings') {
-    const data = await read(desk,'deskSystem','settings');
-    const box = panel('Submissions');
-    function toggle(key,text) {
-      const label = el('label',text), input = el('input');
-      input.type = 'checkbox';
-      input.checked = data?.[key] ?? true;
-      label.prepend(input);
-      box.append(label);
-      return input;
-    }
-    const applications = toggle('applications','Accept new author applications');
-    const articles = toggle('articles','Accept guest articles');
-    box.append(el('p','Authors can still save drafts while submissions are paused.'),button('Save settings',async()=>{
-      await saveSettings(desk,applications.checked,articles.checked);
-      status('Settings saved.');
-    },'btn'));
-    const library = link('','/write/#drafts','ed-panel settings-library');
-    const label = el('span','Library');
-    const note = el('small',desk.user.owner ? 'Drafts, published articles and backups' : 'Editorial drafts, article edits and backups');
-    note.id = 'library-description';
-    label.append(note);
-    library.setAttribute('aria-label','Library');
-    library.setAttribute('aria-describedby',note.id);
-    library.append(icon(folder),label,icon('M9 5l7 7-7 7'));
-    const panels = [library, box, domainSettings(), securitySettings()];
-    if (desk.user.owner) panels.push(repositorySettings());
-    return panels;
+    settingsEditor = publicationSettings();
+    return [settingsEditor.node];
   }
   const [accounts,items,jobs] = await Promise.all([directory(),desk.items(),latest()]);
   const cards = el('div','','metrics');
@@ -467,12 +672,14 @@ async function pageContent() {
 
 async function render() {
   if (!desk?.user?.admin) return;
-  if (!discardProfileChanges()) {
+  if (!discardChanges()) {
     history.replaceState(null,'',location.pathname + location.search + '#' + section);
-    return;
+    return false;
   }
   profileEditor?.dispose();
   profileEditor = null;
+  settingsEditor?.dispose();
+  settingsEditor = null;
   navigation.close({restoreFocus:false});
   profileDirty = false;
   const current = ++generation;
@@ -480,19 +687,36 @@ async function render() {
   section = tab.id;
   $('heading').textContent = tab.heading;
   const newArticle = document.querySelector('.editorial-heading a');
-  newArticle.hidden = false;
+  newArticle.hidden = section === 'settings';
+  const contextLabel = $('editorial-section-label');
+  contextLabel.hidden = section !== 'settings';
+  contextLabel.textContent = 'Publication controls';
   newArticle.textContent = desk.user.owner ? '+ Personal article' : '+ New submission';
   newArticle.href = desk.user.owner ? '/write/#new' : '/contribute/#new';
   navigation.setActive(section);
   status('');
   view.replaceChildren(el('p','Loading…'));
   try {
-    if (desk.unified) desk.publisherStatus = await read(desk,'deskSystem','publisher');
+    if (desk.unified) {
+      let publisher;
+      try { publisher = await read(desk,'deskSystem','publisher'); }
+      catch (error) { if (section !== 'settings') throw error; }
+      if (generation !== current) return false;
+      desk.publisherStatus = publisher;
+    }
     const nodes = await pageContent();
     if (generation === current) {
       view.replaceChildren(...nodes);
-      if (section === 'settings' && new URLSearchParams(location.search).has('security'))
-        $('account-security')?.scrollIntoView({block:'start'});
+      if (section === 'settings' && new URLSearchParams(location.search).has('security')) {
+        const security = $('account-security');
+        if (security) {
+          const advanced = security.closest('details');
+          if (advanced) advanced.open = true;
+          const title = security.querySelector('h2');
+          title.tabIndex = -1; title.focus({preventScroll:true});
+          security.scrollIntoView({block:'start'});
+        }
+      }
     }
   } catch (error) {
     if (generation !== current) return;
@@ -513,6 +737,7 @@ mountAccount({
   clear() {
     profileEditor?.dispose();
     profileEditor = null;
+    settingsEditor?.dispose(); settingsEditor = null; approvedDeparture = false;
     navigation = tabs = null;
     profileDirty = false;
     generation++;
@@ -521,10 +746,21 @@ mountAccount({
     $('welcome').hidden = false;
     view.replaceChildren();
   },
-  beforeSignOut: discardProfileChanges,
-  canRefresh: () => !profileEditor
+  beforeSignOut: discardChanges,
+  canRefresh: () => !profileEditor && !settingsEditor?.dirty && !settingsEditor?.busy
 });
-window.addEventListener('hashchange',()=>{ render(); $('heading').focus(); });
+window.addEventListener('hashchange',async()=> {
+  const rendered = await render();
+  if (rendered !== false && !(section === 'settings' && new URLSearchParams(location.search).has('security'))) $('heading').focus();
+});
+document.addEventListener('click',event => {
+  if (!settingsEditor || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const anchor = event.target.closest('a[href]');
+  if (!anchor || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) return;
+  if (new URL(anchor.href,location.href).href === location.href) return;
+  if (!discardChanges()) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+  approvedDeparture = true;
+},true);
 window.addEventListener('beforeunload',event => {
-  if (profileDirty) { event.preventDefault(); event.returnValue = ''; }
+  if (!approvedDeparture && (profileDirty || settingsEditor?.dirty || settingsEditor?.busy)) { event.preventDefault(); event.returnValue = ''; }
 });

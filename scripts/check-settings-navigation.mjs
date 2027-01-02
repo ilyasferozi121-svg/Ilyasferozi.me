@@ -43,7 +43,7 @@ async function fixtureHtml() {
   try{
     const role=new URLSearchParams(location.search).get('role')||'owner';
     const owner=role==='owner',admin=owner||role==='editor',author=role==='author'||role==='editor';
-    const account=accountFor({user:{owner,admin,login:'Fixture account'},unified:true,
+    const account=accountFor({user:{owner,admin,login:'Fixture account'},unified:!new URLSearchParams(location.search).has('setup'),
       approvedProfile:author?{handle:'sara',data:{name:'Sara Khan'}}:null},'https://ilyasferozi.me/');
     const toggle=document.querySelector('.account-toggle'),panel=document.querySelector('#account-panel');
     toggle.hidden=false;document.querySelector('.account-enter').hidden=true;
@@ -206,6 +206,14 @@ for(const role of ['owner','editor','author','applicant'])test(role+' sees only 
     await toggle(page).tap();
     const links=await panel(page).locator('a[href]').evaluateAll(elements=>elements.map(element=>element.getAttribute('href')));
     assert.ok(links.includes('/profile/'));
+    assert.equal(await item(page,'preferences').getAttribute('href'),'/profile/#settings');
+    assert.equal(await item(page,'preferences').getAttribute('aria-label'),'Account settings');
+    assert.equal(await item(page,'preferences').isVisible(),true);
+    assert.equal(await item(page,'preferences').evaluate(element=>element.closest('.account-menu-footer')!==null),true);
+    const preferences=await item(page,'preferences').boundingBox();
+    const signOut=await page.locator('[data-sign-out]').boundingBox();
+    assert.ok(preferences.y>=0&&preferences.y+preferences.height<=900,'Account settings are visible without menu scrolling');
+    assert.ok(signOut.y>=preferences.y+preferences.height&&signOut.y+signOut.height<=900,'Sign out remains visible in its own footer row');
     assert.equal(new Set(links).size,links.length,'A destination appears only once');
     if(role==='owner'){
       for(const href of ['/admin/#admins','/admin/#accounts','/admin/#settings','/write/#new','/admin/#articles'])assert.ok(links.includes(href),href);
@@ -219,6 +227,37 @@ for(const role of ['owner','editor','author','applicant'])test(role+' sees only 
       if(role==='author'||role==='editor'){
         for(const href of ['/contribute/#new','/profile/#drafts','/profile/#submissions','/contribute/#profile','/authors/sara/'])assert.ok(links.includes(href),href);
       }else assert.ok(links.includes('/contribute/#profile'));
+    }
+    if(role==='owner'||role==='editor')assert.equal(await item(page,'settings').getAttribute('aria-label'),'Publication settings');
+  });
+});
+
+test('account settings remain reachable during setup and contextual profile editing',async()=>{
+  for(const role of ['applicant','owner'])await fixture(320,'role='+role+'&setup&context',async page=>{
+    await toggle(page).tap();
+    assert.equal(await item(page,'preferences').isVisible(),true);
+    assert.equal(await item(page,'settings').count(),0,'Publication controls are not offered before setup');
+    await page.evaluate(()=>window.accountNavigation.setItems([{id:'basics',label:'Profile basics'}],'basics',{omit:['preferences']}));
+    assert.equal(await item(page,'preferences').isVisible(),true,'Personal settings are retained in every editing context');
+    const box=await item(page,'preferences').boundingBox();
+    const out=await page.locator('[data-sign-out]').boundingBox();
+    assert.ok(box.y>=0&&box.y+box.height<=568);
+    assert.ok(out.y+out.height<=568);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  },{height:568});
+});
+
+test('personal and publication settings have distinct active destinations and opening focus',async()=>{
+  await fixture(1440,'role=owner',async page=>{
+    for(const [path,id] of [['/profile/#settings','preferences'],['/admin/#settings','settings']]) {
+      await page.evaluate(path=>history.replaceState(null,'',path),path);
+      await toggle(page).click();
+      assert.equal(await item(page,id).getAttribute('aria-current'),'page');
+      assert.equal(await item(page,id).evaluate(element=>element===document.activeElement),true);
+      const other=id==='preferences'?'settings':'preferences';
+      assert.equal(await item(page,other).getAttribute('aria-current'),null);
+      await page.keyboard.press('Escape');await closed(page);
+      assert.equal(await toggle(page).evaluate(element=>element===document.activeElement),true);
     }
   });
 });

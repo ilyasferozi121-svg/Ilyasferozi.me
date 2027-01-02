@@ -1,10 +1,10 @@
 import { Problem, parseTags, validate, validPhoto } from './contributor-data.js?v=profiles-2';
 import { friendlyGoogleError } from './contributor-firebase.js?v=profiles-2';
 import { read } from './desk-access.js?v=profiles-2';
-import { mountAccount } from './account-session.js?v=universal-2';
+import { mountAccount } from './account-session.js?v=guided-1';
 import { writingSteps } from './writing-steps.js?v=1';
 import { articleTopics } from './article-topics.js?v=profiles-2';
-import { labels } from './account-model.js?v=universal-2';
+import { labels } from './account-model.js?v=guided-1';
 import { articlePicture, pictureField, portrait } from './contributor-photo.js?v=profiles-2';
 
 const byId = id => document.getElementById(id);
@@ -102,12 +102,12 @@ function clearDesk() {
   entry.hidden = false;
 }
 
-async function run(fn) {
+async function run(fn, {freeze = true} = {}) {
   if (busy) return;
   busy = true;
   const current = desk;
   signInPanel.inert = true;
-  session.querySelector('.desk-columns').inert = true;
+  session.querySelector('.desk-columns').inert = freeze;
   notify('Working…');
   try {
     const message = await fn();
@@ -305,11 +305,11 @@ function show(item) {
   composing(editable && !profile);
   session.classList.toggle('desk-profile-settings', editable && profile);
   work.replaceChildren();
-  if (!editable || profile) work.append(node('h2', profile && editable ? 'Profile settings' : heading));
+  if (!editable || profile) work.append(node('h2', heading));
   if (item.id && (!editable || profile)) work.append(node('p', labels[item.status], 'desk-note'));
   if (item.author) work.append(node('p', 'By ' + item.author, 'desk-note'));
   if (item.feedback) work.append(node('p', 'Editor feedback — ' + item.feedback, 'desk-feedback'));
-  if (profile) work.append(node('p', admin ? 'Check the picture and profile details before publishing.' :
+  if (profile && !editable) work.append(node('p', admin ? 'Check the picture and profile details before publishing.' :
     'Your picture and profile details will be public after approval. Leave out private information.', 'desk-note'));
 
   const article = editable && !profile ? unpackPictures(item.data.body || '') : null;
@@ -445,7 +445,7 @@ function show(item) {
           render();
           work.scrollIntoView({block:'start'});
           return 'Sent to the editor. Refresh the desk to see feedback.';
-        });
+        }, {freeze:false});
       }
       if (form.hasAttribute('aria-busy')) return notify('Wait for your picture to finish processing.', true);
       if (submit && profile && !form.elements.photo.value) {
@@ -479,8 +479,12 @@ function show(item) {
       });
       return true;
     }
-    actions.append(...(profile ? [submit] : [save, submit]));
-    work.append(node('p', 'Fields marked * are required for review.', 'desk-note'), form);
+    if (activeProfileEditor) activeProfileEditor.setSubmitControl(submit);
+    else actions.append(save, submit);
+    if (profile) {
+      work.append(form);
+      if (submit.disabled) form.append(node('p','New applications are paused. You can still save your private draft.','desk-note'));
+    } else work.append(node('p', 'Fields marked * are required for review.', 'desk-note'), form);
     if (desk.mailEnabled) work.append(node('p', 'We’ll email submission updates and feedback to your Google account. Reply to reach the editorial team.', 'desk-note'));
   } else if (admin) {
     const note = node('label', 'Private feedback');
@@ -721,7 +725,7 @@ mountAccount({
     const next = deskFor(target);
     const [settings, items, articleTools, profileTools] = await Promise.all([
       read(current,'deskSystem','settings'), next.items(), import('./writing/markdown.js?v=4'),
-      import('./author-profile-editor.js?v=universal-3')
+      import('./author-profile-editor.js?v=guided-1')
     ]);
     ({articleBody, unpackPictures, packPictures} = articleTools);
     ({createAuthorProfileEditor, renderAuthorProfileReview, renderAuthorProfileComparison, publishedAuthorArticles} = profileTools);
