@@ -46,7 +46,7 @@ See [Perspectives email](docs/EMAIL.md) to enable welcome messages, submission r
 
 Start with [Reliability and activation](docs/RELIABILITY.md) for the database backup, publishing listener and deployment checklist.
 
-Use the [Google Apps Script backup timer](docs/BACKUP-TIMER.md) to catch delayed publishing runs. Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. See the [contributor guide](docs/CONTRIBUTORS.md) for Google sign-in, applications and reviews.
+Set up [daily encrypted backups](docs/DAILY-BACKUP.md) and a separate [faster publishing timer](docs/BACKUP-TIMER.md) in private Google Apps Script projects. Use the [owner activation guide](docs/ADMIN.md) for publishing, role management, deployment and recovery. See the [contributor guide](docs/CONTRIBUTORS.md) for Google sign-in, applications and reviews.
 
 Build the portfolio and [export Perspectives](docs/PERSPECTIVES.md#operations-and-verification) locally. Use Python Playwright and Chromium to run `python3 scripts/check-session.py "$out/public" _site` against both builds. It checks mobile and desktop navigation, session restoration, bookmark redirects and draft recovery using simulated accounts.
 

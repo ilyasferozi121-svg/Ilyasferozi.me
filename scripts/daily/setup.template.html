@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publishing and backups · Perspectives</title>
+<style>
+  * {box-sizing:border-box}
+  :root {--ink:#193b3b;--muted:#4c6463;--green:#095e52;--line:#d2ded7;--mint:#e2f0e9;--paper:#fffefa}
+  body {margin:0;background:#f5f5ef;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+  header,main,footer {max-width:1080px;width:92%;margin:auto}
+  header {display:flex;justify-content:space-between;align-items:center;padding:23px 0;border-bottom:1px solid var(--line)}
+  header strong {font:600 26px Georgia,serif;letter-spacing:-1px}
+  .local {display:flex;gap:6px;align-items:center;color:var(--green);font-size:14px;font-weight:600}
+  h1,h2 {font:normal clamp(32px,5vw,48px)/1.12 Georgia,serif;letter-spacing:-.03em;margin:0}
+  h1 {margin-top:34px}
+  h2 {font-size:clamp(27px,4vw,35px);margin:5px 0 16px}
+  p {margin:9px 0 14px}
+  .muted,footer {color:var(--muted)}
+  .layout {display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;margin:28px 0}
+  button,input,textarea {font:inherit;color:inherit}
+  button {font-weight:600;border:1px solid #96b7ab;border-radius:9px;min-height:44px;padding:8px 16px;background:var(--paper);color:var(--green);cursor:pointer}
+  button:hover {background:#ebf4ee}
+  .primary {color:white;background:var(--green);border-color:var(--green)}
+  .primary:hover {background:#06473e}
+  button:disabled {opacity:.55;cursor:default}
+  :focus-visible {outline:3px solid #a84c20;outline-offset:3px}
+  nav {display:grid;align-content:start;gap:7px}
+  nav button {border:1px solid transparent;background:none;text-align:left;padding:12px;display:flex;align-items:center;gap:12px;color:var(--muted)}
+  nav span {display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid #b9cac2;font-size:14px;flex-shrink:0}
+  nav [aria-current] {background:var(--mint);color:var(--green)}
+  nav [aria-current] span {background:var(--green);color:white;border-color:var(--green)}
+  article {min-width:0;overflow-wrap:anywhere;border:1px solid var(--line);background:var(--paper);border-radius:18px;padding:clamp(20px,4vw,38px);box-shadow:0 8px 23px #17363206}
+  .label {letter-spacing:.12em;text-transform:uppercase;font-size:12px;font-weight:700;color:#964126}
+  ol {padding-left:1.45em;margin:16px 0}
+  li {padding-left:4px;margin:12px 0}
+  li::marker {color:#964126;font-weight:700}
+  code {font:600 .93em ui-monospace,monospace;background:#f1f2ea;border-radius:4px;padding:1px 4px}
+  .note {background:#f6efe2;border-left:3px solid #b55b30;padding:12px 15px;border-radius:0 8px 8px 0;font-size:15px}
+  .row,.source,.actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .source {padding:10px 12px;background:#eff5f0;border-radius:12px}
+  .source b {flex:auto}
+  .source textarea {flex:1 0 100%;height:125px;font:13px/1.4 monospace;white-space:pre}
+  .actions {border-top:1px solid var(--line);padding-top:18px;margin:22px 0 0;justify-content:space-between}
+  .actions .primary {margin-left:auto}
+  label {display:block;margin:14px 0 6px;font-weight:600}
+  input:not([type=checkbox]),textarea {border:1px solid #94aba2;border-radius:8px;width:100%;min-width:0;background:white;padding:10px}
+  input[type=password],input[type=text] {font:16px/1.5 monospace}
+  .check {font-size:15px;font-weight:500;display:flex;gap:8px}
+  input[type=checkbox] {flex-shrink:0;accent-color:var(--green);width:19px;height:19px}
+  [role=status]:not(:empty) {margin:10px 0 0;flex-basis:100%;padding:9px 12px;background:var(--mint);border-radius:7px;color:#174939}
+  [role=status].error:not(:empty) {color:#892c15;background:#fff0e8}
+  footer {border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px}
+  [hidden] {display:none!important}
+  @media(max-width:800px) {
+    .layout {grid-template-columns:minmax(0,1fr);gap:15px;margin:16px 0}
+    h1 {margin-top:22px}
+    header {padding:15px 0}
+    nav {grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+    nav button {flex-direction:column;justify-content:start;text-align:center;padding:7px 1px;gap:3px;font-size:12px}
+    .source b {flex-basis:100%}
+    .source button,.row button {padding:8px 10px;font-size:14px}
+  }
+  @media(max-width:380px) {
+    header strong {font-size:22px}
+    nav button {font-size:11px}
+    .actions button {padding:8px 10px;font-size:14px}
+    .source {padding:9px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <strong>Perspectives</strong>
+  <span class="local"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="7.5" width="12" height="9" rx="2"/><path d="M4.5 7.5V5a3.5 3.5 0 0 1 7 0v2.5M8 11v2"/></svg>Offline guide</span>
+</header>
+<main>
+  <h1>Publishing and backups</h1>
+  <p class="muted">Keep this guide open alongside Google Apps Script. You can return directly to Verify with a saved backup.</p>
+  <noscript>Open your downloaded HTML file in a browser with JavaScript enabled to use this guide.</noscript>
+  <div class="layout">
+    <nav aria-label="Setup steps">
+      <button data-step="1" aria-current="step"><span>1</span>Publisher</button>
+      <button data-step="2"><span>2</span>Backups</button>
+      <button data-step="3"><span>3</span>Key</button>
+      <button data-step="4"><span>4</span>Schedule</button>
+      <button data-step="5"><span>5</span>Verify</button>
+    </nav>
+    <article>
+      <section id="step-1">
+        <div class="label">Step 1 of 5 · Existing project</div>
+        <h2 tabindex="-1">Speed up publishing</h2>
+        <p>Open <b>script.google.com</b> in another tab. Select your private <b>Perspectives publishing backup</b> project.</p>
+        <ol>
+          <li>Keep a private copy of your current <code>Code.gs</code>. Leave the existing <code>PUBLISHING_TOKEN</code> in Script Properties.</li>
+          <li>Copy the updated timer below. Replace the contents of <code>Code.gs</code> with it and save.</li>
+        </ol>
+        <div class="source" id="timer"><b>Publishing timer</b></div>
+        <ol start="3">
+          <li>In the function menu, select <code>installTimer</code> and click <b>Run</b>.</li>
+          <li>Open <b>Triggers</b> (clock icon). Check for one <code>checkPublishing</code> trigger set to run every minute. Publication still depends on review and build time.</li>
+        </ol>
+        <p class="note">Keep both projects private. Never share the token or paste it into this page. Neither project needs a web app deployment.</p>
+        <div class="actions"><button class="primary" data-next="2">Next · Backups →</button></div>
+      </section>
+      <section id="step-2" hidden>
+        <div class="label">Step 2 of 5 · New project</div>
+        <h2 tabindex="-1">Create the backup project</h2>
+        <p>In Google Apps Script, sign in as the Firebase owner. Choose <b>New project</b> and name it <b>Perspectives daily backups</b>. Keep sharing restricted to yourself.</p>
+        <p>In <b>Project Settings</b>, enable <b>Show “appsscript.json” manifest file in editor</b>. Return to the editor. Replace the contents of each named file with its matching copy below. Save both files.</p>
+        <div class="source" id="manifest"><b>appsscript.json</b></div>
+        <div class="source" id="backup"><b>Code.gs</b></div>
+        <p class="muted">If copying is blocked, choose Show, select all the text in that box and copy it manually.</p>
+        <div class="actions"><button data-next="1">← Back</button><button class="primary" data-next="3">Next · Key →</button></div>
+      </section>
+      <section id="step-3" hidden>
+        <div class="label">Step 3 of 5 · On this device</div>
+        <h2 tabindex="-1">Save your recovery key</h2>
+        <p>For first setup, generate a key here. Save it separately from the backups, preferably in a password manager. This page forgets the key when you reload or close it.</p>
+        <p class="note">Already have a <code>BACKUP_KEY</code>? Keep your original key. A new key cannot open earlier backups. To check an existing file, go straight to Verify.</p>
+        <button id="generate-key">Generate key on this device</button>
+        <div id="key-box" hidden>
+          <label for="generated-key">Private recovery key</label>
+          <input type="password" autocomplete="off" spellcheck="false" readonly id="generated-key">
+          <div class="row">
+            <button id="copy-key">Copy key</button>
+            <button id="save-key">Save key file</button>
+            <button id="reveal-key">Show key</button>
+          </div>
+          <p class="muted">The text file contains the unencrypted key. Keep it in a private, secure location.</p>
+        </div>
+        <div role="status" id="key-status"></div>
+        <p>In the <b>new backup project</b>, open <b>Project Settings → Script Properties → Add script property</b>. Name it <code>BACKUP_KEY</code>, paste the 64-character key as its value and save.</p>
+        <p><b>Keep the key out of source files, chats and screenshots.</b> Use the generated key, never a sample. Clear your clipboard after saving it.</p>
+        <div class="actions"><button data-next="2">← Back</button><button class="primary" data-next="4">Next · Schedule →</button></div>
+      </section>
+      <section id="step-4" hidden>
+        <div class="label">Step 4 of 5 · Backup project</div>
+        <h2 tabindex="-1">Start daily backups</h2>
+        <p>Each day between 03:00 and 04:00 Pakistan time, the script saves a copy of your editorial records. It keeps 14 verified copies. Keep your separate backups of browser drafts and Firebase rules.</p>
+        <ol>
+          <li>Confirm that your Firebase project <code>my-website-86ff5</code> is on <b>Spark</b> and has room in its daily read quota for up to 5,000 documents plus query overhead. Leave billing off.</li>
+          <li>Open the new backup project's editor, select <code>installDailyBackup</code> and click <b>Run</b>. Review Google's permissions and authorize only your own project.</li>
+          <li>Wait for the first backup to finish successfully. Under <b>Triggers</b>, look for one daily <code>dailyBackup</code> trigger.</li>
+          <li>In Google Drive, open the private folder <b>Perspectives daily backups</b>. Download the newest file ending in <code>.json.gz.nacl</code>.</li>
+        </ol>
+        <p class="note">If the first run fails, check <b>Executions</b> for its status. Keep your existing backups and leave billing unchanged.</p>
+        <div class="actions"><button data-next="3">← Back</button><button class="primary" data-next="5">Next · Verify →</button></div>
+      </section>
+      <section id="step-5" hidden>
+        <div class="label">Step 5 of 5 · Private check</div>
+        <h2 tabindex="-1">Verify a saved backup</h2>
+        <p>Use a daily backup and the key you saved separately. This browser checks both on your device. Your live database stays unchanged.</p>
+        <label for="archive">Encrypted file (.json.gz.nacl)</label>
+        <input id="archive" type="file" accept=".nacl">
+        <label for="recovery-key">Recovery key (64 hexadecimal characters)</label>
+        <input type="password" id="recovery-key" autocomplete="off" spellcheck="false" autocapitalize="off">
+        <div class="row"><button class="primary" id="verify">Verify backup</button><button id="clear">Clear</button></div>
+        <div id="restore-result" role="status"></div>
+        <div id="export" hidden>
+          <p>Verification is complete. Keep the encrypted file. Only export a readable copy if you need to recover data.</p>
+          <label class="check"><input type="checkbox" id="export-allow">I need an unencrypted copy and will store it privately.</label>
+          <button id="export-json" disabled>Download private JSON</button>
+        </div>
+        <div class="actions"><button data-next="4">← Back</button></div>
+      </section>
+    </article>
+  </div>
+</main>
+<footer>Portfolio &amp; Perspectives · This page makes no network requests. The timers run in your Google account after you install them.</footer>
+<script>@@NACL@@</script>
+<script>
+'use strict';
+const sources = @@SOURCES@@;
+const id = name => document.getElementById(name);
+function statusText(node, message, error = false) {
+  node.classList.toggle('error', error);
+  node.textContent = message;
+}
+async function copy(text, status, fallback) {
+  try {
+    await navigator.clipboard.writeText(text);
+    statusText(status, 'Copied to your clipboard.');
+  } catch {
+    const message = fallback() || 'Your browser blocked copying. Copy the selected text manually.';
+    statusText(status, message, true);
+  }
+}
+for (const name of ['timer','manifest','backup']) {
+  const box = id(name), label = box.querySelector('b').textContent;
+  const button = document.createElement('button'), reveal = document.createElement('button');
+  const area = document.createElement('textarea'), status = document.createElement('div');
+  area.id = name + '-source';
+  area.hidden = area.readOnly = true;
+  area.spellcheck = false;
+  area.setAttribute('aria-label', label + ' source');
+  area.value = sources[name];
+  status.setAttribute('role','status');
+  button.id = name + '-copy';
+  button.textContent = 'Copy';
+  button.setAttribute('aria-label', 'Copy ' + label);
+  reveal.setAttribute('aria-controls', area.id);
+  function show(open) {
+    area.hidden = !open;
+    reveal.setAttribute('aria-expanded', String(open));
+    reveal.textContent = open ? 'Hide' : 'Show';
+    reveal.setAttribute('aria-label', reveal.textContent + ' ' + label);
+  }
+  show(false);
+  reveal.onclick = () => show(area.hidden);
+  button.onclick = () => copy(area.value, status, () => { show(true); area.focus(); area.select(); });
+  box.append(button, reveal, area, status);
+}
+function download(bytes, name, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], {type}));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+const generated = id('generated-key'), keyStatus = id('key-status');
+function showKey(visible) {
+  generated.type = visible ? 'text' : 'password';
+  id('reveal-key').textContent = visible ? 'Hide key' : 'Show key';
+}
+id('generate-key').onclick = () => {
+  if (generated.value) return;
+  try {
+    const raw = crypto.getRandomValues(new Uint8Array(32));
+    generated.value = Array.from(raw, n => n.toString(16).padStart(2,'0')).join('');
+    raw.fill(0);
+    id('generate-key').hidden = true;
+    id('key-box').hidden = false;
+    statusText(keyStatus, 'Key ready. Save it before leaving this page.');
+    id('copy-key').focus();
+  } catch { statusText(keyStatus, 'Key generation requires a current browser. Keep your existing key safe.', true); }
+};
+id('reveal-key').onclick = () => showKey(generated.type === 'password');
+id('copy-key').onclick = () => copy(generated.value, keyStatus, () => {
+  if (generated.type === 'password') {
+    return 'Your browser blocked copying. In private, choose Show key and copy the text manually.';
+  }
+  generated.focus();
+  generated.select();
+});
+id('save-key').onclick = () => download(generated.value + '\n', 'Perspectives-recovery-key.txt', 'text/plain');
+const result = id('restore-result'), archive = id('archive'), recovery = id('recovery-key');
+let output, revision = 0;
+function reset(clearFields = false) {
+  revision++;
+  if (output) output.fill(0);
+  output = null;
+  id('export').hidden = true;
+  id('export-json').disabled = true;
+  id('export-allow').checked = false;
+  statusText(result, '');
+  if (clearFields) { recovery.value = ''; archive.value = ''; }
+}
+archive.onchange = recovery.oninput = () => reset();
+id('clear').onclick = () => reset(true);
+async function decompress(data) {
+  const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const chunks = [];
+  let length = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > 10 * 1024 * 1024) { await reader.cancel(); throw new Error(); }
+    chunks.push(value);
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+id('verify').onclick = async () => {
+  reset();
+  const attempt = revision, file = archive.files[0], hex = recovery.value.trim();
+  if (!file || file.size < 41 || file.size > 12 * 1024 * 1024) return statusText(result,'Choose a daily backup up to 12 MiB.',true);
+  if (!/^[0-9a-f]{64}$/i.test(hex)) return statusText(result, 'Enter the 64 hexadecimal characters from your saved key.',true);
+  if (!window.DecompressionStream) return statusText(result,'Open this file in an up-to-date browser that supports gzip.',true);
+  id('verify').disabled = true;
+  statusText(result, 'Checking the encrypted file…');
+  const key = Uint8Array.from(hex.match(/../g), pair => parseInt(pair, 16));
+  let packed;
+  try {
+    const raw = new Uint8Array(await file.arrayBuffer());
+    if (revision !== attempt) return;
+    packed = nacl.secretbox.open(raw.subarray(24), raw.subarray(0,24), key);
+    if (!packed) throw new Error();
+    const bytes = await decompress(packed);
+    const data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    if (data.format !== 'perspectives-firestore-v1' || data.source !== 'projects/my-website-86ff5/databases/(default)/documents' ||
+        !data.documents || typeof data.documents !== 'object' || Array.isArray(data.documents) ||
+        !data.count || Object.keys(data.documents).length !== data.count) throw new Error();
+    if (revision !== attempt) { bytes.fill(0); return; }
+    output = bytes;
+    recovery.value = '';
+    statusText(result, 'Backup verified. ' + data.count + (data.count === 1 ? ' document' : ' documents') + ' in this encrypted copy.');
+    id('export').hidden = false;
+  } catch {
+    if (revision === attempt) statusText(result,'Verification failed. Check the saved key and select the original daily backup file.',true);
+  } finally {
+    key.fill(0);
+    if (packed) packed.fill(0);
+    id('verify').disabled = false;
+  }
+};
+id('export-allow').onchange = () => { id('export-json').disabled = !id('export-allow').checked; };
+id('export-json').onclick = () => {
+  if (output && id('export-allow').checked) download(output, 'Perspectives-private.json', 'application/json');
+};
+function step(number) {
+  showKey(false);
+  reset(true);
+  for (const button of document.querySelectorAll('nav button')) {
+    const active = button.dataset.step === number;
+    if (active) button.setAttribute('aria-current','step');
+    else button.removeAttribute('aria-current');
+    id('step-' + button.dataset.step).hidden = !active;
+  }
+  id('step-' + number).querySelector('h2').focus({preventScroll:true});
+  document.querySelector('.layout').scrollIntoView({block:'start'});
+}
+for (const button of document.querySelectorAll('[data-step],[data-next]')) {
+  button.onclick = () => step(button.dataset.step || button.dataset.next);
+}
+window.addEventListener('pagehide', () => {
+  reset(true);
+  generated.value = '';
+  showKey(false);
+  id('key-box').hidden = true;
+  id('generate-key').hidden = false;
+  statusText(keyStatus,'');
+});
+</script>
+</body>
+</html>

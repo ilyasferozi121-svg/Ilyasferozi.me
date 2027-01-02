@@ -1,5 +1,7 @@
 # Private database backups
 
+For automatic encrypted copies without an always-on computer, follow [Daily backups in Google Drive](DAILY-BACKUP.md). The instructions below cover the private Linux alternative.
+
 The owner can schedule daily encrypted copies on a private Linux computer. A snapshot reads the dedicated default Firestore database for `my-website-86ff5` at one server timestamp. It preserves the typed fields and document paths for desk accounts, profiles, submissions, events, jobs, mail, system and check records. Collection group queries also capture library chunks, preferences, submission media and job parts. The [publishing timer](BACKUP-TIMER.md) has a different purpose. It requests delayed workflow runs.
 
 Google sign-in identities, IAM grants, rules, indexes, Git history and drafts saved only in a browser are outside this archive. Keep a separate repository copy, the deployed rules and [local draft exports](WRITING.md) as well.

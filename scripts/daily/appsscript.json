@@ -1,0 +1,16 @@
+{
+  "timeZone": "Asia/Karachi",
+  "runtimeVersion": "V8",
+  "dependencies": {
+    "enabledAdvancedServices": [
+      {"userSymbol": "Drive", "serviceId": "drive", "version": "v3"}
+    ]
+  },
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/drive.file",
+    "https://www.googleapis.com/auth/datastore",
+    "https://www.googleapis.com/auth/cloud-billing.readonly"
+  ]
+}

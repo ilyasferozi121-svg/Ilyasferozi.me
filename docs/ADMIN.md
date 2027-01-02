@@ -83,7 +83,7 @@ If the comparison fails, review the [published rules](https://console.firebase.g
 
 ## Operations and recovery
 
-GitHub schedules the editorial queue every ten minutes, starting at minute 02 UTC. Perspectives checks the latest revision every ten minutes starting at minute 06. A delayed schedule can leave approved writing waiting. Install the [private Google Apps Script backup timer](BACKUP-TIMER.md) to check both workflows independently every five minutes.
+GitHub schedules the editorial queue every ten minutes, starting at minute 02 UTC. Perspectives checks the latest revision every ten minutes starting at minute 06. A delayed schedule can leave approved writing waiting. Install the [private Google Apps Script backup timer](BACKUP-TIMER.md) to check for changes every minute and request the editorial workflow about every three minutes.
 
 In **Publishing queue**, **Committed** means the change is in the public repository. **Deployed** requires the portfolio build to include that commit. For guest articles, authors and credits, the public Perspectives revision must also include it. A newer revision counts when it contains the commit. The next editorial run confirms release. **Delayed publication?** links to both workflows for the owner. **Overdue** means the last successful connection to the queue was over 45 minutes ago.
 
