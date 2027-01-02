@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import '../../assets/js/editor-content.js';
 import '../../assets/js/editor-media.js';
 import { digest, googlePublication, profileFile, submissionData, validHandle, validate, validateDomains } from '../../assets/js/contributor-data.js';
+import { mediaPictures } from '../../assets/js/article-media.js';
 import { publicProfileSections } from '../../assets/js/author-profile-data.js';
 import { Conflict } from './storage.mjs';
 
@@ -199,7 +200,13 @@ export async function planChanges(db,snapshot,job,ownerHash) {
         'Choose a current domain. Refresh the article and try again.');
     }
     const date = edit ? row.publicationDate || row.updated : row.updated;
-    const file = await googlePublication({ ...row,id:p.id,data,updated:{toDate:()=>date} },profile?.data, created);
+    let photos;
+    if (row.kind === 'post' && row.data.mediaVersion) {
+      const stored = await db.read(ref + '/media/current');
+      data.mediaVersion = row.data.mediaVersion;
+      photos = mediaPictures(data,stored?.data);
+    }
+    const file = await googlePublication({ ...row,id:p.id,data,updated:{toDate:()=>date} },profile?.data,created,photos);
     if (row.kind === 'post' && !editor.owner)
       check(file.handle !== editor.profile.handle, 'Another editor must review your work.');
     if (edit) check(typeof p.sha === 'string');
@@ -212,6 +219,19 @@ export async function planChanges(db,snapshot,job,ownerHash) {
     if (edit) {
       check(guestCredit(await snapshot.text(file.path))?.handle === file.handle,
         'Guest article and author no longer match.');
+    }
+    // Only the approved renderer can emit an img tag. Give each JPEG a
+    // stable URL in this article, including older inline-image submissions.
+    if (row.kind === 'post') {
+      const assets = new Map();
+      file.text = file.text.replace(/<img src="data:image\/jpeg;base64,([A-Za-z0-9+/=]+)"/g, (_,encoded) => {
+        const bytes = Buffer.from(encoded,'base64');
+        const hash = createHash('sha256').update(bytes).digest('hex');
+        const path = 'source-assets/blog/guest/' + p.id + '-' + hash + '.jpg';
+        if (!snapshot.files.has(path)) assets.set(path,{path,bytes});
+        return '<img loading="lazy" decoding="async" src="/' + path + '"';
+      });
+      changes.push(...assets.values());
     }
     changes.push(file);
     if (row.kind === 'profile') changes.push(...await profilePageChanges(snapshot,file.handle,file.pages));

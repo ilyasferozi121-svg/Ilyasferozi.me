@@ -15,4 +15,11 @@
   .blog-card > .post-thumbnail { margin-bottom: 22px; }
   .post-thumbnail-art { padding: 16px; }
 }
+/* Defer offscreen archive layouts while keeping every link searchable and printable. */
+@media screen {
+  .blog-list > .blog-card:nth-child(n+7) { content-visibility:auto; contain-intrinsic-block-size:auto 240px; }
+}
+@media screen and (max-width:640px) {
+  .blog-list > .blog-card:nth-child(n+7) { contain-intrinsic-block-size:auto 440px; }
+}
 @media print { .post-thumbnail { display: none; } .blog-card { display: block; } }

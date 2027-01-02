@@ -43,7 +43,7 @@ export function createMarkdown() {
 
 export const markdown = createMarkdown();
 
-// Private article images travel inside the existing bounded draft and submission.
+// The legacy storage path packs private images into the draft text.
 // Keep the long data URL out of the editable text. A reference only resolves
 // against its own form's map and disappears from storage when removed.
 const pictureRef = /(!\[(?:\\[^\n]|[^\]\\\n])*\]\()(#picture-[a-f0-9-]+)\)/g;
@@ -60,6 +60,7 @@ export function unpackPictures(body) {
   return { text, pictures };
 }
 export function articleLength(text, pictures) {
+  if (pictures?.separate) return text.length;
   let length = text.length;
   if (pictures?.size) {
     for (const [, , ref] of text.matchAll(pictureRef)) length += (pictures.get(ref)?.length || ref.length) - ref.length;

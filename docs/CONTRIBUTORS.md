@@ -38,7 +38,7 @@ Open **More tools → Edit Markdown** on desktop or **Article → Writing option
 2. Choose a JPG, PNG or WebP file up to 12 MB. Check the preview and write a short image description for screen readers. Add a caption and credit if needed.
 3. Choose **Insert image** and **Save draft**. Tap a picture in the visual editor to change the description, replace it or remove it. Use **Undo** to restore a picture you just removed.
 
-The browser compresses a copy to JPEG and strips the original file metadata. Transparent areas become white. The copy shares the article’s 40,000-character limit with your text. If you run out of space, remove an image or shorten the article. In Markdown view, keep each image reference intact. Reviewers can see the image once you submit the article. It becomes public with the approved post.
+The browser compresses a copy to JPEG and strips the original file metadata. Transparent areas become white. When the editor says pictures are stored separately, each article supports up to eight pictures. Only the short Markdown references count toward the 40,000-character text limit. On older installations the pictures still share that limit. In Markdown view, keep each image reference intact. Reviewers can see the image once you submit the article. It becomes public with the approved post.
 
 ### Add or change your profile picture
 

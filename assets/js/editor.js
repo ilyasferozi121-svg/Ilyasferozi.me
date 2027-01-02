@@ -946,6 +946,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     articleEntries = null;
     document.querySelector('#recovery-copy').hidden = true;
     document.querySelector('#recovery-copy').onclick = null;
+    document.querySelectorAll('[data-draft-recovery]').forEach(button => button.remove());
     workspace.hidden = true;
     signInView.hidden = false;
     form.inert = true;
@@ -1190,7 +1191,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     const generation = sessionGeneration;
     const id = draftGeneration;
     try {
-      const { openWritingRoom } = await import('./writing-room.js?v=9');
+      const { openWritingRoom } = await import('./writing-room.js?v=reliable-1');
       if (generation !== sessionGeneration || id !== draftGeneration || !canChangeDraft()) return;
       closeRoom = openWritingRoom({
         fields: { ...fields, topics: fields.tags }, status, syncStatus, initialDirty: unsavedChanges,
@@ -1442,7 +1443,7 @@ import { writingSteps } from './writing-steps.js?v=1';
     }
     ({mayEditArticle} = await import('./account-model.js?v=guided-1'));
     access = await import('./desk-access.js?v=profiles-2');
-    const { DraftCloud } = await import('./draft-cloud.js?v=profiles-2');
+    const { DraftCloud, recoveryKeys } = await import('./draft-cloud.js?v=drafts-1');
     const library = new DraftCloud(candidate,(message,error=false)=>{
       syncStatus.textContent = message;
       syncStatus.classList.toggle('sync-error',error);
@@ -1458,10 +1459,20 @@ import { writingSteps } from './writing-steps.js?v=1';
       library.schedule(previous);
     }
     const recovery = document.querySelector('#recovery-copy');
-    if (localStorage.getItem(storageKey+'.conflict')) {
-      recovery.hidden = false;
-      recovery.onclick = () => downloadFile('draft-recovery.json',localStorage.getItem(storageKey+'.conflict'),'application/json');
-    }
+    const copies = recoveryKeys(localStorage,storageKey);
+    copies.forEach((key,index) => {
+      const button = index ? document.createElement('button') : recovery;
+      if (index) {
+        button.type = 'button';
+        button.className = recovery.className;
+        button.dataset.draftRecovery = '';
+        document.querySelector('#export-drafts').before(button);
+      }
+      const number = copies.length > 1 ? index+1 : '';
+      button.hidden = false;
+      button.textContent = 'Download recovery copy' + (number ? ' ' + number : '');
+      button.onclick = () => downloadFile('draft-recovery' + (number ? '-'+number : '') + '.json',localStorage.getItem(key),'application/json');
+    });
     desk = candidate;
     document.querySelector('#submission-hint').hidden = candidate.user.owner;
     document.querySelector('#new-draft').hidden = !candidate.user.owner;
@@ -1519,12 +1530,13 @@ import { writingSteps } from './writing-steps.js?v=1';
   }
   window.addEventListener('hashchange', routeWriter);
   document.addEventListener('visibilitychange',()=>{ if (document.hidden && cloud) cloud.flush(); });
+  window.addEventListener('online',()=>{ if (cloud?.pending) cloud.flush(); });
   workspace.hidden = true;
   form.inert = true;
   setPublishingBusy(false);
-  import('./account-session.js?v=guided-1').then(({mountAccount}) => mountAccount({
+  import('./account-session.js?v=reliable-1').then(({mountAccount}) => mountAccount({
     ready:openWriter, beforeSignOut, clear:clearWriter,
-    canRefresh: () => !unsavedChanges && !cloud?.pending && !closeRoom && canChangeDraft()
+    canRefresh: () => !unsavedChanges && !cloud?.pending && !cloud?.running && !closeRoom && canChangeDraft()
   })).catch(()=>{
     document.documentElement.removeAttribute('data-account-pending');
     setSignInStatus('Could not load Google sign-in. Refresh and try again.',true);

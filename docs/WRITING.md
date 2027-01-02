@@ -40,7 +40,17 @@ Open your account menu and choose **Publication settings → Library**. As the o
 - **Published** loads your articles automatically. Search by title, then choose **Edit** or **Resume edits** to work on a private draft. The **•••** menu opens the live article or its GitHub history. Older HTML articles open for viewing and can be managed from the dashboard.
 - **Backups & recovery** contains **Download all drafts**, the file importer and any available recovery copy. Choose a Markdown file or JSON backup, check the titles and confirm the import. New copies appear alongside existing drafts. A link to review guest submissions is also available here.
 
-Before changing devices, choose **Sync now** and wait for **Synced to Google account**. If there is a conflict, download the recovery copy before reloading. Unsynced changes stay in the original browser. Use [Recover browser drafts](https://ilyasferozi.me/recover/library/) while your original session is valid. Keep downloaded files private and save original pictures separately.
+Before changing devices, choose **Sync now** and wait for **Synced to Google account**. Unsynced changes stay in the original browser. The editor retries pending saves when connectivity returns. For drafts left on the portfolio before the move, use [Recover browser drafts](https://ilyasferozi.me/recover/library/) while your original session is valid. Keep downloaded files private and save original pictures separately.
+
+If another device saved a newer library, choose **Backups & recovery → Download all drafts** before reloading. Reload to see the cloud version. If the versions differed, the same menu offers a separate download for each local recovery copy. Import the JSON file and review the proposed copies to recover your edits.
+
+### How administrator drafts sync
+
+Each saved draft and its history share a private compressed record, split into parts for large drafts. A small index records their order and the last open draft. The first save of an older library moves it from a single compressed archive in one transaction. A failed transaction leaves the old version intact. Close older editor tabs before switching versions. If an older tab reports an unsupported library size, reload the editor to get the current version.
+
+A new device reads the index and all draft parts. On return visits, a browser with matching local drafts normally reads only the index. The editor checks cached content against its recorded digest. Changing one draft writes that draft’s parts and the index. A single library revision prevents one editor from silently overwriting another device’s changes. The existing limits of 100 drafts, 20 versions per draft and 7.2 MB of compressed cloud data still apply. Local browser space can run out sooner. Keep periodic JSON downloads in a private location.
+
+### Update a published article
 
 When you update an article, its repository path, publication date and URL stay fixed even if its title changes. **Update article** sends the loaded file’s exact GitHub blob SHA. If the file changes on GitHub, the publisher stops and preserves your draft. Download your work, then choose **Published → Refresh articles**, open the latest article and reconcile the changes.
 

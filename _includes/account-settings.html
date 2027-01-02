@@ -32,6 +32,15 @@
         </fieldset>
         <p id="appearance-status" role="status"></p>
         <a class="preference-link" href="{% unless site.perspectives_build %}/perspectives{% endunless %}/reading-list/">Open reading list <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+        <details id="reading-sync" hidden>
+          <summary>Sync reading list across devices</summary>
+          <p id="reading-merge-help">Use this on your own device. Merge saved articles and followed authors with your private account copy, then repeat on your other device. Each merge can bring back removed items.</p>
+          <div class="reading-sync-actions">
+            <button class="btn secondary" id="reading-merge" type="button" aria-describedby="reading-merge-help">Merge reading lists</button>
+            <button id="reading-clear" type="button">Delete account copy</button>
+          </div>
+          <p id="reading-sync-status" role="status"></p>
+        </details>
       </section>
     </div>
     <div class="preference-column">
@@ -43,7 +52,7 @@
       </section>
       <section class="preference-card preference-help" aria-labelledby="help-heading">
         <h2 id="help-heading">Privacy and help</h2>
-        <p>Saved articles and followed authors stay in this browser, even when you sign out.</p>
+        <p>Your reading list stays in this browser after you sign out. Only a manual merge copies it to your account.</p>
         <a class="preference-link" href="{{ site.url }}/privacy/#accounts">How your information is used <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
         <a class="preference-link" href="{{ site.url }}/contact/">Contact the editor <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
       </section>

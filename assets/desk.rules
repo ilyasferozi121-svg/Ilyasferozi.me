@@ -75,9 +75,14 @@ service cloud.firestore {
         && short(d.topics,150) && d.topics.matches('^[^,<>\\s][^,<>]*(,[^,<>\\s][^,<>]*){0,4}$');
     }
     function validPost(d, draft) {
-      return d.keys().hasOnly(['title','summary','domain','topics','body'])
+      return d.keys().hasOnly(['title','summary','domain','topics','body','mediaVersion'])
         && short(d.title,140) && short(d.summary,400) && short(d.body,40000)
         && (draft ? (short(d.topics,150) && (!('domain' in d) || short(d.domain,60))) : validTopics(d));
+    }
+    function mediaPath(id) { return /databases/$(database)/documents/deskSubmissions/$(id)/media/current; }
+    function mediaMatches(id, d) {
+      return !('mediaVersion' in d.data) ||
+        (d.data.mediaVersion == d.version && getAfter(mediaPath(id)).data.version == d.version);
     }
     function submittedByAuthor(id, d) {
       return author(d.uid) && d.keys().hasOnly(['uid','kind','status','data','feedback','version','updated'])
@@ -86,8 +91,9 @@ service cloud.firestore {
         && d.data is map && d.version is int
         && ((d.kind == 'profile' && id == 'profile-' + d.uid && validProfile(d.data)
             && (d.status == 'draft' || 'photo' in d.data))
-          || (d.kind == 'post' && id.matches('^[a-f0-9-]{36}$') && exists(profile(d.uid)) && validPost(d.data, d.status == 'draft')));
+          || (d.kind == 'post' && id.matches('^[a-f0-9-]{36}$') && exists(profile(d.uid)) && validPost(d.data, d.status == 'draft') && mediaMatches(id, d)));
     }
+    match /deskCheck/articleMedia { allow get: if member(); }
     match /deskCheck/authorProfiles { allow get: if googleUser(); }
     match /deskCheck/owner { allow get: if owner(); }
     match /deskCheck/independentReview { allow get: if owner(); }
@@ -116,6 +122,16 @@ service cloud.firestore {
         || (googleUser() && uid == request.auth.uid && resource.data.email == ''
           && request.resource.data.email == request.auth.token.email
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email']));
+      // Optional one-time merges. Public reading remains browser-only by default.
+      match /preferences/reading {
+        function mine() { return member() && request.auth.uid == uid; }
+        allow get, delete: if mine();
+        allow create, update: if mine()
+          && request.resource.data.keys().hasOnly(['version','content','updated'])
+          && request.resource.data.version == 1
+          && request.resource.data.updated == request.time
+          && short(request.resource.data.content,400000);
+      }
       match /library/{part} {
         allow read, write: if request.auth.uid == uid && editor();
       }
@@ -169,6 +185,28 @@ service cloud.firestore {
       allow list: if editor();
       // Only the publisher can write an approved identity, including its public handle and blob SHA.
     }
+    // A single attachment document is updated atomically with the parent.
+    // Only an author saving a fresh version can replace it. Editorial decisions
+    // advance the parent version while the reviewed media stays frozen.
+    match /deskSubmissions/{id}/media/current {
+      function parent() { return /databases/$(database)/documents/deskSubmissions/$(id); }
+      function writing(d) {
+        return author(d.uid) && d.kind == 'post' && d.status in ['draft','pending']
+          && (!exists(parent()) || get(parent()).data.version < d.version);
+      }
+      function matches(d, media) {
+        return media.keys().hasOnly(['version','photos']) && media.version == d.version
+          && d.data.mediaVersion == media.version && short(media.photos,150000);
+      }
+      function readable(d) {
+        return d.data.mediaVersion == resource.data.version &&
+          (author(d.uid) || (editor() && d.status in ['pending','publishing','approved']));
+      }
+      allow get: if readable(get(parent()).data);
+      allow create, update: if writing(getAfter(parent()).data)
+        && matches(getAfter(parent()).data, request.resource.data);
+      allow delete: if writing(getAfter(parent()).data) && !('mediaVersion' in getAfter(parent()).data.data);
+    }
     match /deskSubmissions/{id} {
       allow read: if (editor() && resource.data.status in ['pending','publishing','approved'])
         || author(resource.data.uid);
@@ -185,7 +223,10 @@ service cloud.firestore {
               && getAfter(job).data.actor == request.auth.uid && getAfter(job).data.kind == 'review'
               && getAfter(job).data.payload.id == id && getAfter(job).data.payload.version == next.version));
       }
-      allow update: if decision() || (submittedByAuthor(id, request.resource.data)
+      // Only peers can make a decision. Skip all editorial lookups on the
+      // author's own saves to leave room for the profile catalog checks.
+      allow update: if request.auth.uid != resource.data.uid ? decision() : (submittedByAuthor(id, request.resource.data)
+        && (!('mediaVersion' in resource.data.data) || 'mediaVersion' in request.resource.data.data || !existsAfter(mediaPath(id)))
         && resource.data.uid == request.resource.data.uid && resource.data.kind == request.resource.data.kind
         && request.resource.data.version == resource.data.version + 1
         && (resource.data.status in ['draft','changes']

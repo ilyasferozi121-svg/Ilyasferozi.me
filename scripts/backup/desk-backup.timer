@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the Perspectives snapshot each day
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

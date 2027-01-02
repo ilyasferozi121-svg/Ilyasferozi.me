@@ -86,3 +86,12 @@ test('a failed check releases the lock and does not expose credentials or block 
   assert.throws(()=>context.checkPublishing(),/Set PUBLISHING_TOKEN/);
   assert.throws(()=>timer({revision:'invalid'}).context.testConnection(),/Cannot verify/);
 });
+test('alert on stalled or failed runs while allowing normal retries',()=>{
+  const stalled = {created_at:past(60),status:'in_progress'};
+  const failed = {created_at:past(2),status:'completed',conclusion:'failure'};
+  assert.throws(()=>timer({first:stalled}).context.checkPublishing(),/over 45 minutes/);
+  assert.throws(()=>timer({first:failed}).context.checkPublishing(),/publishing failed/);
+  const retry=timer({first:{...failed,created_at:past(12)}});
+  retry.context.checkPublishing();
+  assert.deepEqual(retry.sent,[main]);
+});

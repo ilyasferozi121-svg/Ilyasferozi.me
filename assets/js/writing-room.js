@@ -1,7 +1,7 @@
 import { icons, node, buildControls, blockControls, tagInput } from './writing-controls.js?v=1';
 import { toolPanel, internalLinks, escapeText } from './writing-tools.js?v=2';
-import { createEditor, visualDocument } from './writing/engine.js?v=4';
-import { addPicture, articleBody, articleLength, packPictures, safeLink } from './writing/markdown.js?v=4';
+import { createEditor, visualDocument } from './writing/engine.js?v=reliable-1';
+import { addPicture, articleBody, articleLength, packPictures, safeLink } from './writing/markdown.js?v=reliable-1';
 
 function selection(source) {
   return { from:source.selectionStart, to:source.selectionEnd, text:source.value.slice(source.selectionStart, source.selectionEnd) };
@@ -780,7 +780,7 @@ export function openWritingRoom({ fields, save, status, savedLabel, onClose, ini
         });
       } else {
         const replaced = pictures.get(originalImage?.src)?.length || 0;
-        data = await articlePicture(file, fields.body.maxLength - articleLength(fields.body.value, pictures) + replaced - 320);
+        data = await articlePicture(file, pictures.separate ? 19000 : fields.body.maxLength - articleLength(fields.body.value, pictures) + replaced - 320);
       }
       if (selectedFile !== file || !dialog.open) return;
       showThumbnail(data);

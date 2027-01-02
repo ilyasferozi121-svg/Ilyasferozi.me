@@ -52,6 +52,7 @@ fixtures = {
           (collection==='deskCheck' || collection==='deskSystem' ? id : collection);
         export const getCount=async()=>({data:()=>({count:0})});
         export const collection=(db,name)=>name, query=name=>name, where=()=>{}, limit=()=>{}, orderBy=()=>{};
+        export const documentId=()=>'__name__',startAfter=()=>{};
         export async function getDocs(name) {
           (window.testLists ??= []).push(name);
           if (window.testPeer && ['deskAccounts','deskProfiles'].includes(name)) {
@@ -83,6 +84,10 @@ fixtures = {
           return {
             set:(ref,value)=>writes.set(ref,value),
             async commit() {
+              if (writes.has('media/current') && writes.has('deskSubmissions')) {
+                window.testArticleWrite = Object.fromEntries(writes);
+                return;
+              }
               const job = writes.get('deskJobs');
               if (writes.has('settings') || job?.kind === 'domains') {
                 if (window.testSettingsFailure) throw new Error('Offline');
@@ -107,10 +112,11 @@ fixtures = {
           get:ref=>getDoc(ref), set:(ref,value)=>library.set(ref,value), delete:ref=>library.delete(ref)
         });
         export async function getDoc(collection) {
+          if (collection === 'articleMedia' && !window.enableTestMedia) throw {code:'permission-denied'};
           if (collection.startsWith('library/')) return {data:()=>library.get(collection)};
           if (collection==='settings' && window.testSettingsFailure) throw new Error('Offline');
           if (collection==='forbidden') throw {code:'permission-denied'};
-          if (collection==='publisher') return {data:()=>({ready:true})};
+          if (collection==='publisher') return {data:()=>({ready:true,...window.testPublisher})};
           if (localStorage.offline) throw new Error('Offline');
           const docs={deskAccounts:{role:localStorage.role||'member',email:'author@example.org'},
                       deskProfiles:localStorage.applicant ? null : {handle:'writer',data:{name:'A. Writer'}}};
@@ -176,6 +182,37 @@ def sign_out(page):
     expect(page.locator("main [data-sign-out]")).to_have_count(0)
     panel = open_account_menu(page)
     panel.locator("[data-sign-out]").click()
+
+
+def check_article_media(browser):
+    context = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce",
+                                  service_workers="block")
+    context.route("**/*", serve)
+    context.add_init_script("window.enableTestMedia = true")
+    page = context.new_page()
+    page.goto(site + "/profile/")
+    page.locator("#profile-google").click()
+    expect(page.locator("#private-profile")).to_be_visible()
+    page.goto(site + "/contribute/#new")
+    body = page.locator("#desk-work textarea[name=body]")
+    body.fill("A long article. " * 2400)
+    page.get_by_role("button", name="Full-screen editor").click()
+    room = page.locator(".writing-room[open]")
+    room.locator(".room-bottom [data-action=insert]").click()
+    room.locator(".room-insert [data-action=image]").click()
+    image = room.locator(".room-image")
+    image.locator("input[type=file]").set_input_files(root / "assets/perspectives/coast.webp")
+    image.locator("input[name=description]").fill("The coast")
+    image.locator("button[type=submit]").click()
+    expect(body).to_have_value(re.compile("#picture-"))
+    room.locator(".room-header [data-action=save]").click()
+    page.wait_for_function("!!window.testArticleWrite")
+    write = page.evaluate("testArticleWrite")
+    assert write["deskSubmissions"]["data"]["mediaVersion"] == write["media/current"]["version"]
+    assert "data:image" not in write["deskSubmissions"]["data"]["body"]
+    assert "data:image/jpeg" in write["media/current"]["photos"]
+    context.close()
+    print("Passed separate article picture storage with a near-limit text draft.")
 
 
 def check_personal_settings(browser):
@@ -263,6 +300,13 @@ def check_publication_settings(browser):
     expect(page.locator("#private-profile")).to_be_visible()
     open_account_link(page, "Editorial dashboard")
     expect(page.locator("#workspace .metrics")).to_be_visible()
+    assert page.evaluate("testLists.every(name=>name==='deskJobs')")
+    page.evaluate("window.testPublisher={failures:2, oldestPendingMinutes:61, saturated:true}")
+    page.get_by_role("link", name="View queue", exact=True).click()
+    alert = page.locator(".publishing-notice")
+    expect(alert).to_contain_text("2 consecutive publishing checks failed")
+    expect(alert).to_contain_text("61 minutes")
+    expect(alert).to_contain_text("batch limit")
     page.evaluate("window.testSettingsFailure=true")
     select_account_section(page, "settings")
     expect(page.locator("#heading")).to_have_text("Publication settings")
@@ -1160,6 +1204,7 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
     check_session_loading(browser)
     check_personal_settings(browser)
+    check_article_media(browser)
     check_publication_settings(browser)
     check_owner(browser)
     context = browser.new_context(viewport={"width": 360, "height": 780}, service_workers="block")

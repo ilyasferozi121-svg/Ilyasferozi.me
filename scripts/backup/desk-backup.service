@@ -1,0 +1,10 @@
+[Unit]
+Description=Encrypt a private snapshot of the Perspectives database
+
+[Service]
+Type=oneshot
+UMask=0077
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/snap/bin:%h/google-cloud-sdk/bin
+EnvironmentFile=%h/.config/desk-backup.env
+ExecStart=/usr/bin/python3 %h/.local/lib/desk-backup/desk_backup.py save
+TimeoutStartSec=25min

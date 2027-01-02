@@ -192,6 +192,24 @@ async function seed(desk, path, fields) {
   assert.equal(response.status, 200, await response.text());
 }
 
+test('scoped pages, counts, review filters and direct bookmarks work under deployed-style rules', async t => {
+  const connect = await emulator(t);
+  const editor = await connect(owner);
+  const writer = await connect('writer');
+  const applicant = await connect('applicant');
+  await seed(editor,'deskProfiles/writer',{handle:{stringValue:'writer'}});
+  const pending = await applicant.prepare({kind:'profile'},profile,true);
+  const draft = await writer.prepare({kind:'post'},{title:'My draft'},false);
+  const article = await writer.prepare({kind:'post'},post,true);
+  assert.equal(await writer.itemCount('drafts'),1);
+  assert.equal(await writer.itemCount('review'),1);
+  assert.deepEqual((await writer.itemPage('drafts')).items.map(item=>item.id),[draft.id]);
+  assert.deepEqual((await writer.itemPage('item-'+draft.id)).items.map(item=>item.id),[draft.id]);
+  assert.deepEqual((await writer.itemPage('profile')).items,[]);
+  assert.deepEqual((await editor.itemPage('applications')).items.map(item=>item.id),[pending.id]);
+  assert.deepEqual((await editor.itemPage('submissions')).items.map(item=>item.id),[article.id]);
+});
+
 test('article rules allow unfinished drafts and protect the submitted domain and tags', async t => {
   const connect = await emulator(t);
   const editor = await connect(owner);
@@ -831,4 +849,63 @@ test('Mail skips old, blocked and stale tasks, limits ambiguous retries and isol
   assert.ok(messages.some(mail=>mail.text.includes('https://perspectives.ilyasferozi.me/blogs/essay-'+events[6].submission+'/')));
   assert.equal((await db.read('deskMail/event-5')).data.feedback,undefined);
   assert.equal((await db.read('deskMail/event-5')).data.code,422);
+});
+
+test('private media stays with its reviewed revision and becomes static files only at publication', async t => {
+  const connect = await emulator(t);
+  const chief = await connect(owner);
+  const git = await branch(t);
+  const db = firestore('demo-ilyas','owner','http://127.0.0.1:'+chief.testPort);
+  const publish = () => run(db,git,config.reviewerHash);
+  await publish();
+  chief.publisherStatus = {ready:true};
+  const author = await connect('media-author');
+  await seed(chief,'deskProfiles/media-author',{handle:{stringValue:'reporter'}});
+  assert.equal(await author.supports('articleMedia'),true);
+  const key = '#picture-' + crypto.randomUUID();
+  const pictures = new Map([[key,'data:image/jpeg;base64,' + photo]]);
+  const body = 'Report. '.repeat(4940) + '\n\n![The bay](' + key + ')';
+  const draft = await author.prepare({kind:'post'},{...post,body},false,pictures);
+  const path = 'deskSubmissions/'+draft.id+'/media/current';
+  const record = await read(author,path);
+  assert.equal(record.version,draft.version);
+  assert.equal(draft.data.body,body);
+  assert.equal(draft.data.mediaVersion,draft.version);
+  assert.deepEqual(JSON.parse(record.photos),[...pictures]);
+  await assert.rejects(read(chief,path),denied);
+  await assert.rejects(author.prepare(draft,{...post,body},false,new Map()),/unavailable/);
+  const plain = await author.prepare(draft,post,false,new Map());
+  assert.equal(await db.read(path),null);
+  const submitted = await author.prepare(plain,{...post,body},true,pictures);
+  const frozen = await read(chief,path);
+  assert.equal(frozen.version,submitted.version);
+  await assert.rejects(store.setDoc(store.doc(author.db,path),frozen),denied);
+  await chief.review(submitted,'approved','');
+  await publish();
+  const approved = await read(chief,'deskSubmissions',draft.id);
+  assert.equal(approved.status,'approved');
+  const snapshot = await git.snapshot();
+  const page = await snapshot.text(approved.publicationPath);
+  const match = page.match(/src="\/(source-assets\/blog\/guest\/[\w-]+\.jpg)"/);
+  assert.ok(match);
+  assert.ok(snapshot.files.has(match[1]));
+  assert.doesNotMatch(page,/base64|#picture-/);
+  assert.match(page,/alt="The bay"/);
+});
+
+test('reading sync is optional, owner-only and works before author application',async t=>{
+  const connect = await emulator(t);
+  const reader = await connect('reader');
+  const chief = await connect(owner);
+  const path = 'deskAccounts/reader/preferences/reading';
+  const ref = store.doc(reader.db,path);
+  const data = {version:1,content:JSON.stringify({version:1,articles:[],authors:[]}),updated:store.serverTimestamp()};
+  await store.runTransaction(reader.db,async tx=>{
+    assert.equal((await tx.get(ref)).exists(),false);
+    tx.set(ref,data);
+  });
+  assert.equal((await read(reader,path)).content,data.content);
+  await assert.rejects(read(chief,path),denied);
+  await store.deleteDoc(ref);
+  assert.equal(await read(reader,path),undefined);
 });

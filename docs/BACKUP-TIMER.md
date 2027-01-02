@@ -28,3 +28,9 @@ Every five minutes the timer checks both GitHub workflows. It requests the edito
 For HTTP 401 or 403, check the token expiration date, selected repositories and permissions. Update only the stored property when rotating the token, then rerun **testConnection**. For an urgent manual check, run **Editorial publishing**, then **Publish Perspectives** after the article is committed. The next editorial check confirms deployment.
 
 To stop the backup, run **removeTimer** and verify the trigger is gone. Delete the script property and revoke the timer token in GitHub when retiring it. The GitHub schedules remain independent.
+
+## Alerts
+
+To update an existing timer, replace its source with the latest BackupTimer.gs and keep the current trigger and private properties. Open the time-driven trigger and choose a failure notification frequency. The timer reports failed or timed-out recent checks and runs waiting longer than 45 minutes. It continues to check the other site independently. A later eligible check can request a retry.
+
+This timer watches publishing. For encrypted copies of the private database, follow [Data backup and recovery](DATA-BACKUP.md).
